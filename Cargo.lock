@@ -1831,7 +1831,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "silicon-accounts-client",
+ "silicon-accounts-client 0.7.0",
  "sqlx",
  "thiserror",
  "time",
@@ -2492,6 +2492,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "silicon-accounts-client"
+version = "0.7.0"
+source = "git+https://github.com/teamofsilicons/silicon-accounts.git?rev=5ca7e1839240614c6ec2b33972323f497d82697c#5ca7e1839240614c6ec2b33972323f497d82697c"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "ed25519-dalek",
+ "hex",
+ "hmac 0.12.1",
+ "jsonwebtoken",
+ "rand 0.9.5",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror",
+ "time",
+ "tokio",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "silicon-present-client"
 version = "0.1.0"
 dependencies = [
@@ -2500,7 +2523,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "silicon-accounts-client",
+ "silicon-accounts-client 0.6.0",
  "thiserror",
  "tokio",
  "url",

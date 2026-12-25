@@ -373,6 +373,7 @@ impl Stack {
         header.kid = Some("test-key".into());
         let claims = json!({
             "iss": ISSUER, "sub": uuid.to_string(), "aud": aud, "exp": now + ttl, "iat": now,
+            "nbf": now, "jti": "test-token", "fid": Uuid::nil().to_string(),
             "kind": if handle.starts_with("si:") { "silicon" } else { "carbon" }, "id": handle, "mid": format!("present:{uuid}"),
         });
         jsonwebtoken::encode(&header, &claims, &self.keys.encoding).unwrap()
