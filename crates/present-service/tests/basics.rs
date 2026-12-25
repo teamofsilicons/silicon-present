@@ -24,6 +24,13 @@ async fn health_and_token_checks() {
     let other_app = Person { uuid: ada.uuid, handle: ada.handle.clone(), token: s.token(ada.uuid, "c:ada", 600, "remind") };
     let (st, e) = s.get("/v1/decks", Some(&other_app)).await;
     assert_eq!((st, e["error"]["code"].as_str().unwrap()), (401, "token_wrong_audience"));
+    // An ID token is signed with the same key but names no sign-in or membership, so it is not an access token.
+    for missing in [&["fid"][..], &["mid"], &["fid", "mid"]] {
+        let token = s.token_without(ada.uuid, "c:ada", 600, "present", missing);
+        let id_token = Person { uuid: ada.uuid, handle: ada.handle.clone(), token };
+        let (st, e) = s.get("/v1/decks", Some(&id_token)).await;
+        assert_eq!((st, e["error"]["code"].as_str().unwrap()), (401, "token_invalid"), "without {missing:?}");
+    }
     let (st, me) = s.get("/v1/me", Some(&ada)).await;
     assert_eq!(st, 200);
     assert_eq!(me["id"], "c:ada");

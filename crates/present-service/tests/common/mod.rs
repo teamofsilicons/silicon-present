@@ -411,13 +411,22 @@ impl Stack {
     }
 
     pub fn token(&self, uuid: Uuid, handle: &str, ttl: i64, aud: &str) -> String {
+        self.token_without(uuid, handle, ttl, aud, &[])
+    }
+
+    /// Like [`Stack::token`], leaving out the named claims.
+    pub fn token_without(&self, uuid: Uuid, handle: &str, ttl: i64, aud: &str, missing: &[&str]) -> String {
         let now = time::OffsetDateTime::now_utc().unix_timestamp();
         let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::EdDSA);
         header.kid = Some("test-key".into());
-        let claims = json!({
+        let mut claims = json!({
             "iss": ISSUER, "sub": uuid.to_string(), "aud": aud, "exp": now + ttl, "iat": now,
             "kind": if handle.starts_with("si:") { "silicon" } else { "carbon" }, "id": handle, "mid": format!("present:{uuid}"),
+            "fid": Uuid::new_v4().to_string(),
         });
+        for name in missing {
+            claims.as_object_mut().unwrap().remove(*name);
+        }
         jsonwebtoken::encode(&header, &claims, &self.keys.encoding).unwrap()
     }
 
