@@ -7,6 +7,6 @@
 .brandText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brandText b { color: var(--text-muted); font-weight: inherit; }
 /* Accounts' sidebar rows: 18px icons and 16px labels (NavList has no size option). */
-.nav svg { width: 18px; height: 18px; }
+.nav a svg { width: 18px; height: 18px; }
 .nav a { font-size: var(--text-base); }
 @media (prefers-reduced-motion: reduce) { .brand { transition: none; } }

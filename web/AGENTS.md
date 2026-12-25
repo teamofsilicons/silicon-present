@@ -11,7 +11,8 @@ docs in `node_modules/next/dist/docs/` before relying on memory.
   Components through `apiFetch()` / `tryApiFetch()` (`lib/server/rsc.ts`).
 - Words: Carbons and Silicons; never "AI agent", "human", "user account", "organization", "org", "team" for a group of
   accounts, Honeycomb or IAM. Errors say what happened, why, and what to do.
-- Every rounded surface is a squircle: `data-sq` plus `--sq-r` / `--sq-fill` / `--sq-stroke`, never `border-radius`.
+- Every rounded surface is a squircle: a `--radius-*` role (Silicon UI's `corner-shape` applies to everything) or
+  `data-sq` plus `--sq-r` / `--sq-fill` / `--sq-stroke`; never a raw pixel radius.
 - Focus shows as fills and edges, never rings; every change respects reduced motion.
 - Before finishing: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, and `pnpm test:e2e` against the local
   Accounts stack.

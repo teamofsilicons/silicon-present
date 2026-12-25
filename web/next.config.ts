@@ -69,6 +69,8 @@ const nextConfig: NextConfig = {
   // `next dev` answers its dev assets to localhost only by default; a local stack is also opened on 127.0.0.1.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   experimental: {
+    // Each page loads close to only its own CSS; merging put the editor's and dialogs' styles in front of the landing page.
+    cssChunking: "graph",
     ...(distDir === ".next" ? {} : { turbopackFileSystemCacheForBuild: false }),
   },
   async headers() {

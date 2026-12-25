@@ -45,7 +45,7 @@
 .box { display: grid; min-width: 0; gap: var(--space-inset); border: 1px solid var(--border); border-radius: var(--radius-container); padding: var(--space-inset); background: var(--surface); }
 .form { display: grid; gap: var(--space-inset); }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: var(--space-group); }
-.form button, .box > button { justify-self: start; }
+.form button, .box > button, .box > a { justify-self: start; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-related); }
 .rows { overflow: hidden; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-container); background: var(--surface); list-style: none; }
 .rows:empty { display: none; }

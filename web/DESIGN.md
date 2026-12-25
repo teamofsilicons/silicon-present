@@ -15,8 +15,9 @@ top. Light only.
    `--border`, `--primary` (ink, the one main action), `--accent` (blue: links, selection, focus).
 3. **White boxes with a hairline, not shadows.** A list is one bordered box with divided rows. Only floating layers
    (menus, dialogs, toasts, the editor's tool bar) cast a shadow.
-4. **Every rounded surface is a squircle.** `data-sq` with `--sq-r`, `--sq-fill`, `--sq-stroke`; never `border-radius`.
-   Slides are the exception (`data-corners="round"`): a deck's own corners must look the same everywhere.
+4. **Every rounded surface is a squircle.** Silicon UI's `corner-shape` applies to everything, so give a surface a radius
+   role; the editor's and shell's older parts use `data-sq` with `--sq-r`, `--sq-fill`, `--sq-stroke`. Slides are the
+   exception (`data-corners="round"`): a deck's own corners must look the same everywhere.
 5. **Everyone can use it.** WCAG 2.2 AA; focus shows as a fill or an edge, never a ring; reduced motion is respected;
    nothing is told by colour alone.
 

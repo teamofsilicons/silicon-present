@@ -89,7 +89,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               <ButtonLink href={links.docs} size="lg" variant="secondary" rel="noopener">Read the docs</ButtonLink>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element -- two prepared sizes; the image optimiser would add a request to the server */}
-            <img className={styles.shot} src="/landing/editor.webp" srcSet="/landing/editor-small.webp 1200w, /landing/editor.webp 2400w" sizes="(width < 60rem) 92vw, 60rem" width={2400} height={1350} alt="A deck open in Present: its slides on the left, the slide being edited in the middle, and a comment from a Carbon beside it." fetchPriority="low" />
+            <img className={styles.shot} src="/landing/editor.webp" srcSet="/landing/editor-small.webp 1200w, /landing/editor.webp 2400w" sizes="(width < 60rem) 92vw, 60rem" width={2400} height={1350} alt="A deck open in Present: its slides on the left, the slide being edited in the middle, and a comment from a Carbon beside it." loading="lazy" />
           </section>
         </div>
       </div>
