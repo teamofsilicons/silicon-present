@@ -1,0 +1,17 @@
+#!/bin/bash
+    set -euo pipefail
+    umask 077
+    exec 9>/run/present-backup.lock
+    flock -n 9 || exit 0
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    root=/var/lib/present-backups
+    systemctl stop present-api
+    trap 'systemctl start present-api' EXIT
+    runuser -u postgres -- pg_dump -Fc present > "$root/$stamp.dump"
+    tar -C /var/lib/present -czf "$root/$stamp-assets.tar.gz" data
+    systemctl start present-api
+    trap - EXIT
+    aws s3 cp "$root/$stamp.dump" s3://silicon-present-production-backups-0wgfrhuv1g1i/backups/$stamp.dump --only-show-errors
+    aws s3 cp "$root/$stamp-assets.tar.gz" s3://silicon-present-production-backups-0wgfrhuv1g1i/backups/$stamp-assets.tar.gz --only-show-errors
+    find "$root" -type f -mtime +3 -delete
+    

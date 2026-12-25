@@ -1,0 +1,22 @@
+[Unit]
+    Description=Silicon Present web
+    After=network-online.target postgresql.service
+    Wants=network-online.target
+    [Service]
+    User=present-web
+    Group=present-web
+    WorkingDirectory=/opt/present/current
+    EnvironmentFile=/etc/present/web.env
+    ExecStart=/opt/present/current/node/bin/node /opt/present/current/web/web/server.js
+    Restart=on-failure
+    RestartSec=3
+    TimeoutStopSec=45
+    NoNewPrivileges=true
+    PrivateTmp=true
+    ProtectHome=true
+    ProtectSystem=strict
+    IPAddressDeny=169.254.169.254/32
+    UMask=0077
+    [Install]
+    WantedBy=multi-user.target
+    
