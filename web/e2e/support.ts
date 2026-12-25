@@ -3,6 +3,7 @@
  * from the stack's mock sender, as silicon-accounts/web/e2e does), and reading the session the kit holds.
  */
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { appConfig } from "../lib/app.config";
 import { seal, unseal } from "../lib/server/seal";
@@ -46,7 +47,7 @@ async function requestCode(page: Page, email: string): Promise<string> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const after = await lastSeq();
     await page.getByRole("button", { name: /^(Send me a code|Continue)$/i }).click();
-    const codeStep = page.getByRole("group", { name: /^Code from the/ }).first();
+    const codeStep = page.getByRole("group", { name: /^(Code from the|Enter 6-digit code)/ }).first();
     const waiting = page.getByRole("button", { name: /^Try again in \d+:\d\d$/ });
     const outcome = await Promise.race([
       codeStep.waitFor({ timeout: 30_000 }).then(() => "code" as const),
@@ -135,11 +136,32 @@ export async function storedSession(context: BrowserContext): Promise<{ session:
   return { session, raw: cookie.value };
 }
 
-/** Puts a session back into the browser's cookie, optionally with its access token expiring in `ms`. */
-export async function putSession(context: BrowserContext, session: StoredSession, expiresInMs?: number): Promise<void> {
+/** Puts a session back into the browser's cookie, as when a tab still sends the one from before a refresh. */
+export async function putSession(context: BrowserContext, session: StoredSession): Promise<void> {
   const cookie = (await context.cookies(BASE)).find(entry => entry.name === SESSION_COOKIE)!;
-  const value = expiresInMs === undefined ? session : { ...session, ae: Date.now() + expiresInMs };
-  await context.addCookies([{ ...cookie, value: seal(value, "session", process.env.E2E_SESSION_SECRET!) }]);
+  await context.addCookies([{ ...cookie, value: seal(session, "session", process.env.E2E_SESSION_SECRET!) }]);
+}
+
+/**
+ * Makes the current session's access token expire in `ms`, as if time had passed. The server trusts the session it saved
+ * (lib/server/refresh-store.ts), never the expiry in the cookie, so this changes the saved one.
+ */
+export async function ageSession(context: BrowserContext, expiresInMs: number): Promise<void> {
+  const { session } = await storedSession(context);
+  const key = `${appConfig.appId}#session#${session.sid}`;
+  const db = new DatabaseSync(process.env.E2E_REFRESH_STATE_PATH!);
+  try {
+    db.exec("PRAGMA busy_timeout=5000");
+    const row = db.prepare("SELECT version, payload FROM refresh_state WHERE pk = ?").get(key);
+    const state = unseal<{ session: StoredSession }>(row ? String(row.payload) : null, `refresh-state:${key}`, process.env.E2E_SESSION_SECRET!);
+    if (!row || !state) throw new Error("the server has no saved session for this browser that this test can open");
+    state.session.ae = Date.now() + expiresInMs;
+    const saved = db.prepare("UPDATE refresh_state SET version = version + 1, payload = ? WHERE pk = ? AND version = ?")
+      .run(seal(state, `refresh-state:${key}`, process.env.E2E_SESSION_SECRET!), key, row.version!);
+    if (saved.changes !== 1) throw new Error("the saved session changed while this test was aging it");
+  } finally {
+    db.close();
+  }
 }
 
 /**

@@ -150,8 +150,8 @@ already run. They need the present app's secret: `APP_SECRET` in the environment
 `../e2e/stack/test-stack.json` (or `TEST_STACK_JSON=<path>`). `pnpm exec playwright
 install chromium` once if Playwright has no Chromium yet. `e2e/public.spec.ts`, `session.spec.ts`, `refresh.spec.ts`
 and `a11y.spec.ts` read `lib/app.config.ts` and stay when an app adopts the kit; Present's own journeys are
-`e2e/pages*.spec.ts` (this part of the web) and `e2e/editor*.spec.ts` (the editor). The refresh tests reseal the session cookie with an earlier expiry (they know `SESSION_SECRET`), as if
-half an hour had passed.
+`e2e/pages*.spec.ts` (this part of the web) and `e2e/editor*.spec.ts` (the editor). The refresh tests give the session the server saved an earlier expiry (they know `SESSION_SECRET` and
+`REFRESH_STATE_PATH`), as if half an hour had passed.
 
 The shared stack allows 30 email codes per network in 10 minutes, for every app's tests together. A run spends two:
 the `setup` project (`e2e/accounts.setup.ts`) signs two new Carbons in with a code, and every spec then signs in to the
@@ -321,3 +321,23 @@ The look, the theme store, the squircles, the foundation components, the BFF (se
 public site components are adapted from the Silicon developer site (`silicon-accounts/developer`); the code block, the
 highlighter and the Open Graph fonts from the store (`silicon-apps/store`). The components are Silicon UI (`@teamofsilicons/silicon-ui`). Allo is under
 the SIL Open Font License 1.1 (`public/fonts/allo/OFL.txt`, `assets/og/OFL.txt`).
+
+## Durable browser sessions
+
+`lib/server/refresh-store.ts` and `refresh-state.ts` hold the current session and a random refresh operation key before
+calling Accounts. A compare-and-set update prevents late responses from overwriting newer tokens or a saved sign-out.
+Existing sealed cookies are adopted atomically. Cookies remain HttpOnly and encrypted; server state is encrypted with
+`SESSION_SECRET`, with a separate purpose for each record. Keep that secret stable across deployments.
+
+Production requires either `REFRESH_STATE_TABLE` plus `REFRESH_STATE_REGION` (DynamoDB, consistent reads and conditional
+writes), or `REFRESH_STATE_PATH` on a durable, private local volume shared by all web processes on one host. Vercel
+requires DynamoDB; `REFRESH_STATE_ROLE_ARN` selects an app-specific Vercel OIDC role with GetItem/PutItem permissions.
+EC2 can use its instance role. Never share a development store with production. Development defaults to
+`.dev/refresh-state.sqlite`; its parent directory and database are private. Configure DynamoDB TTL on `expires`.
+
+Storage failures, transport failures, 5xx and recovery conflicts preserve the session and return a retryable error.
+Recovered absolute access-token expiry is respected, including zero remaining lifetime: the successor is saved before
+rotating again. Only a definitive `invalid_grant` ends the sign-in. Sign-out is saved before the cookie is cleared.
+Tests in `tests/refresh-recovery.test.ts` cover competing refreshes, process restart, lost replies, expired recovery,
+stale cookies, storage failure and sign-out racing a refresh. All replicas must use this protocol before traffic is
+switched; do not roll back to the old token-refresh code once these sessions are in use.
