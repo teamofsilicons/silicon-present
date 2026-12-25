@@ -20,8 +20,8 @@ buckets or secrets. The runtime secret should use the default Secrets Manager en
 KMS key needs a separately reviewed, key-scoped decrypt grant. The VPC/subnet must have outbound internet access
 for Ubuntu packages, SSM, Accounts, Ting, mail, and public resources used by slides.
 
-Parameters are `VpcId`, `SubnetId`, `AppSecretArn`, optional `InstanceType`, and `AmiId`. The AMI defaults to
-Canonical's [Ubuntu 24.04 ARM64 SSM parameter](https://documentation.ubuntu.com/aws/aws-how-to/instances/build-cloudformation-templates/).
+Parameters are `VpcId`, `SubnetId`, `AppSecretArn`, optional `InstanceType`, and `AmiId`. The AMI defaults to the currently deployed Ubuntu 24.04 ARM64 image in us-east-2.
+Specify a verified AMI ID explicitly when using another region or upgrading the image.
 Use the chosen production profile and region consistently; no account or subnet is embedded in this template.
 Create the stack with `CAPABILITY_IAM` and stack termination protection. Record the resolved AMI ID and do not
 replace the instance for routine releases. The template's user data is an exact copy of `bootstrap.sh`; update

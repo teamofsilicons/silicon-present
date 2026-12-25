@@ -15,8 +15,8 @@
       "Description": "The Present runtime secret; no secret value belongs in stack parameters."
     },
     "AmiId": {
-      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
-      "Default": "/aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id"
+      "Type": "AWS::EC2::Image::Id",
+      "Default": "ami-0d15ab36445910233"
     },
     "InstanceType": {
       "Type": "String",
