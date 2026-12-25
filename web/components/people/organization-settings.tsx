@@ -2,10 +2,12 @@
 
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/arc/button/button";
-import { Input } from "@/components/arc/input/input";
-import { Select } from "@/components/arc/select/select";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { ButtonLink } from "@teamofsilicons/silicon-ui/button-link";
+import { Input } from "@teamofsilicons/silicon-ui/input";
+import { Select } from "@teamofsilicons/silicon-ui/select";
 import { ErrorAlert } from "@/components/foundation/feedback/error-alert";
+import { SkeletonBlock } from "@/components/foundation/feedback/skeleton-block";
 import { api, seg } from "@/lib/client/api";
 import { ApiError } from "@/lib/errors";
 import type { Account, ResourceKind, Role } from "@/lib/present/types";
@@ -92,11 +94,14 @@ export function GroupSharing({ kind, id, editable }: { kind: ResourceKind; id: s
       setBusy(false);
     }
   }
-  if (!org.error && !groups.error && !targets.length && !groups.data?.groups.length) return null;
+  // Sharing with people works without this section, so a failed lookup is a quiet line, and no access (403) is nothing.
+  const lookup = [org.error, groups.error].find((e) => e && e.status !== 403);
+  if (!lookup && !targets.length && !groups.data?.groups.length) return null;
   return (
     <section className={styles.section}>
       <h3>Organizations and teams</h3>
-      {(error || org.error || groups.error) && <ErrorAlert error={error || org.error || groups.error!} />}
+      {error && <ErrorAlert error={error} />}
+      {lookup && <p role="status">Organizations and teams could not be loaded: {lookup.message}</p>}
       {editable && targets.length > 0 && (
         <form
           className={styles.form}
@@ -141,26 +146,36 @@ export function OrganizationSettings() {
   const ctx = useOrganizations();
   const [selected, setSelected] = useState("");
   const org = ctx.data?.organizations.find((o) => o.org_id === selected) ?? ctx.data?.organizations[0];
+  const chooseAccount = (
+    <ButtonLink variant="secondary" href="/auth/sign-in?prompt=select_account&return_to=%2Forganizations">
+      Choose a work account
+    </ButtonLink>
+  );
+  if (ctx.isPending) return <><p role="status" className="sr-only">Loading organizations…</p><SkeletonBlock height="260px" radius="var(--radius-container)" /></>;
+  if (ctx.error) return <><ErrorAlert error={ctx.error} />{chooseAccount}</>;
+  if (!org)
+    return (
+      <div className={styles.box}>
+        <p>This account has no organization with access to Present.</p>
+        {chooseAccount}
+      </div>
+    );
   return (
-    <div className={styles.section}>
-      {ctx.error && <ErrorAlert error={ctx.error} />}
-      {ctx.isPending && <p role="status">Loading organizations…</p>}
-      {ctx.data && !org && <p>This account has no organization with access to Present.</p>}
-      <a href="/auth/sign-in?prompt=select_account&return_to=%2Forganizations">Choose a work account</a>
-      {org && (
-        <>
-          {ctx.data!.organizations.length > 1 && (
-            <Select
-              label="Organization"
-              value={org.org_id}
-              onValueChange={setSelected}
-              options={ctx.data!.organizations.map((o) => ({ label: o.name, value: o.org_id }))}
-            />
-          )}
-          <OrganizationDetail key={org.org_id} org={org} />
-        </>
+    <>
+      {ctx.data.organizations.length > 1 && (
+        <Select
+          label="Organization"
+          value={org.org_id}
+          onValueChange={setSelected}
+          options={ctx.data.organizations.map((o) => ({ label: o.name, value: o.org_id }))}
+        />
       )}
-    </div>
+      <OrganizationDetail key={org.org_id} org={org} />
+      <div className={styles.actions}>
+        {chooseAccount}
+        <ButtonLink variant="ghost" href="https://organizations.teamofsilicons.com/">Open Silicon Organizations</ButtonLink>
+      </div>
+    </>
   );
 }
 function OrganizationDetail({ org }: { org: Org }) {
@@ -195,7 +210,7 @@ function OrganizationDetail({ org }: { org: Org }) {
       setBusy(false);
     }
   }
-  if (detail.isPending) return <p role="status">Loading teams…</p>;
+  if (detail.isPending) return <><p role="status" className="sr-only">Loading teams…</p><SkeletonBlock height="260px" radius="var(--radius-container)" /></>;
   if (detail.error) return <ErrorAlert error={detail.error} />;
   const data = detail.data!,
     caps = data.capabilities,
@@ -206,39 +221,41 @@ function OrganizationDetail({ org }: { org: Org }) {
   const canManage = !!active && (caps.team_members || caps.team_admins.includes(active.id));
   return (
     <>
-      <h2>{data.org.name}</h2>
       {error && <ErrorAlert error={error} />}
-      <span aria-live="polite">{notice}</span>
+      <p className={notice ? styles.notice : "sr-only"} role="status">{notice}</p>
       {caps.admin && (
-        <form
-          className={styles.form}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act({ action: "update", name: name.trim() }, "Organization name saved.");
-          }}
-        >
-          <h3>Organization settings</h3>
-          <Input label="Organization name" value={name} onChange={(e) => setName(e.target.value)} required />
-          <Button type="submit" loading={busy} variant="secondary">
-            Save name
-          </Button>
-        </form>
+        <section className={styles.section} aria-labelledby="organization-settings">
+          <h2 id="organization-settings">Organization settings</h2>
+          <form
+            className={`${styles.box} ${styles.form}`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act({ action: "update", name: name.trim() }, "Organization name saved.");
+            }}
+          >
+            <Input label="Organization name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Button type="submit" loading={busy} variant="secondary">
+              Save name
+            </Button>
+          </form>
+        </section>
       )}
-      <h3>Teams</h3>
-      {caps.team_structure && (
-        <form
-          className={styles.form}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act({ action: "team_create", name: teamName.trim() }, "Team created.");
-          }}
-        >
-          <Input label="New team name" value={teamName} required onChange={(e) => setTeamName(e.target.value)} />
-          <Button type="submit" variant="secondary" loading={busy}>
-            Create team
-          </Button>
-        </form>
-      )}
+      <section className={styles.section} aria-labelledby="organization-teams">
+        <h2 id="organization-teams">Teams in {data.org.name}</h2>
+        {caps.team_structure && (
+          <form
+            className={`${styles.box} ${styles.form}`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act({ action: "team_create", name: teamName.trim() }, "Team created.");
+            }}
+          >
+            <Input label="New team name" value={teamName} required onChange={(e) => setTeamName(e.target.value)} />
+            <Button type="submit" variant="secondary" loading={busy}>
+              Create team
+            </Button>
+          </form>
+        )}
       {active ? (
         <>
           <Select
@@ -272,7 +289,7 @@ function OrganizationDetail({ org }: { org: Org }) {
           </ul>
           {canManage && (
             <form
-              className={styles.form}
+              className={`${styles.box} ${styles.form}`}
               onSubmit={(e) => {
                 e.preventDefault();
                 const member = members.find((m) => m.uuid === selected?.uuid || m.id === who.trim());
@@ -303,7 +320,7 @@ function OrganizationDetail({ org }: { org: Org }) {
       ) : (
         <p>No teams are visible to this account.</p>
       )}
-      <a href="https://organizations.teamofsilicons.com/">Open Silicon Organizations</a>
+      </section>
     </>
   );
 }

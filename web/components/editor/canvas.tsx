@@ -507,6 +507,7 @@ export function Canvas({ phone = false }: { phone?: boolean }) {
         <div
           ref={slideRef}
           className={`sp-slide ${styles.slide}`}
+          data-corners="round"
           data-testid="slide-canvas"
           data-slide-id={slide.id}
           data-mode={panning ? "hand" : commenting ? "comment" : ui.shapeArmed ? "draw" : "edit"}

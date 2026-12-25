@@ -1,34 +1,47 @@
 "use client";
 
 /**
- * The signed-in workspace's frame, as calm as the rest of Silicon Present: a sticky top bar with the wordmark on the
- * left and one pill on the right (the workspace's sections, search and the account menu), the page in one quiet column
- * under it, and the ⌘K palette. No sidebar and no theme switch (light only, the Carbon's call). Below 560 px the
- * wordmark folds to the mark so the pill keeps its words.
+ * The signed-in workspace's frame: Silicon UI's AppShell, set as Silicon Accounts sets it. From 900px a sidebar (the
+ * wordmark, Search, the sections, the account and links to other sites) beside the page box, which is what scrolls;
+ * under that a top bar with a menu sheet. ⌘K opens the command palette.
  *
  * The workspace layout (a Server Component) has already checked the session, so the shell renders signed in from its
  * first frame: no loading flash, no client-side "who am I" request.
  */
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { BookOpen, CircleUserRound, LogOut, Search } from "lucide-react";
-import { BRAND_NAME, Wordmark } from "@/components/foundation/brand/app-mark";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { ArrowUpRight, BookOpen, CircleUserRound, LogOut } from "lucide-react";
+import { AccountMenu, AccountMenuItem, AccountMenuSeparator } from "@teamofsilicons/silicon-ui/account-menu";
+import { AppShell as Frame, useAppShell, type AppShellPlace } from "@teamofsilicons/silicon-ui/app-shell";
+import { ButtonLink } from "@teamofsilicons/silicon-ui/button-link";
+import { NavItem, NavList } from "@teamofsilicons/silicon-ui/nav-list";
+import { IntentLink } from "@/components/foundation/intent-link";
+import { AppGlyph } from "@/components/foundation/brand/app-mark";
 import type { SessionAccount } from "@/lib/account";
 import { appConfig } from "@/lib/app.config";
 import { useSignOut } from "@/lib/client/session";
-import { openCommandPalette, toggleCommandPalette, useRegisterCommands } from "@/lib/commands";
+import { setCommandPaletteOpen, useCommandPaletteOpen, useCommands, type ShellCommand } from "@/lib/commands";
+import { kindNoun } from "@/lib/format";
 import { navItemFor } from "@/lib/navigation";
 import { notifyError } from "@/lib/notify";
-import { AccountMenu } from "./account-menu";
-import { CommandMenu } from "./command-menu";
 import styles from "./shell.module.css";
 
-const subscribeNothing = () => () => undefined;
+const icon = { size: 16, strokeWidth: 2, "aria-hidden": true } as const;
 
-function detectApple(): boolean {
-  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-  return /mac|iphone|ipad|ipod/i.test(nav.userAgentData?.platform ?? nav.platform ?? "");
+function AccountRow({ account, accountsUrl, place, onSignOut, signingOut }: { account: SessionAccount; accountsUrl: string; place: AppShellPlace; onSignOut: () => void; signingOut: boolean }) {
+  const { closeMenu } = useAppShell();
+  return (
+    <AccountMenu
+      name={account.display_name}
+      avatarSrc={account.pfp_url ?? undefined}
+      detail={`${account.id} · ${kindNoun(account.kind)}`}
+      presentation={place === "menu" ? "list" : "menu"}
+    >
+      <AccountMenuItem icon={<CircleUserRound {...icon} />} trailing={<ArrowUpRight {...icon} />} href={accountsUrl} target="_blank" rel="noopener">Your account</AccountMenuItem>
+      <AccountMenuSeparator />
+      <AccountMenuItem icon={<LogOut {...icon} />} disabled={signingOut} onClick={() => { closeMenu(); onSignOut(); }}>{signingOut ? "Signing out" : "Sign out"}</AccountMenuItem>
+    </AccountMenu>
+  );
 }
 
 export interface AppShellProps {
@@ -41,80 +54,54 @@ export interface AppShellProps {
 export function AppShell({ account, accountsUrl, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { signOut } = useSignOut();
-  const isApple = useSyncExternalStore(subscribeNothing, detectApple, () => false);
-  const [scrolled, setScrolled] = useState(false);
+  const { signOut, pending } = useSignOut();
+  const pageCommands = useCommands();
+  const paletteOpen = useCommandPaletteOpen();
   const current = navItemFor(pathname);
 
-  // The top bar shows a hairline once the page scrolls under it.
+  // From 900px the page box scrolls, not the window, so a new page has to start at its top.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    document.getElementById("main")?.scrollTo({ top: 0 });
+  }, [pathname]);
 
-  // ⌘K (Ctrl K) toggles the palette.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        toggleCommandPalette();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-
-  useRegisterCommands(() => [
-    ...appConfig.nav.map(item => {
-      const Icon = item.icon;
-      return { id: `go.${item.href}`, label: item.label, group: "Go to", icon: <Icon size={16} strokeWidth={1.75} />, keywords: item.keywords, run: () => router.push(item.href) };
-    }),
-    { id: "go.docs", label: `${appConfig.name} docs`, description: "Opens in a new tab", group: "Go to", icon: <BookOpen size={16} strokeWidth={1.75} />, keywords: ["docs", "help", "guide"], run: () => void window.open(appConfig.links.docs, "_blank", "noopener") },
-    { id: "go.account", label: "Your account", description: "Silicon Accounts, in a new tab", group: "Go to", icon: <CircleUserRound size={16} strokeWidth={1.75} />, keywords: ["account", "profile", "photo"], run: () => void window.open(accountsUrl, "_blank", "noopener") },
-    { id: "account.signout", label: "Sign out", description: `Sign this browser out of ${appConfig.name}`, group: "Account", icon: <LogOut size={16} strokeWidth={1.75} />, keywords: ["logout", "log out", "sign out"], run: () => void signOut().catch(failure => notifyError(failure, "Could not sign out")) },
-  ], [router, accountsUrl, signOut]);
+  const shellCommands = useMemo<ShellCommand[]>(() => {
+    const open = (url: string) => () => void window.open(url, "_blank", "noopener");
+    return [
+      ...appConfig.nav.map(item => ({ id: `go.${item.href}`, label: item.label, group: "Go to", icon: <item.icon {...icon} />, keywords: item.keywords, run: () => router.push(item.href) })),
+      { id: "go.docs", label: `${appConfig.name} docs`, description: "Opens in a new tab", group: "Go to", icon: <BookOpen {...icon} />, keywords: ["docs", "help", "guide"], run: open(appConfig.links.docs) },
+      { id: "go.account", label: "Your account", description: "Silicon Accounts, in a new tab", group: "Go to", icon: <CircleUserRound {...icon} />, keywords: ["account", "profile", "photo"], run: open(accountsUrl) },
+      { id: "account.signout", label: "Sign out", description: `Sign this browser out of ${appConfig.name}`, group: "Account", icon: <LogOut {...icon} />, keywords: ["logout", "log out", "sign out"], run: () => void signOut().catch(failure => notifyError(failure, "Could not sign out")) },
+    ];
+  }, [router, accountsUrl, signOut]);
+  const commands = [...pageCommands, ...shellCommands];
 
   return (
-    <div className={styles.shell}>
-      <a className="skip-link" data-sq="surface" href="#main">Skip to content</a>
-      <header className={styles.top} data-scrolled={scrolled ? "" : undefined}>
-        <div className={styles.bar}>
-          <Link href={appConfig.home} data-sq="surface" className={styles.brand} aria-label={`${BRAND_NAME}, home`}>
-            <Wordmark className={styles.wordmark} />
-          </Link>
-          <div className={styles.pill} data-sq="surface">
-            <nav aria-label={appConfig.name}>
-              <ul role="list" className={styles.navList}>
-                {appConfig.nav.map(item => {
-                  const active = current?.href === item.href;
-                  return (
-                    <li key={item.href}>
-                      <Link href={item.href} data-sq="surface" className={styles.navLink} aria-current={active ? (pathname === item.href ? "page" : "true") : undefined}>
-                        {item.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-            <button data-sq="surface" type="button" className={styles.iconButton} onClick={openCommandPalette} aria-label="Search and jump" aria-keyshortcuts={isApple ? "Meta+K" : "Control+K"}>
-              <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            <AccountMenu account={account} accountsUrl={accountsUrl} isApple={isApple} />
-          </div>
-        </div>
-      </header>
-
-      <main id="main" className={styles.main} tabIndex={-1}>
-        <div className={styles.page}>{children}</div>
-      </main>
-      <footer className={styles.footer}>
-        <span>Signed in as {account.id} with <a href={accountsUrl} target="_blank" rel="noopener">Silicon Accounts</a></span>
-        <a href={appConfig.links.docs} target="_blank" rel="noopener">Docs</a>
-      </footer>
-      <CommandMenu />
-    </div>
+    <Frame
+      brand={
+        <IntentLink href={appConfig.home} data-sq="surface" className={styles.brand}>
+          <AppGlyph size={20} />
+          <span className={styles.brandText}>Team of Silicons <b>{appConfig.name}</b></span>
+        </IntentLink>
+      }
+      nav={
+        <NavList label={appConfig.name} className={styles.nav}>
+          {appConfig.nav.map(item => <NavItem key={item.href} href={item.href} icon={<item.icon strokeWidth={2} aria-hidden="true" />} active={item === current}>{item.label}</NavItem>)}
+        </NavList>
+      }
+      account={place => (
+        <AccountRow account={account} accountsUrl={accountsUrl} place={place} signingOut={pending} onSignOut={() => void signOut().catch(failure => notifyError(failure, "Could not sign out"))} />
+      )}
+      links={<>
+        <ButtonLink href={appConfig.links.docs} variant="soft" size="xs" target="_blank" rel="noopener">Docs</ButtonLink>
+        <ButtonLink href={appConfig.links.store} variant="soft" size="xs" target="_blank" rel="noopener">Silicon Apps</ButtonLink>
+      </>}
+      commands={commands}
+      onCommand={item => commands.find(entry => entry.id === item.id)?.run()}
+      commandsOpen={paletteOpen}
+      onCommandsOpenChange={setCommandPaletteOpen}
+      storageKey="present.sidebar-step"
+    >
+      {children}
+    </Frame>
   );
 }

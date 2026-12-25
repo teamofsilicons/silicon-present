@@ -6,7 +6,7 @@
 import type { Metadata } from "next";
 import { FileWarning, LockKeyhole } from "lucide-react";
 import { Problem } from "@/components/foundation/feedback/problem";
-import { ButtonLink } from "@/components/foundation/button-link";
+import { ButtonLink } from "@teamofsilicons/silicon-ui/button-link";
 import { EditorApp } from "@/components/editor/editor-app";
 import { loadDeckPage } from "@/lib/editor/server";
 import { ViewerEmailGate } from "@/components/share/viewer-email-gate";

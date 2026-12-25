@@ -1,74 +1,12 @@
-/*
- * The signed-in workspace's frame: a calm sticky bar on the page colour with the wordmark and one pill (sections,
- * search, the account menu), the page under it, and a one-line footer. Light only; squircle fills; brand blue only
- * where you act.
- */
-.shell { display: flex; min-height: 100vh; min-height: 100dvh; flex-direction: column; }
-/* What focus or an in-page jump brings into view stops clear of the sticky top bar (WCAG 2.4.11). */
-:global(html):has(.shell) { scroll-padding-block: calc(var(--topbar-height) + 16px) 24px; }
-
-.top {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  flex: none;
-  border-bottom: 1px solid transparent;
-  background: color-mix(in oklab, var(--background) 86%, transparent);
-  -webkit-backdrop-filter: saturate(1.5) blur(14px);
-  backdrop-filter: saturate(1.5) blur(14px);
-}
-.top[data-scrolled] { border-bottom-color: var(--border-subtle); }
-/* The same width and gutters as the page (components/foundation/layout), so the wordmark lines up with the title. */
-.bar { display: flex; height: var(--topbar-height); align-items: center; justify-content: space-between; gap: var(--space-3); max-width: var(--page-max); margin-inline: auto; padding: 0 var(--gutter); }
-
-/* The padding (taken back by the negative margin, so nothing moves) gives keyboard focus a soft fill to show in. */
-.brand { --sq-r: 12px; --sq-fill: transparent; display: inline-flex; min-width: 0; align-items: center; margin: -6px -8px; padding: 6px 8px; background: var(--sq-fill); color: var(--foreground); text-decoration: none; }
+/* What Present adds to Silicon UI's AppShell: the wordmark, drawn as Silicon Accounts draws its own. The padding (taken
+   back by the negative margin, so nothing moves) gives keyboard focus a soft fill to show in. */
+.brand { --sq-r: var(--radius-container); display: inline-flex; min-width: 0; align-items: center; gap: var(--space-related); margin: calc(var(--space-related) * -1); padding: var(--space-related); color: var(--foreground); font: var(--h3); letter-spacing: var(--h3-tracking); text-decoration: none; transition: background-color var(--duration-fast) var(--ease-standard); }
 .brand:hover { color: var(--foreground); }
-.brand:focus-visible { outline: none; --sq-fill: var(--surface-muted); color: var(--foreground); }
-
-/* The one pill. */
-.pill { --sq-r: var(--radius-pill); --sq-fill: var(--surface); --sq-stroke: var(--border); display: inline-flex; flex: none; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--sq-stroke); background: var(--sq-fill); }
-.navList { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.navLink { --sq-r: var(--radius-pill); --sq-fill: transparent; display: inline-flex; height: 34px; align-items: center; padding: 0 14px; background: var(--sq-fill); color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; text-decoration: none; white-space: nowrap; }
-.navLink:hover, .navLink:focus-visible { --sq-fill: var(--surface-muted); color: var(--foreground); outline: none; }
-.navLink[aria-current] { --sq-fill: var(--surface-muted); color: var(--foreground); }
-.navLink[aria-current]:focus-visible { --sq-fill: var(--border); }
-
-.iconButton { --sq-r: var(--radius-pill); --sq-fill: transparent; display: inline-grid; width: 34px; height: 34px; flex: none; place-items: center; border: 0; padding: 0; background: var(--sq-fill); color: var(--text-secondary); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.iconButton:hover, .iconButton:focus-visible { --sq-fill: var(--surface-muted); color: var(--foreground); outline: none; }
-
-/* Page ------------------------------------------------------------------------------------------------------------- */
-.main { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; outline: none; padding-top: var(--space-4); }
-.main > * { min-width: 0; }
-.page { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-
-.footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; width: 100%; max-width: var(--page-max); margin-inline: auto; padding: 24px var(--gutter); border-top: 1px solid var(--border-subtle); color: var(--text-muted); font-size: var(--text-sm); }
-/* Links inside the line are underlined, so they never rely on colour alone (WCAG 1.4.1). */
-.footer a { color: var(--text-secondary); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: .2em; }
-.footer a:hover, .footer a:focus-visible { color: var(--foreground); text-decoration-color: currentColor; outline: none; }
-
-/* The ⌘K palette's layer. */
-.paletteOverlay { position: fixed; inset: 0; z-index: 70; background: var(--overlay); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.paletteOverlay[data-state="open"] { animation: palette-fade-in var(--duration-standard) var(--ease-enter) both; }
-.paletteOverlay[data-state="closed"] { animation: palette-fade-out var(--duration-fast) var(--ease-standard) both; }
-.palettePositioner { position: fixed; inset: 0; z-index: 71; display: flex; justify-content: center; padding: min(14vh, 120px) var(--space-4) var(--space-4); pointer-events: none; }
-.palettePanel { width: min(100%, 640px); height: fit-content; outline: none; pointer-events: auto; }
-@keyframes palette-fade-in { from { opacity: 0; } }
-@keyframes palette-fade-out { to { opacity: 0; } }
-
-@media (max-width: 760px) {
-  .brand { flex: none; }
-  .pill { min-width: 0; flex-shrink: 1; }
-  .pill > nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .pill > nav::-webkit-scrollbar { display: none; }
-  .wordmark > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .navLink { padding: 0 10px; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .brand, .navLink, .iconButton { transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
-  .top { transition: border-color var(--duration-standard) var(--ease-standard); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .paletteOverlay[data-state="open"] { animation-duration: var(--duration-instant); }
-}
+.brand:focus-visible { outline: none; background: var(--surface-muted); }
+.brand svg { flex: none; }
+.brandText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brandText b { color: var(--text-muted); font-weight: inherit; }
+/* Accounts' sidebar rows: 18px icons and 16px labels (NavList has no size option). */
+.nav svg { width: 18px; height: 18px; }
+.nav a { font-size: var(--text-base); }
+@media (prefers-reduced-motion: reduce) { .brand { transition: none; } }

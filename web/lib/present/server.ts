@@ -9,7 +9,9 @@ import { homeListing, listPaths, topOfShared, transfersFrom, type Listing } from
 import { listOf, toDeck, toFolder, toVersions } from "./normalize";
 import type { Deck, Folder, FolderPath, Scope, Transfer, Version } from "./types";
 
-export type Loaded<T> = { data: T; error: null } | { data: null; error: ApiErrorInit };
+/** `at` is when the service answered, so the browser knows how old the page's data is. */
+export type Loaded<T> = { data: T; error: null; at: number } | { data: null; error: ApiErrorInit };
+const loaded = <T>(data: T): Loaded<T> => ({ data, error: null, at: Date.now() });
 
 const query = (values: Record<string, string | undefined>) => Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as Record<string, string>;
 
@@ -19,7 +21,7 @@ export async function loadPlace(scope: Scope, folder: string | null): Promise<Lo
     const [mine, shared] = await Promise.all([loadPlace("mine", null), loadPlace("shared", null)]);
     if (mine.error) return mine;
     if (shared.error) return shared;
-    return { data: homeListing(mine.data, shared.data), error: null };
+    return loaded(homeListing(mine.data, shared.data));
   }
   const decks = listPaths.decks(scope, folder);
   const answer = await tryApiFetch<unknown>(decks.path, { query: query(decks.query) });
@@ -35,7 +37,7 @@ export async function loadPlace(scope: Scope, folder: string | null): Promise<Lo
     folders = listOf(listed.data, "folders").map(toFolder);
   }
   const listing = { decks: listOf(body, "decks").map(toDeck), folders: folders.filter(item => item.id !== folder) };
-  return { data: scope === "shared" && !folder ? topOfShared(listing) : listing, error: null };
+  return loaded(scope === "shared" && !folder ? topOfShared(listing) : listing);
 }
 
 export async function loadFolderPath(id: string): Promise<Loaded<FolderPath>> {
@@ -51,20 +53,20 @@ export async function loadFolderPath(id: string): Promise<Loaded<FolderPath>> {
     ancestors.unshift(above);
     parent = above.parent;
   }
-  return { data: { folder, ancestors }, error: null };
+  return loaded({ folder, ancestors });
 }
 
 export async function loadDeck(id: string): Promise<Loaded<Deck>> {
   const answer = await tryApiFetch<unknown>(`/v1/decks/${encodeURIComponent(id)}`, { notFound: true });
-  return answer.error ? answer : { data: toDeck(answer.data), error: null };
+  return answer.error ? answer : loaded(toDeck(answer.data));
 }
 
 export async function loadTransfers(): Promise<Loaded<Transfer[]>> {
   const answer = await tryApiFetch<unknown>("/v1/transfers", { query: { state: "all" } });
-  return answer.error ? answer : { data: transfersFrom(answer.data), error: null };
+  return answer.error ? answer : loaded(transfersFrom(answer.data));
 }
 
 export async function loadVersions(deck: string): Promise<Loaded<Version[]>> {
   const answer = await tryApiFetch<unknown>(`/v1/decks/${encodeURIComponent(deck)}/versions`);
-  return answer.error ? answer : { data: toVersions(answer.data), error: null };
+  return answer.error ? answer : loaded(toVersions(answer.data));
 }

@@ -39,5 +39,5 @@ export function ExportMenu({ deck, version, slide, label = "Download", formats, 
     disabled: entry.currentSlide && !slide,
     download: true,
   }));
-  return <ActionMenu label={label} icon={<Download size={16} strokeWidth={1.75} />} items={items} iconOnly={iconOnly} align={align} className={className} menuLabel="Download formats" />;
+  return <ActionMenu label={label} icon={<Download size={16} strokeWidth={2} />} items={items} iconOnly={iconOnly} align={align} className={className} menuLabel="Download formats" />;
 }

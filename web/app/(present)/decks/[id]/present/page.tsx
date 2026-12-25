@@ -15,7 +15,7 @@ export default async function PresentPage({ params, searchParams }: PageProps<"/
   const returnTo = `/decks/${encodeURIComponent(id)}/present${selfPaced ? "?view=1" : ""}`;
   const loaded = await loadDeckForViewing(id, returnTo);
   if (loaded.error?.code === "email_required") return <ViewerEmailGate />;
-  if (loaded.error) return <Page width="narrow"><ErrorAlert error={loaded.error} title="This deck could not be opened" /></Page>;
-  if (!loaded.content.slides.length) return <Page width="narrow"><ErrorAlert error={{ status: 0, message: "This deck has no slides yet, so there is nothing to present.", hint: "Add a slide in the editor first." }} title="Nothing to present" /></Page>;
+  if (loaded.error) return <Page><ErrorAlert error={loaded.error} title="This deck could not be opened" /></Page>;
+  if (!loaded.content.slides.length) return <Page><ErrorAlert error={{ status: 0, message: "This deck has no slides yet, so there is nothing to present.", hint: "Add a slide in the editor first." }} title="Nothing to present" /></Page>;
   return <PresentMode deckId={id} title={loaded.deck.title || "Untitled deck"} deck={loaded.content} signedIn={loaded.signedIn} selfPaced={selfPaced} initialSlide={typeof query.slide === "string" ? query.slide : null} />;
 }

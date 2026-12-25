@@ -77,7 +77,7 @@ function render(d){
   document.replaceChild(root,document.documentElement);
   var layer=document.createElement("div");
   layer.setAttribute("style","position:fixed;inset:0;pointer-events:none;z-index:2147483647");
-  boxes=[0,1].map(function(i){var b=document.createElement("div");b.setAttribute("style","position:fixed;display:none;box-sizing:border-box;pointer-events:none;"+(i?"outline:1px dashed rgba(31,95,184,.7)":"outline:2px solid #1F5FB8;outline-offset:1px"));layer.appendChild(b);return b;});
+  boxes=[0,1].map(function(i){var b=document.createElement("div");b.setAttribute("style","position:fixed;display:none;box-sizing:border-box;pointer-events:none;"+(i?"outline:1px dashed rgba(52,96,240,.7)":"outline:2px solid #3460F0;outline-offset:1px"));layer.appendChild(b);return b;});
   root.appendChild(layer);
   rev=d.rev;hover=null;drag=null;
   var keep=typeof d.selected==="number"?document.querySelector("["+P+'="'+d.selected+'"]'):null;

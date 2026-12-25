@@ -166,6 +166,8 @@
 }
 
 .topIcon {
+  --sq-fill: transparent;
+  --sq-stroke: transparent;
   width: var(--control-height-sm);
   padding: 0;
 }

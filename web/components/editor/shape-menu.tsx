@@ -1,12 +1,11 @@
 "use client";
 
-import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, ChevronRight, ImagePlus, Shapes } from "lucide-react";
+import { ChevronDown, ImagePlus, Shapes } from "lucide-react";
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@teamofsilicons/silicon-ui/dropdown-menu";
 import { SHAPES, type ShapeName } from "@silicon-present/deck";
 import { shapeGeometry } from "@silicon-present/render";
 import { keyLabel } from "@/lib/editor/keys";
 import { ToolButton } from "./controls";
-import arc from "@/components/arc/dropdown-menu/dropdown-menu.module.css";
 import styles from "./shape-menu.module.css";
 
 export const SHAPE_NAMES: Record<ShapeName, string> = {
@@ -36,43 +35,34 @@ const COMMON: { shape: ShapeName; label: string; shortcut?: string }[] = [
 const MORE = SHAPES.filter(shape => !COMMON.some(item => item.shape === shape));
 
 export function ShapeMenu({ shape, armed, onArm, onMedia }: { shape: ShapeName; armed: boolean; onArm: (shape: ShapeName) => void; onMedia: () => void }) {
-  const shapeItem = (choice: ShapeName, label: string, shortcut?: string) => <Dropdown.Item key={choice} className={`${arc.item} ${styles.item}`} data-sq="surface" data-shape={choice} data-current={choice === shape || undefined} textValue={label} onSelect={() => onArm(choice)}>
-    <span className={styles.icon}><ShapeGlyph shape={choice} /></span>
-    <span className={styles.label}>{label}</span>
-    {shortcut ? <span className={styles.shortcut} aria-hidden="true">{keyLabel(shortcut)}</span> : null}
-  </Dropdown.Item>;
-  return <Dropdown.Root modal={false}>
-    <div className={styles.split} role="group" aria-label="Shape tools">
-      <ToolButton label={SHAPE_NAMES[shape]} shortcut={COMMON.find(item => item.shape === shape)?.shortcut} active={armed} onClick={() => onArm(shape)} data-testid="insert-shape">
-        <ShapeGlyph shape={shape} size={19} />
-      </ToolButton>
-    <Dropdown.Trigger asChild>
-      <ToolButton label="Choose shape" className={styles.trigger} data-testid="choose-shape">
-        <ChevronDown size={12} aria-hidden="true" />
-      </ToolButton>
-    </Dropdown.Trigger>
-    </div>
-    <Dropdown.Portal>
-      <Dropdown.Content className={`${arc.menu} ${styles.menu}`} data-sq="surface" side="top" align="start" sideOffset={8} collisionPadding={12} loop aria-label="Choose shape">
+  const shapeItem = (choice: ShapeName, label: string, shortcut?: string) => (
+    <DropdownMenuItem key={choice} icon={<ShapeGlyph shape={choice} />} shortcut={shortcut ? keyLabel(shortcut) : undefined} data-shape={choice} data-current={choice === shape || undefined} className={styles.item} textValue={label} onSelect={() => onArm(choice)}>
+      {label}
+    </DropdownMenuItem>
+  );
+  return (
+    <DropdownMenuRoot modal={false}>
+      <div className={styles.split} role="group" aria-label="Shape tools">
+        <ToolButton label={SHAPE_NAMES[shape]} shortcut={COMMON.find(item => item.shape === shape)?.shortcut} active={armed} onClick={() => onArm(shape)} data-testid="insert-shape">
+          <ShapeGlyph shape={shape} size={19} />
+        </ToolButton>
+        <DropdownMenuTrigger asChild>
+          <ToolButton label="Choose shape" className={styles.trigger} data-testid="choose-shape">
+            <ChevronDown size={12} aria-hidden="true" />
+          </ToolButton>
+        </DropdownMenuTrigger>
+      </div>
+      <DropdownMenuContent className={styles.menu} side="top" align="start" sideOffset={8} aria-label="Choose shape">
         {COMMON.map(item => shapeItem(item.shape, item.label, item.shortcut))}
-        <Dropdown.Sub>
-          <Dropdown.SubTrigger className={`${arc.item} ${styles.item}`} data-sq="surface">
-            <span className={styles.icon}><Shapes size={18} aria-hidden="true" /></span>
-            <span className={styles.label}>More shapes</span><ChevronRight size={15} aria-hidden="true" />
-          </Dropdown.SubTrigger>
-          <Dropdown.Portal>
-            <Dropdown.SubContent className={`${arc.menu} ${styles.menu}`} data-sq="surface" sideOffset={6} alignOffset={-5} collisionPadding={12} loop aria-label="More shapes">
-              {MORE.map(shape => shapeItem(shape, SHAPE_NAMES[shape]))}
-            </Dropdown.SubContent>
-          </Dropdown.Portal>
-        </Dropdown.Sub>
-        <Dropdown.Separator className={arc.separator} />
-        <Dropdown.Item className={`${arc.item} ${styles.item}`} data-sq="surface" onSelect={onMedia}>
-          <span className={styles.icon}><ImagePlus size={19} aria-hidden="true" /></span>
-          <span className={styles.label}>Image/video</span>
-          <span className={styles.shortcut} aria-hidden="true">{keyLabel("Mod+Shift+K")}</span>
-        </Dropdown.Item>
-      </Dropdown.Content>
-    </Dropdown.Portal>
-  </Dropdown.Root>;
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger icon={<Shapes size={18} aria-hidden="true" />}>More shapes</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className={styles.menu} alignOffset={-5} aria-label="More shapes">
+            {MORE.map(shape => shapeItem(shape, SHAPE_NAMES[shape]))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem icon={<ImagePlus size={19} aria-hidden="true" />} shortcut={keyLabel("Mod+Shift+K")} onSelect={onMedia}>Image/video</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenuRoot>
+  );
 }

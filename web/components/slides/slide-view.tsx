@@ -20,7 +20,7 @@ import styles from "./slides.module.css";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/** The slide CSS and the deck's fonts, once per page. */
+/** The slide CSS and the deck's fonts, once per page. A slide keeps ordinary round corners (data-corners), as exported. */
 export function SlideStyles({ deck }: { deck: DeckJson }) {
   const css = useMemo(() => `${fontCss(deck, { assetUrl })}\n${slideCss()}`, [deck]);
   return <style>{css}</style>;
@@ -131,6 +131,7 @@ function SlideViewInner({ deck, slide, step = "all", animate = false, html = "li
       <div
         ref={stage}
         className={styles.stage}
+        data-corners="round"
         inert={html === "preview" || undefined}
         style={{ width: W, height: H, transform: `translate(${(size.width - shownWidth) / 2}px, ${fit === "contain" ? (size.height - shownHeight) / 2 : 0}px) scale(${scale || 0.0001})` }}
         dangerouslySetInnerHTML={{ __html: markup }}

@@ -807,9 +807,9 @@ LibreOffice profile, so several converters (one per lane) run side by side.
 ## Web (`web/`)
 
 Copied from the shared web kit (`/Users/codanium/Documents/silicon/.migration/web-kit`, its `ADOPTING.md`): Next.js
-BFF with a sealed session cookie, Silicon Accounts sign-in, `/api/*` proxy to the service. Components from Silicon UI
-(`https://ui.teamofsilicons.com/r/{name}.json`, the kit's `components/arc` set). **Light mode only, minimal**: one calm
-look, few boxes, no theme switch.
+BFF with a sealed session cookie, Silicon Accounts sign-in, `/api/*` proxy to the service. The look is Silicon
+Accounts': Silicon UI's components and tokens (`@teamofsilicons/silicon-ui`), the Allo typeface, light only
+(`web/DESIGN.md`).
 
 Pages: `/` (landing when signed out), `/decks` (mine, shared, folders, trash, transfers), `/decks/[id]` (editor),
 `/decks/[id]/present`, `/decks/[id]/presenter`, `/decks/[id]/history`, `/p/[presentation]` (follow along).

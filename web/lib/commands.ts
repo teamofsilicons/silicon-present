@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The ⌘K command palette's registry. The shell registers navigation, theme and account commands; any page can add its
- * own while it is mounted:
+ * The ⌘K command palette's registry. The shell adds navigation and account commands after these; any page can
+ * register its own while it is mounted:
  *
  *   useRegisterCommands(() => [{ id: "items.create", label: "New item", group: "Items", run: openCreate }], [openCreate]);
  *
@@ -92,7 +92,3 @@ export function setCommandPaletteOpen(next: boolean): void {
   open = next;
   emit();
 }
-
-export const openCommandPalette = () => setCommandPaletteOpen(true);
-export const closeCommandPalette = () => setCommandPaletteOpen(false);
-export const toggleCommandPalette = () => setCommandPaletteOpen(!open);

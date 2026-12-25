@@ -8,9 +8,9 @@
 import { memo, useMemo, useState, type DragEvent, type KeyboardEvent } from "react";
 import { ChevronDown, EyeOff, MessageSquare, Plus, LayoutGrid, PanelLeft } from "lucide-react";
 import { LAYOUTS, type DeckJson, type Slide } from "@silicon-present/deck";
-import { Avatar } from "@/components/arc/avatar/avatar";
+import { Avatar } from "@teamofsilicons/silicon-ui/avatar";
 import { SlideStyles, SlideView } from "@/components/slides/slide-view";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/arc/popover/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@teamofsilicons/silicon-ui/popover";
 import { useStore } from "@/lib/editor/store";
 import { nameOf } from "@/lib/editor/normalize-api";
 import { keyLabel } from "@/lib/editor/keys";

@@ -6,9 +6,9 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import { ChevronRight, Folder as FolderIcon } from "lucide-react";
-import { Button } from "@/components/arc/button/button";
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
-import { Input } from "@/components/arc/input/input";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { Dialog, DialogContent } from "@teamofsilicons/silicon-ui/dialog";
+import { Input } from "@teamofsilicons/silicon-ui/input";
 import { ApiError } from "@/lib/errors";
 import { RecipientPicker } from "@/components/people/recipient-picker";
 import type { Account } from "@/lib/present/types";
@@ -118,7 +118,7 @@ export function MoveDialog({ kind, id, name, current, onClose, onMove }: MoveDia
           <ol role="list">
             <li><button type="button" className={styles.crumbButton} onClick={() => setTrail([])} aria-current={trail.length === 0 ? "location" : undefined}>My decks</button></li>
             {trail.map((folder, index) => (
-              <li key={folder.id}><ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /><button type="button" className={styles.crumbButton} onClick={() => setTrail(trail.slice(0, index + 1))} aria-current={index === trail.length - 1 ? "location" : undefined}>{folder.name || "Untitled folder"}</button></li>
+              <li key={folder.id}><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /><button type="button" className={styles.crumbButton} onClick={() => setTrail(trail.slice(0, index + 1))} aria-current={index === trail.length - 1 ? "location" : undefined}>{folder.name || "Untitled folder"}</button></li>
             ))}
           </ol>
         </nav>
@@ -129,9 +129,9 @@ export function MoveDialog({ kind, id, name, current, onClose, onMove }: MoveDia
             {folders.map(folder => (
               <li key={folder.id}>
                 <button type="button" className={styles.pick} data-sq="surface" onClick={() => setTrail([...trail, folder])}>
-                  <FolderIcon size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <FolderIcon size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{folder.name || "Untitled folder"}</span>
-                  <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className={styles.pickChevron} />
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className={styles.pickChevron} />
                 </button>
               </li>
             ))}

@@ -10,7 +10,7 @@ use crate::{
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::{HeaderMap, Method},
+    http::{HeaderMap, Method, StatusCode},
     routing::get,
 };
 use serde::{Deserialize, Serialize};
@@ -107,8 +107,9 @@ async fn request(
     let v: Value = serde_json::from_slice(&bytes).map_err(|_| unavailable())?;
     if !status.is_success() {
         if status.is_client_error() {
+            // A 401 from Present ends the caller's Present session; Organizations refusing them must not.
             return Err(ApiError::new(
-                status,
+                if status == StatusCode::UNAUTHORIZED { StatusCode::FORBIDDEN } else { status },
                 v["error"]["code"]
                     .as_str()
                     .unwrap_or("organization_access_denied"),

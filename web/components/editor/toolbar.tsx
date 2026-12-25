@@ -61,7 +61,7 @@ import {
   PaintBucket,
   Check,
 } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/arc/popover/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@teamofsilicons/silicon-ui/popover";
 import { useStore } from "@/lib/editor/store";
 import { chartInput, htmlInput, insertFiles, tableInput, textInput } from "@/lib/editor/insert";
 import { keyLabel } from "@/lib/editor/keys";

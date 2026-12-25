@@ -8,8 +8,8 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Link2, MonitorPlay, Pause, Play, RotateCcw, X } from "lucide-react";
 import type { DeckJson } from "@silicon-present/deck";
-import { Button } from "@/components/arc/button/button";
-import { CopyButton } from "@/components/arc/copy-button/copy-button";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { CopyButton } from "@teamofsilicons/silicon-ui/copy-button";
 import { SlideStyles, SlideView } from "@/components/slides/slide-view";
 import { followPath } from "@/lib/present/presentations";
 import { presentKeys, Stage } from "./present-mode";
@@ -56,18 +56,18 @@ export function PresenterView({ deckId, title, deck }: { deckId: string; title: 
         <h1 className={styles.presenterTitle}>{title}: presenter view</h1>
         <span className={styles.timer} role="timer" aria-label={`Time ${clock(elapsed)}`}>{clock(elapsed)}</span>
         <Button size="sm" variant="ghost" onClick={() => (pausedAt ? (setStarted(started + (Date.now() - pausedAt)), setPausedAt(null)) : setPausedAt(Date.now()))}>
-          {pausedAt ? <Play size={16} strokeWidth={1.75} aria-hidden="true" /> : <Pause size={16} strokeWidth={1.75} aria-hidden="true" />}
+          {pausedAt ? <Play size={16} strokeWidth={2} aria-hidden="true" /> : <Pause size={16} strokeWidth={2} aria-hidden="true" />}
           {pausedAt ? "Resume timer" : "Pause timer"}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => { setStarted(Date.now()); setPausedAt(pausedAt ? Date.now() : null); }}>
-          <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />
+          <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
           Reset
         </Button>
         <Button size="sm" variant="secondary" onClick={() => window.open(`/decks/${encodeURIComponent(deckId)}/present`, `present-${deckId}`, "popup")}>
-          <MonitorPlay size={16} strokeWidth={1.75} aria-hidden="true" />
+          <MonitorPlay size={16} strokeWidth={2} aria-hidden="true" />
           Open the audience window
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => window.close()} aria-label="Close the presenter view"><X size={16} strokeWidth={1.75} aria-hidden="true" /></Button>
+        <Button size="sm" variant="ghost" onClick={() => window.close()} aria-label="Close the presenter view"><X size={16} strokeWidth={2} aria-hidden="true" /></Button>
       </header>
 
       <div className={styles.presenterBody}>
@@ -80,8 +80,8 @@ export function PresenterView({ deckId, title, deck }: { deckId: string; title: 
             <Stage deck={deck} move={{ ...move, transition: false, animate: false }} label="Current slide" />
           </div>
           <div className={styles.controls}>
-            <Button variant="secondary" onClick={previous}><ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" />Previous</Button>
-            <Button onClick={next} disabled={position.ended}>Next<ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" /></Button>
+            <Button variant="secondary" onClick={previous}><ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />Previous</Button>
+            <Button onClick={next} disabled={position.ended}>Next<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></Button>
           </div>
         </section>
 
@@ -115,7 +115,7 @@ export function PresenterView({ deckId, title, deck }: { deckId: string; title: 
             ) : (
               <div className={styles.controls}>
                 <Button size="sm" variant="secondary" loading={followBusy} disabled={followBusy} onClick={() => void startFollow()}>
-                  <Link2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <Link2 size={16} strokeWidth={2} aria-hidden="true" />
                   Share a follow link
                 </Button>
               </div>

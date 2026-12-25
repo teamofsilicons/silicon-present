@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as R
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, ChartColumn, Code, GripVertical, Group, Image as ImageIcon, Layers, Lock, Music, Shapes, Table2, Type, Video } from "lucide-react";
 import { richTextToPlain, type Element, type ShapeName } from "@silicon-present/deck";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/arc/popover/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@teamofsilicons/silicon-ui/popover";
 import { canMoveLayers, canReorderSelection, movableLayerIds, type LayerDirection, type LayerDropEdge } from "@/lib/editor/layer-order";
 import { useAbilities, useCurrentSlide, useEditor, useUi } from "./editor-context";
 import { ToolButton } from "./controls";

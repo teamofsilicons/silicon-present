@@ -452,3 +452,24 @@ async fn standalone_people_team_sharing_and_ting() {
     );
     s.stop().await;
 }
+
+#[tokio::test]
+async fn organizations_refusing_the_caller_does_not_end_their_present_session() {
+    let app = Router::new().route(
+        "/v1/integrations/present/me",
+        get(|| async {
+            (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"error":{"code":"token_invalid","message":"Not accepted."}})),
+            )
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let s = Stack::with_integrations(&origin).await;
+    let (status, body) = s
+        .get("/v1/organizations", Some(&s.person("c:owner.acme")))
+        .await;
+    assert_eq!((status, &body["error"]["code"]), (403, &json!("token_invalid")));
+}

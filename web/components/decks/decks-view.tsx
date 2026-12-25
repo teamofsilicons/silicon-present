@@ -6,37 +6,44 @@
  * the caller's role allows. Above it: New deck (the one primary action), New folder, Open a file (a new deck from any
  * supported file, with progress), and search across every deck the caller can open.
  */
-import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLibraryEvents } from "@/lib/present/use-library-events";
 import { ArrowRightLeft, ChevronRight, ExternalLink, Folder as FolderIcon, FolderInput, FolderPlus, History as HistoryIcon, MonitorPlay, Pencil, Plus, Trash2, Upload, UserPlus } from "lucide-react";
-import { Button } from "@/components/arc/button/button";
-import { Progress } from "@/components/arc/progress/progress";
-import { SearchField } from "@/components/arc/search-field/search-field";
-import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { ButtonLink } from "@teamofsilicons/silicon-ui/button-link";
+import { PageBar } from "@teamofsilicons/silicon-ui/page-bar";
+import { Progress } from "@teamofsilicons/silicon-ui/progress";
+import { SearchField } from "@teamofsilicons/silicon-ui/search-field";
+import SegmentedControl from "@teamofsilicons/silicon-ui/segmented-control";
 import { ErrorAlert } from "@/components/foundation/feedback/error-alert";
+import { IntentLink } from "@/components/foundation/intent-link";
+import { Page } from "@/components/foundation/layout/layout";
 import { LocalTime } from "@/components/foundation/time/local-time";
 import { MetaLine } from "@/components/meta/meta-line";
 import { ActionMenu, type ActionMenuItem } from "@/components/menu/action-menu";
-import { ShareDialog } from "@/components/share";
 import { ApiError } from "@/lib/errors";
 import { notify, notifyError } from "@/lib/notify";
 import { createDeck, createFolder, listPlace, moveItem, renameItem, search, trashItem, type Listing } from "@/lib/present/decks";
 import { importFile, type ImportProgress } from "@/lib/present/files";
-import { ALWAYS_FRESH } from "@/lib/present/fresh";
+import { servedAt } from "@/lib/present/fresh";
 import { startTransfer } from "@/lib/present/transfers";
 import { can, IMPORT_ACCEPT, type Deck, type Folder, type FolderPath, type ResourceKind, type Scope, type SearchHit } from "@/lib/present/types";
 import { MoveDialog, NameDialog, TransferDialog } from "./dialogs";
 import { DeckThumbnail } from "./deck-thumbnail";
 import styles from "./decks.module.css";
 
+const ShareDialog = dynamic(() => import("@/components/share").then(share => share.ShareDialog), { ssr: false });
+
 export interface DecksViewProps {
   scope: Scope;
   folder: string | null;
   path: FolderPath | null;
   initial: Listing;
+  /** When the server read `initial`. */
+  at: number;
   me: { uuid: string; id: string };
 }
 
@@ -67,12 +74,12 @@ function roleOf(entry: Item, me: DecksViewProps["me"]) {
   return entry.item.role;
 }
 
-export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) {
+export function DecksView({ scope, folder, path, initial, at, me }: DecksViewProps) {
   const libraryRevision = useLibraryEvents(me.uuid);
   const router = useRouter();
   const queryClient = useQueryClient();
   const queryKey = ["place", scope, folder ?? "", me.uuid] as const;
-  const listing = useQuery({ queryKey, queryFn: ({ signal }) => listPlace(scope, folder, signal), initialData: initial, ...ALWAYS_FRESH });
+  const listing = useQuery({ queryKey, queryFn: ({ signal }) => listPlace(scope, folder, signal), initialData: initial, ...servedAt(at) });
   const [dialog, setDialog] = useState<Dialog>(null);
   const [q, setQ] = useState("");
   const [importing, setImporting] = useState<{ name: string; progress: ImportProgress } | null>(null);
@@ -83,8 +90,12 @@ export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) 
   const refresh = async (message?: string) => {
     if (message) setNotice(message);
     await queryClient.invalidateQueries({ queryKey: ["place"] });
-    router.refresh();
+    // The folder's own name and breadcrumbs come from the server.
+    if (folder) router.refresh();
   };
+  useEffect(() => {
+    if (folder && libraryRevision) router.refresh();
+  }, [folder, libraryRevision, router]);
 
   // Search: a short pause after typing, then every deck the caller can open whose words match. Results are kept with
   // the words they answer, so a cleared or changed box never shows stale ones.
@@ -154,17 +165,17 @@ export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) 
   function menuFor(entry: Item): ActionMenuItem[] {
     const role = roleOf(entry, me);
     const open = entry.kind === "deck" ? `/decks/${encodeURIComponent(entry.item.id)}` : placeHref(scope, entry.item.id);
-    const list: ActionMenuItem[] = [{ label: "Open", icon: <ExternalLink size={16} strokeWidth={1.75} />, onSelect: () => router.push(open) }];
+    const list: ActionMenuItem[] = [{ label: "Open", icon: <ExternalLink size={16} strokeWidth={2} />, onSelect: () => router.push(open) }];
     if (entry.kind === "deck") {
-      list.push({ label: "Present", icon: <MonitorPlay size={16} strokeWidth={1.75} />, onSelect: () => router.push(`/decks/${encodeURIComponent(entry.item.id)}/present`) });
-      if (can.edit(role)) list.push({ label: "History", icon: <HistoryIcon size={16} strokeWidth={1.75} />, onSelect: () => router.push(`/decks/${encodeURIComponent(entry.item.id)}/history`) });
+      list.push({ label: "Present", icon: <MonitorPlay size={16} strokeWidth={2} />, onSelect: () => router.push(`/decks/${encodeURIComponent(entry.item.id)}/present`) });
+      if (can.edit(role)) list.push({ label: "History", icon: <HistoryIcon size={16} strokeWidth={2} />, onSelect: () => router.push(`/decks/${encodeURIComponent(entry.item.id)}/history`) });
     }
-    if (can.edit(role)) list.push({ label: "Rename", icon: <Pencil size={16} strokeWidth={1.75} />, onSelect: () => setDialog({ type: "rename", target: entry }) });
-    list.push({ label: can.share(role) ? "Share" : "Who has access", icon: <UserPlus size={16} strokeWidth={1.75} />, onSelect: () => setDialog({ type: "share", target: entry }) });
+    if (can.edit(role)) list.push({ label: "Rename", icon: <Pencil size={16} strokeWidth={2} />, onSelect: () => setDialog({ type: "rename", target: entry }) });
+    list.push({ label: can.share(role) ? "Share" : "Who has access", icon: <UserPlus size={16} strokeWidth={2} />, onSelect: () => setDialog({ type: "share", target: entry }) });
     if (can.own(role)) {
-      list.push({ label: "Move", icon: <FolderInput size={16} strokeWidth={1.75} />, onSelect: () => setDialog({ type: "move", target: entry }) });
-      list.push({ label: "Transfer to someone", icon: <ArrowRightLeft size={16} strokeWidth={1.75} />, onSelect: () => setDialog({ type: "transfer", target: entry }) });
-      list.push({ label: "Move to trash", icon: <Trash2 size={16} strokeWidth={1.75} />, destructive: true, separatorBefore: true, onSelect: () => void trash(entry) });
+      list.push({ label: "Move", icon: <FolderInput size={16} strokeWidth={2} />, onSelect: () => setDialog({ type: "move", target: entry }) });
+      list.push({ label: "Transfer to someone", icon: <ArrowRightLeft size={16} strokeWidth={2} />, onSelect: () => setDialog({ type: "transfer", target: entry }) });
+      list.push({ label: "Move to trash", icon: <Trash2 size={16} strokeWidth={2} />, destructive: true, separatorBefore: true, onSelect: () => void trash(entry) });
     }
     return list;
   }
@@ -179,11 +190,11 @@ export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) 
     const mine = deck.owner?.uuid === me.uuid || deck.owner?.id === me.id;
     return (
       <li key={deck.id} className={styles.deckCard} data-sq="surface" data-kind="deck">
-        <Link className={styles.previewLink} href={href} prefetch={false} aria-hidden="true" tabIndex={-1}>
+        <IntentLink className={styles.previewLink} href={href} aria-hidden="true" tabIndex={-1}>
           <DeckThumbnail deck={deck} accountId={me.uuid} />
-        </Link>
+        </IntentLink>
         <div className={styles.cardBody}>
-          <Link className={styles.cardTitle} href={href} prefetch={false} title={name}>{name}</Link>
+          <IntentLink className={styles.cardTitle} href={href} title={name}>{name}</IntentLink>
           <div className={styles.cardMeta}>
             <MetaLine parts={[
               deck.slideCount !== null ? `${deck.slideCount} ${deck.slideCount === 1 ? "slide" : "slides"}` : null,
@@ -196,9 +207,9 @@ export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) 
           </div>
           {hit?.excerpt ? <p className={styles.cardExcerpt}>{hit.excerpt}</p> : null}
           <div className={styles.cardActions}>
-            <Link href={`${href}/present`} prefetch={false} className={styles.presentLink} data-sq="surface" aria-label={`Present ${name}`}>
-              <MonitorPlay size={16} strokeWidth={1.75} aria-hidden="true" />Present
-            </Link>
+            <ButtonLink as={IntentLink} href={`${href}/present`} variant="secondary" size="sm" aria-label={`Present ${name}`}>
+              <MonitorPlay size={16} strokeWidth={2} aria-hidden="true" />Present
+            </ButtonLink>
             <ActionMenu label={`More actions for ${name}`} iconOnly icon={<MoreIcon />} items={menuFor(entry)} />
           </div>
         </div>
@@ -207,42 +218,41 @@ export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) 
   }
 
   return (
-    <div className={styles.view}>
-      <p className="sr-only" role="status" aria-live="polite">{notice}</p>
-      <header className={styles.header}>
-        {path ? (
-          <nav aria-label="Folder path" className={styles.crumbs}>
-            <ol role="list">
-              <li><Link href={placeHref(scope)}>{scope === "shared" ? "Shared with me" : scope === "mine" ? "My decks" : "All decks"}</Link></li>
-              {path.ancestors.map(ancestor => (
-                <li key={ancestor.id}><ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /><Link href={placeHref(scope, ancestor.id)}>{ancestor.name || "Untitled folder"}</Link></li>
-              ))}
-              <li><ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /><span aria-current="page">{title}</span></li>
-            </ol>
-          </nav>
+    <>
+      <PageBar
+        title={title}
+        actions={canAddHere ? (
+          <>
+            <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()} disabled={!!importing}>
+              <Upload size={16} strokeWidth={2} aria-hidden="true" />
+              <span className={styles.wideWords}>Open a file</span>
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setDialog({ type: "new-folder" })}>
+              <FolderPlus size={16} strokeWidth={2} aria-hidden="true" />
+              <span className={styles.wideWords}>New folder</span>
+            </Button>
+            <Button size="sm" onClick={() => setDialog({ type: "new-deck" })}>
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
+              New deck
+            </Button>
+            <input ref={fileInput} type="file" accept={IMPORT_ACCEPT} className="sr-only" tabIndex={-1} aria-label="File to open as a new deck" onChange={openFile} />
+          </>
         ) : null}
-        <div className={styles.titleRow}>
-          <h1 className={styles.title}>{title}</h1>
-          {canAddHere ? (
-            <div className={styles.actions}>
-              <Button variant="ghost" onClick={() => fileInput.current?.click()} disabled={!!importing}>
-                <Upload size={16} strokeWidth={1.75} aria-hidden="true" />
-                Open a file
-              </Button>
-              <Button variant="secondary" onClick={() => setDialog({ type: "new-folder" })}>
-                <FolderPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-                New folder
-              </Button>
-              <Button onClick={() => setDialog({ type: "new-deck" })}>
-                <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-                New deck
-              </Button>
-              <input ref={fileInput} type="file" accept={IMPORT_ACCEPT} className="sr-only" tabIndex={-1} aria-label="File to open as a new deck" onChange={openFile} />
-            </div>
-          ) : null}
-        </div>
-        {here?.owner && here.owner.uuid !== me.uuid ? <p className={styles.lede}>Owned by {here.owner.id}. Decks you make here belong to {here.owner.id}, and still show you made them.</p> : null}
-      </header>
+      />
+      <Page width="wide">
+      <p className="sr-only" role="status" aria-live="polite">{notice}</p>
+      {path ? (
+        <nav aria-label="Folder path" className={styles.crumbs}>
+          <ol role="list">
+            <li><IntentLink href={placeHref(scope)}>{scope === "shared" ? "Shared with me" : scope === "mine" ? "My decks" : "All decks"}</IntentLink></li>
+            {path.ancestors.map(ancestor => (
+              <li key={ancestor.id}><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /><IntentLink href={placeHref(scope, ancestor.id)}>{ancestor.name || "Untitled folder"}</IntentLink></li>
+            ))}
+            <li><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /><span aria-current="page">{title}</span></li>
+          </ol>
+        </nav>
+      ) : null}
+      {here?.owner && here.owner.uuid !== me.uuid ? <p className={styles.lede}>Owned by {here.owner.id}. Decks you make here belong to {here.owner.id}, and still show you made them.</p> : null}
 
       <div className={styles.tools}>
         {path ? null : (
@@ -294,9 +304,9 @@ export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) 
                   const when = item.updatedAt ?? item.createdAt;
                   return (
                     <li key={item.id} className={styles.folderCard} data-sq="surface" data-kind="folder">
-                      <FolderIcon size={24} strokeWidth={1.75} aria-hidden="true" className={styles.icon} />
+                      <FolderIcon size={24} strokeWidth={2} aria-hidden="true" className={styles.icon} />
                       <span className={styles.main}>
-                        <Link className={styles.name} href={placeHref(scope, item.id)}>{nameOf(entry)}</Link>
+                        <IntentLink className={styles.name} href={placeHref(scope, item.id)}>{nameOf(entry)}</IntentLink>
                         <MetaLine parts={[
                           item.owner && item.owner.uuid !== me.uuid ? `Owner ${item.owner.id}` : null,
                           item.creator && item.owner && item.creator.uuid !== item.owner.uuid ? `Made by ${item.creator.id}` : null,
@@ -327,7 +337,7 @@ export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) 
               ? "Decks and folders that Carbons and Silicons share with you appear here."
               : "Make a new deck, open a PowerPoint, Keynote, OpenDocument or PDF file, or let a Silicon build one with the present command line."}
           </p>
-          {canAddHere ? <Button size="sm" onClick={() => setDialog({ type: "new-deck" })}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />New deck</Button> : null}
+          {canAddHere ? <Button size="sm" onClick={() => setDialog({ type: "new-deck" })}><Plus size={16} strokeWidth={2} aria-hidden="true" />New deck</Button> : null}
         </div>
       )}
 
@@ -408,7 +418,8 @@ export function DecksView({ scope, folder, path, initial, me }: DecksViewProps) 
       {target && dialog?.type === "share" ? (
         <ShareDialog kind={target.kind} id={target.item.id} name={nameOf(target)} open onOpenChange={open => !open && setDialog(null)} selfId={me.id} role={roleOf(target, me)} onChanged={() => void refresh()} />
       ) : null}
-    </div>
+      </Page>
+    </>
   );
 }
 

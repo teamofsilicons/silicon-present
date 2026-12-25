@@ -16,14 +16,14 @@
  */
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Globe, Link2, Lock, Mail, RefreshCw, Trash2, UserPlus } from "lucide-react";
-import { Button } from "@/components/arc/button/button";
-import { CopyButton } from "@/components/arc/copy-button/copy-button";
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { CopyButton } from "@teamofsilicons/silicon-ui/copy-button";
+import { Dialog, DialogContent } from "@teamofsilicons/silicon-ui/dialog";
 import { RecipientPicker } from "@/components/people/recipient-picker";
 import { GroupSharing } from "@/components/people/organization-settings";
 import type { Account } from "@/lib/present/types";
-import { Select } from "@/components/arc/select/select";
-import { Switch } from "@/components/arc/switch/switch";
+import { Select } from "@teamofsilicons/silicon-ui/select";
+import { Switch } from "@teamofsilicons/silicon-ui/switch";
 import { AccountChip } from "@/components/foundation/account/account-chip";
 import { ErrorAlert } from "@/components/foundation/feedback/error-alert";
 import { ApiError } from "@/lib/errors";
@@ -213,7 +213,7 @@ function ShareDialogBody({ kind, id, name, open, onOpenChange, selfId, role: kno
               <Select label="Role" options={ROLE_OPTIONS} value={role} onValueChange={value => setRole(value as Role)} />
             </div>
             <Button type="submit" className={styles.inviteButton} loading={inviting} disabled={inviting}>
-              <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+              <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
               Invite
             </Button>
           </form>
@@ -253,7 +253,7 @@ function ShareDialogBody({ kind, id, name, open, onOpenChange, selfId, role: kno
                             <Select label={`Role for ${label}`} options={ROLE_OPTIONS} value={member.role === "owner" ? "editor" : member.role} disabled={busy === member.key} onValueChange={value => void updateRole(member, value as Role)} />
                           </span>
                           <button type="button" className={styles.iconButton} data-sq="surface" aria-label={`Remove ${label}`} disabled={busy === member.key} onClick={() => void remove(member)}>
-                            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                           </button>
                         </>
                       ) : member.via ? <span className={styles.roleText}>{ROLE_WORDS[member.role].label}</span> : null}
@@ -270,7 +270,7 @@ function ShareDialogBody({ kind, id, name, open, onOpenChange, selfId, role: kno
           <section className={styles.block} aria-labelledby={`${listId}-link`}>
             <h3 id={`${listId}-link`} className={styles.heading}>Link</h3>
             <div className={styles.publicRow}>
-              <span className={styles.publicIcon} data-sq="surface" aria-hidden="true">{publicMode === "off" ? <Lock size={16} strokeWidth={1.75} /> : <Globe size={16} strokeWidth={1.75} />}</span>
+              <span className={styles.publicIcon} data-sq="surface" aria-hidden="true">{publicMode === "off" ? <Lock size={16} strokeWidth={2} /> : <Globe size={16} strokeWidth={2} />}</span>
               <span className={styles.publicText}>
                 <span className={styles.publicLabel} id={`${listId}-public`}>Anyone with the link</span>
                 <span className={styles.meta}>
@@ -286,7 +286,7 @@ function ShareDialogBody({ kind, id, name, open, onOpenChange, selfId, role: kno
             ) : null}
             {publicMode !== "off" && confirmedOwner ? (
               <div className={styles.publicRow}>
-                <span className={styles.publicIcon} data-sq="surface" aria-hidden="true"><Mail size={16} strokeWidth={1.75} /></span>
+                <span className={styles.publicIcon} data-sq="surface" aria-hidden="true"><Mail size={16} strokeWidth={2} /></span>
                 <span className={styles.publicText}>
                   <span className={styles.publicLabel} id={`${listId}-require-email`}>Require email to view</span>
                   <span className={styles.meta} id={`${listId}-email-help`}>Public visitors provide an email before viewing. Signed-in visitors use their account email when available.</span>
@@ -295,7 +295,7 @@ function ShareDialogBody({ kind, id, name, open, onOpenChange, selfId, role: kno
               </div>
             ) : null}
             <div className={styles.linkRow}>
-              <Link2 size={16} strokeWidth={1.75} aria-hidden="true" className={styles.linkIcon} />
+              <Link2 size={16} strokeWidth={2} aria-hidden="true" className={styles.linkIcon} />
               <span className={styles.link} title={link}>{link}</span>
               <CopyButton value={link} label="Copy link" variant="outline" />
             </div>
@@ -303,7 +303,7 @@ function ShareDialogBody({ kind, id, name, open, onOpenChange, selfId, role: kno
               <span className={styles.publicLabel}>Presentation link</span>
               <span className={styles.meta}>{publicMode === "off" ? "Opens directly in presentation mode. Turn on Anyone with the link to let anyone view it." : access.requireEmail ? "Opens directly in presentation mode after the visitor provides an email. Viewers navigate at their own pace." : "Opens directly in presentation mode. Viewers navigate at their own pace."}</span>
               <div className={styles.linkRow}>
-                <Link2 size={16} strokeWidth={1.75} aria-hidden="true" className={styles.linkIcon} />
+                <Link2 size={16} strokeWidth={2} aria-hidden="true" className={styles.linkIcon} />
                 <span className={styles.link} title={presentLink}>{presentLink}</span>
                 <CopyButton value={presentLink} label="Copy presentation link" variant="outline" />
               </div>
@@ -391,7 +391,7 @@ export function ShareButton({ variant = "secondary", size = "md", label = "Share
   return (
     <>
       <Button variant={variant} size={size} onClick={() => setOpen(true)} aria-haspopup="dialog">
-        <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+        <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
         {label}
       </Button>
       <ShareDialog {...props} open={open} onOpenChange={setOpen} />

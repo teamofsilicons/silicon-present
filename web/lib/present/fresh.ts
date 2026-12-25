@@ -1,5 +1,6 @@
 /**
- * Lists other people change (decks, the trash, transfers, versions) are read again whenever a page shows them, also
- * when the browser goes back to a page it already had: the first paint comes from the server, then this refetch.
+ * Lists other people change (decks, the trash, transfers, versions). The page's own server render counts as a read, so
+ * the browser does not ask again for what it was just given; anything older than a few seconds (going back to a page) is
+ * read again when shown, and library events cover changes in between.
  */
-export const ALWAYS_FRESH = { staleTime: 0, refetchOnMount: "always" as const };
+export const servedAt = (at: number) => ({ initialDataUpdatedAt: at, staleTime: 10_000 });

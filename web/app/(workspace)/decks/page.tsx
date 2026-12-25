@@ -5,8 +5,7 @@
  */
 import type { Metadata } from "next";
 import { DecksView } from "@/components/decks/decks-view";
-import { ErrorAlert } from "@/components/foundation/feedback/error-alert";
-import { Page, PageHeader } from "@/components/foundation/layout/layout";
+import { PageProblem } from "@/components/foundation/feedback/page-problem";
 import { loadFolderPath, loadPlace } from "@/lib/present/server";
 import type { Scope } from "@/lib/present/types";
 import { requireSession } from "@/lib/server/rsc";
@@ -18,16 +17,6 @@ export default async function DecksPage({ searchParams }: PageProps<"/decks">) {
   const scope: Scope = params.scope === "shared" ? "shared" : params.scope === "mine" ? "mine" : "all";
   const folder = typeof params.folder === "string" && params.folder ? params.folder : null;
   const [session, listing, path] = await Promise.all([requireSession(), loadPlace(scope, folder), folder ? loadFolderPath(folder) : Promise.resolve(null)]);
-  return (
-    <Page>
-      {listing.error ? (
-        <>
-          <PageHeader title={scope === "shared" ? "Shared with me" : "Decks"} />
-          <ErrorAlert error={listing.error} title="Your decks could not be loaded" />
-        </>
-      ) : (
-        <DecksView key={`${session.account.uuid}:${scope}:${folder ?? ""}`} scope={scope} folder={folder} path={path && !path.error ? path.data : null} initial={listing.data} me={{ uuid: session.account.uuid, id: session.account.id }} />
-      )}
-    </Page>
-  );
+  if (listing.error) return <PageProblem page={scope === "shared" ? "Shared with me" : "Decks"} error={listing.error} title="Your decks could not be loaded" />;
+  return <DecksView key={`${session.account.uuid}:${scope}:${folder ?? ""}`} scope={scope} folder={folder} path={path && !path.error ? path.data : null} initial={listing.data} at={listing.at} me={{ uuid: session.account.uuid, id: session.account.id }} />;
 }

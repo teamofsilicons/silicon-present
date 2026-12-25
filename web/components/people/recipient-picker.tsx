@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Input } from "@/components/arc/input/input";
+import { Input } from "@teamofsilicons/silicon-ui/input";
 import { AccountChip } from "@/components/foundation/account/account-chip";
 import { findPeople, fuzzyMatch, type Person } from "@/lib/present/people";
 import { resolveAccount } from "@/lib/present/sharing";

@@ -1,35 +1,32 @@
 /*
- * BDO Grotesk (SIL Open Font License 1.1, public/fonts/bdo-grotesk/OFL.txt), self-hosted so the CSP keeps
- * font-src 'self'. It is the display face everywhere, and the text face wherever the system has no SF Pro (the stacks
- * in styles/tokens.css put -apple-system first for text). The root layout preloads only the DemiBold used by page
- * titles above the fold; the other weights load when text first needs them. next.config.ts serves /fonts/* with a
- * year-long immutable cache.
+ * Allo (Josh Puckett, SIL Open Font License 1.1, public/fonts/allo/OFL.txt): the one face of every Team of Silicons
+ * product, self-hosted so the CSP keeps font-src 'self'. Variable in weight (400 to 700 here) and optical size, with its
+ * roundness fixed at Silicon UI's 20. Cut from allo-font 1.0.1: "latin" is what the interface and most names need and is
+ * preloaded by the root layout; a browser fetches "ext" only when a page shows one of its characters. next.config.ts
+ * serves /fonts/* with a year-long immutable cache, so a new cut gets a new file name.
  */
 @font-face {
-  font-family: "BDO Grotesk";
+  font-family: "Allo";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/bdo-grotesk/BDOGrotesk-Regular.woff2") format("woff2");
+  src: url("/fonts/allo/allo-latin-v1.woff2") format("woff2");
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2010-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+20B9, U+2122, U+2190-2193, U+2197, U+2212, U+2318;
 }
 @font-face {
-  font-family: "BDO Grotesk";
+  font-family: "Allo";
   font-style: normal;
-  font-weight: 500;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/bdo-grotesk/BDOGrotesk-Medium.woff2") format("woff2");
+  src: url("/fonts/allo/allo-ext-v1.woff2") format("woff2");
+  unicode-range: U+100-130, U+132-151, U+154-24F, U+259, U+2B0-36F, U+370-52F, U+1E00-1EFF, U+2015-2017, U+201B, U+201F, U+2023-2025, U+2027-202F, U+2031, U+2034-2038, U+203B-2043, U+2045-20AB, U+20AD-20B8, U+20BA-2121, U+2123-218F, U+2194-2196, U+2198-2211, U+2213-2317, U+2319-25FF;
 }
+/* Arial at Allo's width and line box, so text does not move when Allo arrives. */
 @font-face {
-  font-family: "BDO Grotesk";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("/fonts/bdo-grotesk/BDOGrotesk-DemiBold.woff2") format("woff2");
-}
-@font-face {
-  font-family: "BDO Grotesk";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/bdo-grotesk/BDOGrotesk-Bold.woff2") format("woff2");
+  font-family: "Allo Fallback";
+  src: local("Arial");
+  size-adjust: 106.19%;
+  ascent-override: 91.23%;
+  descent-override: 22.71%;
+  line-gap-override: 0%;
 }

@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouse
 import { ChevronLeft, ChevronRight, Link2, Maximize, Minimize, MonitorPlay, X } from "lucide-react";
 import type { DeckJson } from "@silicon-present/deck";
 import { transitionCss } from "@silicon-present/render";
-import { CopyButton } from "@/components/arc/copy-button/copy-button";
+import { CopyButton } from "@teamofsilicons/silicon-ui/copy-button";
 import { SlideStyles, SlideView } from "@/components/slides/slide-view";
 import { followPath } from "@/lib/present/presentations";
 import { usePresentation, type Move } from "./use-presentation";
@@ -209,7 +209,7 @@ export function PresentMode({ deckId, title, deck, signedIn, initialSlide, selfP
         <header className={styles.topBar} data-testid="present-top-bar">
           <h1 className={styles.presentTitle} title={title}>{title}</h1>
           <button type="button" className={styles.exitButton} data-sq="surface" onClick={leave} aria-label="Exit presentation" aria-keyshortcuts="Escape">
-            <X size={16} strokeWidth={1.75} aria-hidden="true" />Exit
+            <X size={16} strokeWidth={2} aria-hidden="true" />Exit
           </button>
         </header>
       </div>
@@ -221,24 +221,24 @@ export function PresentMode({ deckId, title, deck, signedIn, initialSlide, selfP
 
       <div className={styles.bottomEdge} data-bar="" data-touch-open={touchEdge === "bottom" ? "" : undefined} data-testid="present-bottom-edge" onPointerDown={event => revealForTouch(event, "bottom")} onClick={releasePointerFocus}>
         <div className={styles.bar} data-sq="surface" role="toolbar" aria-label="Presentation">
-          <button type="button" className={styles.barButton} data-sq="surface" onClick={previous} aria-label="Previous"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+          <button type="button" className={styles.barButton} data-sq="surface" onClick={previous} aria-label="Previous"><ChevronLeft size={18} strokeWidth={2} aria-hidden="true" /></button>
           <span className={styles.counter}>{position.ended ? "End" : number ? `${number} / ${visible.length}` : "Skipped"}</span>
-          <button type="button" className={styles.barButton} data-sq="surface" onClick={next} aria-label="Next"><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+          <button type="button" className={styles.barButton} data-sq="surface" onClick={next} aria-label="Next"><ChevronRight size={18} strokeWidth={2} aria-hidden="true" /></button>
           <span className={styles.barGap} />
           {signedIn && !selfPaced ? (
             <>
               <button type="button" className={styles.barText} data-sq="surface" onClick={() => window.open(`/decks/${encodeURIComponent(deckId)}/presenter`, `presenter-${deckId}`, "popup,width=1280,height=800")}>
-                <MonitorPlay size={16} strokeWidth={1.75} aria-hidden="true" />
+                <MonitorPlay size={16} strokeWidth={2} aria-hidden="true" />
                 Presenter view
               </button>
               <button type="button" className={styles.barText} data-sq="surface" onClick={() => void openFollow()} disabled={followBusy} aria-expanded={showFollow}>
-                <Link2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                <Link2 size={16} strokeWidth={2} aria-hidden="true" />
                 {followId ? "Follow link" : "Share a follow link"}
               </button>
             </>
           ) : null}
           <button type="button" className={styles.barButton} data-sq="surface" onClick={event => { if (event.detail) event.currentTarget.blur(); toggleFullscreen(); }} aria-label={fullscreen ? "Leave full screen" : "Full screen"} aria-keyshortcuts="F">
-            {fullscreen ? <Minimize size={16} strokeWidth={1.75} aria-hidden="true" /> : <Maximize size={16} strokeWidth={1.75} aria-hidden="true" />}
+            {fullscreen ? <Minimize size={16} strokeWidth={2} aria-hidden="true" /> : <Maximize size={16} strokeWidth={2} aria-hidden="true" />}
           </button>
         </div>
       </div>

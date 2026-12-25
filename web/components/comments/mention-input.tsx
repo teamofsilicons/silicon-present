@@ -6,7 +6,7 @@
  * Escape cancels.
  */
 import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Avatar } from "@/components/arc/avatar/avatar";
+import { Avatar } from "@teamofsilicons/silicon-ui/avatar";
 import { kindNoun } from "@/lib/format";
 import type { LiveAccount } from "@/lib/live/types";
 import {useQueries,useQuery} from "@tanstack/react-query";

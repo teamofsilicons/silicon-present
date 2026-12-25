@@ -7,7 +7,7 @@
  */
 import { useMemo, useRef, type KeyboardEvent } from "react";
 import { MessageSquarePlus } from "lucide-react";
-import { Switch } from "@/components/arc/switch/switch";
+import { Switch } from "@teamofsilicons/silicon-ui/switch";
 import { formatRelative } from "@/lib/format";
 import { anchorSlide, anchorText } from "@/lib/editor/comments";
 import { nameOf } from "@/lib/editor/normalize-api";

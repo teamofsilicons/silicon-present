@@ -6,7 +6,7 @@
  * sign in first, coming back to the same slide.
  */
 import { useState } from "react";
-import { Button } from "@/components/arc/button/button";
+import { Button } from "@teamofsilicons/silicon-ui/button";
 import { beginSignIn } from "@/lib/client/session";
 import { notifyError } from "@/lib/notify";
 import { createThread, withSnapshot } from "@/lib/editor/comments";

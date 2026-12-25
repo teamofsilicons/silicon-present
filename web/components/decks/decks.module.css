@@ -1,13 +1,5 @@
-/*
- * Decks use a thumbnail card grid. Trash, transfers and dialogs retain the shared quiet list styles.
- */
-.view { display: grid; min-width: 0; gap: var(--space-6); }
-
-.header { display: grid; gap: var(--space-3); }
-.titleRow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
-.title { min-width: 0; margin: 0; color: var(--foreground); font-family: var(--font-display); font-size: clamp(2rem, 4.2vw, 2.75rem); font-weight: 600; letter-spacing: -.025em; line-height: 1.05; overflow-wrap: anywhere; text-wrap: balance; }
-.lede { max-width: 62ch; margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.5; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* The deck grid, and the bordered lists of Trash and Transfers. */
+.lede { max-width: 70ch; margin: 0; color: var(--text-muted); font: var(--small); letter-spacing: var(--small-tracking); }
 
 /*
  * Breadcrumbs: words with a chevron in the gap before each. They wrap between folders, never inside a name's line
@@ -28,10 +20,10 @@
 .search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Browse decks visually; controls remain visible for both pointer and touch use. */
-.collections { display: grid; gap: var(--space-8); min-width: 0; }
-.collection { display: grid; gap: var(--space-4); min-width: 0; }
-.cardGrid, .folderGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-5); margin: 0; padding: 0; list-style: none; }
-.deckCard { --sq-r: 20px; --sq-fill: var(--surface); --sq-stroke: var(--border); display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--sq-stroke); background: var(--sq-fill); }
+.collections { display: grid; gap: var(--space-block); min-width: 0; }
+.collection { display: grid; gap: var(--space-group); min-width: 0; }
+.cardGrid, .folderGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-inset); margin: 0; padding: 0; list-style: none; }
+.deckCard { --sq-r: var(--radius-container); --sq-fill: var(--surface); --sq-stroke: var(--border); display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--sq-stroke); background: var(--sq-fill); }
 .deckCard:hover { --sq-stroke: var(--border-strong); }
 .deckCard:focus-within { --sq-stroke: var(--accent); }
 .previewLink { display: block; position: relative; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--border-subtle); background: var(--surface-muted); text-decoration: none; }
@@ -42,19 +34,16 @@
 .cardMeta > * { font-size: inherit; }
 .cardExcerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
 .cardActions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: auto; padding-top: var(--space-3); }
-.presentLink { --sq-r: 12px; --sq-fill: var(--surface); --sq-stroke: var(--border); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 36px; border: 1px solid var(--sq-stroke); padding: 0 var(--space-3); background: var(--sq-fill); color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; text-decoration: none; }
-.presentLink:hover { --sq-fill: var(--surface-muted); --sq-stroke: var(--border-strong); color: var(--foreground); }
-.presentLink:focus-visible { --sq-fill: var(--accent-subtle); --sq-stroke: var(--accent); color: var(--accent-ink); outline: none; }
-.folderCard { --sq-r: 16px; --sq-fill: var(--surface); --sq-stroke: var(--border); display: flex; align-items: center; gap: var(--space-3); min-width: 0; border: 1px solid var(--sq-stroke); padding: var(--space-4); background: var(--sq-fill); }
+.folderCard { --sq-r: var(--radius-container); --sq-fill: var(--surface); --sq-stroke: var(--border); display: flex; align-items: center; gap: var(--space-3); min-width: 0; border: 1px solid var(--sq-stroke); padding: var(--space-group) var(--space-group) var(--space-group) var(--space-inset); background: var(--sq-fill); }
 .folderCard:hover { --sq-stroke: var(--border-strong); }
 .folderCard:focus-within { --sq-stroke: var(--accent); }
 .folderCard .name { font-size: var(--text-sm); }
 .folderCard .main > :last-child { font-size: var(--text-xs); }
 
-/* The list. */
-.list { display: grid; margin: 0; padding: 0; list-style: none; }
-.row { display: flex; min-height: 64px; align-items: center; gap: var(--space-3); border-top: 1px solid var(--border-subtle); padding: 10px 0; }
-.row:last-child { border-bottom: 1px solid var(--border-subtle); }
+/* One bordered box of divided rows, as Accounts' lists. */
+.list { display: grid; overflow: hidden; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-container); background: var(--surface); list-style: none; }
+.row { display: flex; min-height: 60px; align-items: center; gap: var(--space-group); padding: var(--space-group) var(--space-inset); }
+.row + .row { border-top: 1px solid var(--border-subtle); }
 .icon { flex: none; color: var(--text-muted); }
 .row[data-kind="folder"] .icon { color: var(--text-secondary); }
 .main { display: grid; min-width: 0; flex: 1; gap: 2px; }
@@ -62,11 +51,11 @@
 .name:hover, .name:focus-visible { text-decoration: underline; text-underline-offset: .2em; outline: none; }
 .rowActions { display: inline-flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 
-.empty { display: grid; justify-items: start; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding: var(--space-8) 0; }
-.emptyTitle { margin: 0; color: var(--foreground); font-size: var(--text-base); font-weight: 500; }
-.emptyText { max-width: 56ch; margin: 0 0 var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.55; }
+.empty { display: grid; justify-items: center; gap: var(--space-related); border: 1px dashed var(--border-strong); border-radius: var(--radius-container); padding: var(--space-stage) var(--space-block); text-align: center; }
+.emptyTitle { margin: 0; color: var(--foreground); font: var(--h3); letter-spacing: var(--h3-tracking); }
+.emptyText { max-width: 52ch; margin: 0 0 var(--space-related); color: var(--text-muted); font: var(--small); letter-spacing: var(--small-tracking); }
 
-.importing { display: grid; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.importing { display: grid; gap: var(--space-related); border: 1px solid var(--border); border-radius: var(--radius-container); padding: var(--space-inset); }
 .importName { overflow: hidden; color: var(--text-secondary); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
 
 /* Dialogs. */
@@ -75,7 +64,7 @@
 .formError { margin: var(--space-2) 0 0; color: var(--danger); font-size: var(--text-sm); }
 .muted { margin: var(--space-3) 0 0; color: var(--text-muted); font-size: var(--text-sm); }
 .pickList { display: grid; gap: 2px; margin: var(--space-3) 0 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
-.pick { --sq-r: 12px; --sq-fill: transparent; display: flex; width: 100%; min-height: 44px; align-items: center; gap: var(--space-3); border: 0; padding: 0 var(--space-3); background: var(--sq-fill); color: var(--foreground); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.pick { --sq-fill: transparent; display: flex; width: 100%; min-height: 44px; align-items: center; gap: var(--space-3); border: 0; padding: 0 var(--space-3); background: var(--sq-fill); color: var(--foreground); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
 .pick:hover, .pick:focus-visible { --sq-fill: var(--surface-muted); outline: none; }
 .pick > span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pickChevron { color: var(--text-muted); }
@@ -85,10 +74,6 @@
 .confirmText strong { color: var(--foreground); font-weight: 500; overflow-wrap: anywhere; }
 
 @media (max-width: 559px) {
-  /* On a phone the one primary action comes first, full width, and the two quieter ones share the line under it. */
-  .actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .actions > button { width: 100%; }
-  .actions > button:last-of-type { order: -1; grid-column: 1 / -1; }
   .search { max-width: none; margin-left: 0; }
   .row { align-items: flex-start; }
   /* Under the text, lined up with it (the icon's width and the gap). */
@@ -96,8 +81,13 @@
   .row:has(.rowActions) { flex-wrap: wrap; }
 }
 
-.sectionTitle { margin: 0; color: var(--foreground); font-size: var(--text-lg); font-weight: 500; letter-spacing: -.01em; }
-.quiet { margin: 0; border-top: 1px solid var(--border-subtle); padding: var(--space-4) 0 0; color: var(--text-muted); font-size: var(--text-sm); }
+.sectionTitle { margin: 0; color: var(--foreground); font: var(--h2); letter-spacing: var(--h2-tracking); }
+.quiet { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-container); padding: var(--space-inset); color: var(--text-muted); font: var(--small); letter-spacing: var(--small-tracking); }
 
 /* Inside a folder there is no My decks / Shared with me switch: the search starts the line. */
 .search:first-child { margin-left: 0; }
+
+/* On a phone the page bar keeps the quieter actions as icons; their words stay for screen readers. */
+@media (max-width: 640px) {
+  .wideWords { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

@@ -100,19 +100,15 @@ results folder, the signed-in Carbons (`test-results/.auth-<port>`) and the `nex
 
 ## The web kit
 
-Present departs from the kit in three ways: light only (the theme is pinned to light; no switch, no dark tokens), a
-top bar with the wordmark and one pill instead of the sidebar, and the demo removed (its pages, stub service and
-specs). What follows is the kit's own guide, kept for the parts Present shares (sign-in, the session, the proxy, the
+Present departs from the kit in three ways: light only (no switch, no dark tokens), Silicon UI in place of the kit's
+own components ([DESIGN.md](DESIGN.md)), and the demo removed (its pages, stub service and specs). What follows is the kit's own guide, kept for the parts Present shares (sign-in, the session, the proxy, the
 environment); its "Run it" now points at Present's own lane above.
 
 The template every Silicon app's web frontend is built from. Copy it into an app's `web/`, edit one file
 (`lib/app.config.ts`), and the app has:
 
-- **The Silicon look** of the developer site, the account site and the store: BDO Grotesk (self-hosted) over the system
-  text face, the light `#F7F8FA`/`#292929` and dark `#02040A`/`#F7F8FA` palettes with brand blue `#1F5FB8` for actions,
-  squircles on every rounded surface, and a light, dark or system theme that is remembered and never flashes.
-- **Arc UI** (uiarc.dev): every free component, vendored with the Silicon edits, and `@uiarc` registered for the shadcn
-  CLI so more can be added.
+- **The look of Silicon Accounts**: Silicon UI's components and tokens, the Allo typeface, light only
+  ([DESIGN.md](DESIGN.md)).
 - **A signed-in workspace**: a sidebar with the app's sections (a menu sheet on phones), a top bar with ⌘K search, the
   account menu (photo, display name, `c:`/`si:` id, Carbon or Silicon, theme, sign out), toasts, empty states,
   skeletons, and error and not-found pages.
@@ -253,10 +249,9 @@ policy, a Permissions-Policy, and HSTS in production over https. The root layout
 | Area | Code |
 | --- | --- |
 | The one file an app edits | `lib/app.config.ts` (its shape: `lib/app-config.types.ts`) |
-| The Silicon look | `styles/` (`tokens.css`, `base.css`, `fonts.css`, `squircle.css`), `public/fonts/bdo-grotesk/`, `lib/squircle/`, `lib/theme.ts` |
-| Arc UI | `components/arc/` (vendored, local edits kept), `components.json`, `vendor/uiarc/` (MIT notice, provenance) |
+| The look | `@teamofsilicons/silicon-ui`, `styles/` (what Present adds to it), `public/fonts/allo/` |
 | The workspace frame | `app/(workspace)/layout.tsx`, `components/foundation/shell/` (sidebar, top bar, ⌘K, account menu), `components/foundation/providers.tsx` |
-| Building blocks | `components/foundation/layout/` (Page, PageHeader, Section, Surface, SettingsGroup and rows, DescriptionList), `feedback/` (skeletons, Problem, ErrorAlert), `account/` (AccountChip, ShareWithAccounts), `time/` (LocalTime: times in the reader's zone, after hydration), `brand/` (the app's mark), `button-link.tsx` |
+| Building blocks | `components/foundation/layout/` (Page), `feedback/` (skeletons, Problem, ErrorAlert), `account/` (AccountChip), `time/` (LocalTime: times in the reader's zone, after hydration), `brand/` (the app's mark), `intent-link.tsx` (links that prefetch on hover) |
 | Sign-in (BFF) | `app/auth/*`, `lib/server/` (`env`, `seal`, `session`, `tokens`, `fresh`), `instrumentation.ts` |
 | The service | `app/api/[...path]/route.ts`, `lib/server/forward.ts`, `lib/server/rsc.ts` (`getSession`, `requireSession`, `apiFetch`, `tryApiFetch`), `lib/client/api.ts` (`api`), `lib/client/query.ts` (React Query), `lib/client/session.ts` (the session keeper, `useSignOut`) |
 | Headers and redirects | `proxy.ts` |
@@ -274,7 +269,8 @@ hands the answer to client components:
 ```tsx
 // app/(workspace)/reminders/page.tsx
 import { ErrorAlert } from "@/components/foundation/feedback/error-alert";
-import { Page, PageHeader } from "@/components/foundation/layout/layout";
+import { PageBar } from "@teamofsilicons/silicon-ui/page-bar";
+import { Page } from "@/components/foundation/layout/layout";
 import { tryApiFetch } from "@/lib/server/rsc";
 
 export const metadata = { title: "Reminders" };
@@ -282,10 +278,12 @@ export const metadata = { title: "Reminders" };
 export default async function RemindersPage() {
   const { data, error } = await tryApiFetch<{ reminders: Reminder[] }>("/v1/reminders");
   return (
-    <Page>
-      <PageHeader title="Reminders" description="What is due, and what you shared." actions={<NewReminderButton />} />
-      {error ? <ErrorAlert error={error} title="Reminders could not be loaded" /> : <RemindersView initial={data.reminders} />}
-    </Page>
+    <>
+      <PageBar title="Reminders" actions={<NewReminderButton />} />
+      <Page>
+        {error ? <ErrorAlert error={error} title="Reminders could not be loaded" /> : <RemindersView initial={data.reminders} />}
+      </Page>
+    </>
   );
 }
 ```
@@ -321,6 +319,5 @@ settings with switches and sharing.
 
 The look, the theme store, the squircles, the foundation components, the BFF (seal, session, routes, proxy) and the
 public site components are adapted from the Silicon developer site (`silicon-accounts/developer`); the code block, the
-highlighter and the Open Graph fonts from the store (`silicon-apps/store`). Arc UI is MIT (copyright 2026 Elia Kuratli,
-`vendor/uiarc/LICENSE`); only its Free components are in the kit (`vendor/uiarc/PROVENANCE.md`). BDO Grotesk is under
-the SIL Open Font License 1.1 (`public/fonts/bdo-grotesk/OFL.txt`, `assets/og/OFL.txt`).
+highlighter and the Open Graph fonts from the store (`silicon-apps/store`). The components are Silicon UI (`@teamofsilicons/silicon-ui`). Allo is under
+the SIL Open Font License 1.1 (`public/fonts/allo/OFL.txt`, `assets/og/OFL.txt`).

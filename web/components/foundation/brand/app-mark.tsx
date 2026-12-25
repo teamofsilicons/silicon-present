@@ -30,13 +30,13 @@ export function AppMark({ size = 28, className }: { size?: number; className?: s
 /** The wordmark's words ("Silicon Remind"): a link that shows the wordmark is named with them first (WCAG 2.5.3). */
 export const BRAND_NAME = appConfig.brandPrefix ? `${appConfig.brandPrefix} ${appConfig.name}` : appConfig.name;
 
-/** The mark and the app's name ("Silicon" and the name, muted, when the config has a brandPrefix), as the bars show it. */
+/** The mark and the app's name, as the bars show it. */
 export function Wordmark({ size = 28, className }: { size?: number; className?: string }) {
   return (
     <span className={[styles.wordmark, className].filter(Boolean).join(" ")}>
       <AppMark size={size} />
       <span className={styles.name}>
-        {appConfig.brandPrefix ? <>{appConfig.brandPrefix} <span className={styles.muted}>{appConfig.name}</span></> : appConfig.name}
+        {BRAND_NAME}
       </span>
     </span>
   );

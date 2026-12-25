@@ -6,8 +6,8 @@
  */
 import { forwardRef, useId, useMemo, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, Pipette } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/arc/popover/popover";
-import { Tooltip } from "@/components/arc/tooltip/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@teamofsilicons/silicon-ui/popover";
+import { Tooltip } from "@teamofsilicons/silicon-ui/tooltip";
 import { colorKey, documentSwatches, normalizeHexColor, recentColors, uniqueSwatches } from "@/lib/editor/colors";
 import { useDeck, useEditor } from "./editor-context";
 import colorStyles from "./color-controls.module.css";
@@ -37,7 +37,7 @@ export const ToolButton = forwardRef<HTMLButtonElement, ToolButtonProps>(functio
     </button>
   );
   if (!tip) return button;
-  return <Tooltip content={shortcut ? `${label} · ${shortcut}` : label} side="top" compact>{button}</Tooltip>;
+  return <Tooltip content={shortcut ? `${label} · ${shortcut}` : label} side="top">{button}</Tooltip>;
 });
 
 export function MiniSelect<T extends string>({ label, value, options, onChange, width, disabled }: { label: string; value: T | ""; options: { value: T | ""; label: string }[]; onChange: (value: T) => void; width?: number; disabled?: boolean }) {
@@ -127,7 +127,7 @@ export function ColorButton({ label, value, swatches, onChange, allowNone = fals
   const shown = mixed ? "Mixed" : value ? normalizeHexColor(value) ?? value : noneLabel;
   const changeOpen = (next: boolean) => {
     if (next) {
-      setDraft(normalizeHexColor(value ?? defaultColor ?? "") ?? normalizeHexColor(deck.theme.colors.accent) ?? "#1F5FB8");
+      setDraft(normalizeHexColor(value ?? defaultColor ?? "") ?? normalizeHexColor(deck.theme.colors.accent) ?? "#3460F0");
       try { setRecent(recentColors(JSON.parse(localStorage.getItem(RECENT_COLORS_KEY) ?? "[]"))); } catch { /* A blocked store must not block colour editing. */ }
     }
     setOpen(next);
@@ -198,7 +198,7 @@ export function ColorButton({ label, value, swatches, onChange, allowNone = fals
           <div className={colorStyles.customRow}>
             <label className={colorStyles.nativePicker} data-sq="surface" style={colorSurface(custom)} title="Open the colour picker">
               <Pipette size={16} aria-hidden="true" />
-              <input type="color" value={(custom ?? "#1F5FB8").slice(0, 7)} onChange={event => setDraft(event.target.value.toUpperCase())} aria-label={`${label}: any colour`} />
+              <input type="color" value={(custom ?? "#3460F0").slice(0, 7)} onChange={event => setDraft(event.target.value.toUpperCase())} aria-label={`${label}: any colour`} />
             </label>
             <label className={colorStyles.hexField} data-sq="surface">
               <span>Hex</span>
@@ -206,7 +206,7 @@ export function ColorButton({ label, value, swatches, onChange, allowNone = fals
             </label>
             <button type="submit" className={colorStyles.apply} disabled={!custom} data-sq="surface">Apply</button>
           </div>
-          {!custom ? <p id={`${id}-error`} className={colorStyles.error}>Use a hex colour, such as #1F5FB8.</p> : null}
+          {!custom ? <p id={`${id}-error`} className={colorStyles.error}>Use a hex colour, such as #3460F0.</p> : null}
           <div className={colorStyles.preview} aria-label="Colour preview">
             <span className={colorStyles.previewBlock} style={colorSurface(custom)} data-sq="surface" />
             <span style={{ color: custom ?? "var(--foreground)" }}>Aa</span>
