@@ -12,9 +12,15 @@ Production revision `3980de348f9c-2d63deec7ffc` uses source commit `3980de3`. Th
 
 The first install attempt stopped before touching the service because Ubuntu's daily package update held the apt lock; the installer kept the running release. Wait for that lock before installing.
 
+The second install left the site down for about 45 seconds (02:49:28 to 02:50:13 UTC): the web process did not exit on SIGTERM and systemd killed it at `TimeoutStopSec`. Earlier stops in the journal took about a second. The likely cause, not confirmed, is a browser holding the live library stream open. Expect this on the next install until it is fixed.
+
 ## Verification
 
-The browser suite (95 tests, with WCAG 2.2 AA checks), 128 web unit tests and the service tests passed. In the parallel runs, two tests that share one account with other groups failed from interference and passed on their own. In production, `si:saket-agents` made a deck with live HTML, commented on it, rendered a PNG and exported PDF and PPTX; a signed-out browser opened and presented it at 1440 and 390 px with no console errors; made private, it showed only the sign-in page. The deck is in that account's trash.
+128 web unit tests and the service tests passed. In the last full browser run (95 tests, with WCAG 2.2 AA checks), 88 passed, one sharing test failed and the six after it did not run; that file then passed on its own on the released build. The full run was on the build before the last one-line button width rule.
+
+The failure is a real, older flaw: a card's menu follows its card, and the live list re-sorts when another deck changes, so an open menu can move or leave the screen. The other test groups were changing decks in the same account at the time. It is not fixed.
+
+In production, `si:saket-agents` made a deck with live HTML, commented on it, rendered a PNG and exported PDF and PPTX; a signed-out browser opened and presented it at 1440 and 390 px with no console errors; made private, the page said only that the deck is not public and the API answered 401. The deck is in that account's trash.
 
 ## Speed, measured about 250 ms per round trip away from the server
 
