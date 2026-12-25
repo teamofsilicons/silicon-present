@@ -55,7 +55,7 @@ test("invite as viewer: the friend sees it in Shared with me and can only look",
 
   await friend.page.goto("/decks?scope=shared");
   await expect(friend.page.getByRole("heading", { level: 1, name: "Shared with me" })).toBeVisible();
-  await expect(friend.page.getByRole("link", { name: title })).toBeVisible();
+  await expect(friend.page.getByRole("link", { name: title, exact: true })).toBeVisible();
   await expect(friend.page.getByText(`Owner ${owner.id}`).first()).toBeVisible();
 
   // A viewer sees who has access but cannot invite or change anything.
@@ -97,7 +97,7 @@ test("make the friend an editor: they can rename and invite; an email invite wai
   const rename = friend.page.getByRole("dialog", { name: "Rename deck" });
   await rename.getByLabel("Title").fill(`${title} (edited)`);
   await rename.getByRole("button", { name: "Rename" }).click();
-  await expect(friend.page.getByRole("link", { name: `${title} (edited)` })).toBeVisible();
+  await expect(friend.page.getByRole("link", { name: `${title} (edited)`, exact: true })).toBeVisible();
   // An editor can invite, and cannot transfer, move or trash what is not theirs.
   await friend.page.getByRole("button", { name: `More actions for ${title} (edited)` }).click();
   await expect(friend.page.getByRole("menuitem", { name: "Share" })).toBeVisible();
@@ -111,9 +111,15 @@ test("the public link opens signed out, and stops working when made private", as
   const dialog = await openShare(owner.page, title);
   const publicSwitch = dialog.getByRole("switch", { name: "Anyone with the link" });
   await expect(publicSwitch).not.toBeChecked();
+  await expect(dialog.getByText(/Turn on Anyone with the link/)).toBeVisible();
   await publicSwitch.click();
   await expect(publicSwitch).toBeChecked();
-  await expect(dialog.getByText(`/decks/${deck}`)).toBeVisible();
+  await expect(dialog.getByTitle(`${BASE}/decks/${deck}`, { exact: true })).toBeVisible();
+  const presentationLink = await dialog.getByTitle(`${BASE}/decks/${deck}/present?view=1`).getAttribute("title");
+  expect(presentationLink).toBe(`${BASE}/decks/${deck}/present?view=1`);
+  await owner.context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await dialog.getByRole("button", { name: "Copy presentation link" }).click();
+  await expect.poll(() => owner.page.evaluate(() => navigator.clipboard.readText())).toBe(presentationLink);
   await owner.page.keyboard.press("Escape");
 
   const stranger = await browser.newContext({ baseURL: BASE });
@@ -121,8 +127,8 @@ test("the public link opens signed out, and stops working when made private", as
   const content = await page.request.get(`${BASE}/api/v1/decks/${deck}/content?format=json`);
   expect(content.status()).toBe(200);
   expect(((await content.json()) as { slides: unknown[] }).slides.length).toBe(1);
-  await page.goto(`/decks/${deck}/present`);
-  await expect(page).toHaveURL(new RegExp(`/decks/${deck}/present$`));
+  await page.goto(presentationLink!);
+  await expect(page).toHaveURL(new RegExp(`/decks/${deck}/present\\?view=1$`));
   await expect(page.getByTestId("present-stage")).toHaveAttribute("data-slide", "s_shr001");
   // The deck page itself opens signed out (the editor's view mode).
   await page.goto(`/decks/${deck}`);
@@ -131,7 +137,7 @@ test("the public link opens signed out, and stops working when made private", as
   await call(owner.context, "PUT", `/v1/decks/${deck}/public`, { mode: "off" });
   const closed = await page.request.get(`${BASE}/api/v1/decks/${deck}/content?format=json`);
   expect([401, 403, 404]).toContain(closed.status());
-  await page.goto(`/decks/${deck}/present`);
+  await page.goto(presentationLink!);
   await page.waitForURL(url => !url.href.startsWith(`${BASE}/decks/`), { timeout: 30_000 });
   expect(page.url()).toMatch(/\/authorize|\/auth\/sign-in/);
   await stranger.close();
@@ -143,7 +149,7 @@ test("removing the friend takes their access away", async () => {
   await expect(dialog.getByRole("button", { name: `Remove ${friend.id}` })).toHaveCount(0);
   await owner.page.keyboard.press("Escape");
   await friend.page.goto("/decks?scope=shared");
-  await expect(friend.page.getByRole("link", { name: title })).toHaveCount(0);
+  await expect(friend.page.getByRole("link", { name: title, exact: true })).toHaveCount(0);
 });
 
 test("sharing a folder shares what is in it", async () => {
@@ -153,10 +159,10 @@ test("sharing a folder shares what is in it", async () => {
   await call(owner.context, "POST", `/v1/folders/${folder}/access`, { to: friend.id, role: "commenter" });
   await friend.page.goto("/decks?scope=shared");
   await friend.page.getByRole("link", { name: `Shared plans ${run}`, exact: true }).click();
-  await expect(friend.page.getByRole("link", { name: `Inside the folder ${run}` })).toBeVisible();
+  await expect(friend.page.getByRole("link", { name: `Inside the folder ${run}`, exact: true })).toBeVisible();
   // The folder's deck is inside the folder, not also at the top.
   await friend.page.goto("/decks?scope=shared");
-  await expect(friend.page.getByRole("link", { name: `Inside the folder ${run}` })).toHaveCount(0);
+  await expect(friend.page.getByRole("link", { name: `Inside the folder ${run}`, exact: true })).toHaveCount(0);
   // A commenter (through the folder) can comment on the deck and cannot change it.
   const thread = await call(friend.context, "POST", `/v1/decks/${inside}/threads`, { anchor: { kind: "slide", slide: "s_fol001" }, body: "Looks good" });
   expect([200, 201]).toContain(thread.status);
@@ -188,9 +194,9 @@ test("transfers: offered, declined, offered again and accepted; another cancelle
   await friend.page.getByRole("button", { name: `Accept ${gift}` }).click();
   await expect(friend.page.getByRole("button", { name: `Accept ${gift}` })).toHaveCount(0);
   await friend.page.goto("/decks");
-  await expect(friend.page.getByRole("link", { name: gift })).toBeVisible();
+  await expect(friend.page.getByRole("link", { name: gift, exact: true })).toBeVisible();
   await owner.page.goto("/decks");
-  await expect(owner.page.getByRole("link", { name: gift })).toHaveCount(0);
+  await expect(owner.page.getByRole("link", { name: gift, exact: true })).toHaveCount(0);
 
   const other = `Maybe ${run}`;
   const otherId = await createDeck(owner.context, other);

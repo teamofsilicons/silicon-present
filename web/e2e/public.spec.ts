@@ -43,7 +43,7 @@ test("light only: a device that prefers dark still gets the light page", async (
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(background).toBe("rgb(247, 248, 250)");
+  expect(background, "white, as the browser writes it").toMatch(/^(rgb\(255, 255, 255\)|lab\(100 0 0\))$/);
 });
 
 test("the HTML element sandbox is its own page with its own policy, framed by this site only", async ({ request }) => {

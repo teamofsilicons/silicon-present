@@ -1,0 +1,56 @@
+.picker {
+  position: relative;
+  min-width: 0;
+}
+.options {
+  position: absolute;
+  z-index: var(--layer-dropdown);
+  inset-inline: 0;
+  top: auto;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 17rem;
+  overflow: auto;
+  --sq-r: var(--radius-container);
+  border: 1px solid var(--border);
+  --sq-fill: var(--surface-raised);
+  background: var(--surface-raised);
+  color: var(--foreground);
+  box-shadow: var(--shadow-floating);
+}
+.options li,
+.row {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px;
+}
+.options li {
+  cursor: pointer;
+}
+.options li[aria-selected="true"] {
+  background: var(--surface-muted);
+}
+.preview {
+  margin-top: 6px;
+}
+/* A titled region: its heading, then a bordered box. */
+.section { display: grid; min-width: 0; gap: var(--space-group); }
+.section + .section { margin-top: var(--space-related); }
+.section h2 { margin: 0; font: var(--h2); letter-spacing: var(--h2-tracking); }
+.section h3 { margin: 0; font: var(--h3); letter-spacing: var(--h3-tracking); }
+.section p { max-width: 70ch; margin: 0; color: var(--text-muted); font: var(--small); letter-spacing: var(--small-tracking); }
+.box { display: grid; min-width: 0; gap: var(--space-inset); border: 1px solid var(--border); border-radius: var(--radius-container); padding: var(--space-inset); background: var(--surface); }
+.form { display: grid; gap: var(--space-inset); }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: var(--space-group); }
+.form button, .box > button, .box > a { justify-self: start; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-related); }
+.rows { overflow: hidden; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-container); background: var(--surface); list-style: none; }
+.rows:empty { display: none; }
+.row { flex-wrap: wrap; padding: var(--space-group) var(--space-inset); }
+.row > :first-child { margin-right: auto; }
+.row + .row { border-top: 1px solid var(--border-subtle); }
+.row small, .options small { color: var(--text-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.notice { margin: 0; color: var(--success); font: var(--label); letter-spacing: var(--label-tracking); }

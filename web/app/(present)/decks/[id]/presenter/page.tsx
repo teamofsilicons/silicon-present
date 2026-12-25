@@ -14,7 +14,7 @@ export default async function PresenterPage({ params }: PageProps<"/decks/[id]/p
   await requireSession(`/decks/${id}/presenter`);
   const loaded = await loadDeckForViewing(id, `/decks/${id}/presenter`);
   if (loaded.error?.code === "email_required") return <ViewerEmailGate />;
-  if (loaded.error) return <Page width="narrow"><ErrorAlert error={loaded.error} title="This deck could not be opened" /></Page>;
-  if (!loaded.content.slides.length) return <Page width="narrow"><ErrorAlert error={{ status: 0, message: "This deck has no slides yet, so there is nothing to present.", hint: "Add a slide in the editor first." }} title="Nothing to present" /></Page>;
+  if (loaded.error) return <Page><ErrorAlert error={loaded.error} title="This deck could not be opened" /></Page>;
+  if (!loaded.content.slides.length) return <Page><ErrorAlert error={{ status: 0, message: "This deck has no slides yet, so there is nothing to present.", hint: "Add a slide in the editor first." }} title="Nothing to present" /></Page>;
   return <PresenterView deckId={id} title={loaded.deck.title || "Untitled deck"} deck={loaded.content} />;
 }

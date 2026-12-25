@@ -7,8 +7,8 @@
  */
 import { useEffect } from "react";
 import { RotateCcw } from "lucide-react";
-import { Button } from "@/components/arc/button/button";
-import { ButtonLink } from "@/components/foundation/button-link";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { ButtonLink } from "@teamofsilicons/silicon-ui/button-link";
 import { Problem } from "@/components/foundation/feedback/problem";
 import { appConfig } from "@/lib/app.config";
 

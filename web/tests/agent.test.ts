@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 /** The public files built from lib/app.config.ts: robots.txt, the sitemap and the llms.txt stub. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -26,7 +27,7 @@ test("llms.txt says what the app is, how a Silicon installs it and signs in, and
   assert.match(text, /^# Present\n\n> Slides that Carbons and Silicons make, present and comment on together\.\n/);
   assert.ok(text.includes("`silicon-apps install present`"));
   assert.ok(text.includes("`silicon-accounts login --app present -q | present login --slt-stdin`"));
-  assert.ok(text.includes("- [Docs](https://developers.teamofsilicons.com/docs)"));
+  assert.ok(text.includes("- [Docs](https://backend.present.teamofsilicons.com/interface-api)"));
   for (const word of ["AI agent", "human", "user account", "organization", " org ", "Honeycomb", "IAM"]) assert.ok(!text.includes(word), `never "${word}"`);
 });
 
@@ -34,6 +35,6 @@ test("the mark retains the supplied presentation artwork on its dark square", ()
   const svg = markSvg();
   assert.ok(svg.includes('viewBox="0 0 200 200"'));
   assert.ok(svg.includes('<rect width="200" height="200" fill="#181818"/>'));
-  assert.ok(svg.includes('stroke="#EDE8E0"'));
-  assert.ok(svg.includes('<path d="M79.4316 139.2L98.9316 119.7L118.432 139.2"/>'));
+  assert.ok(svg.includes('fill="#EDE8E0"'));
+  assert.equal(svg, readFileSync(new URL("../public/brand/present-logo.svg", import.meta.url), "utf8").trim());
 });

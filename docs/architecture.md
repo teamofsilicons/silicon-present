@@ -507,7 +507,7 @@ presence to 16 KiB, and asset/import uploads to 512 MiB.
 
 ### Accounts
 
-Every request carries a Silicon Accounts access token (`Authorization: Bearer`, EdDSA JWT, `aud` = `present`) verified
+Every request carries a Silicon Accounts access token (`Authorization: Bearer`, EdDSA JWT, `aud` = `present`) introspected with Accounts for current access-token type, client and subject, and verified
 locally against `{ACCOUNTS_URL}/.well-known/jwks.json` with the official `silicon-accounts-client` crate. Carbons and
 Silicons are stored by their Accounts uuid (`sub`) and shown by their current c:id / si:id, display name and pfp, which
 the service caches and refreshes from Accounts. Reading a public deck (and its assets, renders, exports and a
@@ -518,7 +518,7 @@ presentation of it) works without a token.
 - `decks`, `folders`: id, owner uuid, creator uuid, title/name, parent folder, public mode (`off|view|comment|edit`),
   trashed_at, created/updated.
 - `access`: (resource kind, resource id, account uuid or pending email) → role (`editor|commenter|viewer`), who invited.
-  Effective role = max(owner, direct, every ancestor folder, public mode for signed-in callers).
+  Effective roles combine ownership, individual grants, verified organization and team grants, ancestor folders and signed-in public access.
 - `deck_updates`: (deck, seq, yjs update bytes, author uuid, origin `edit|ops|restore|import|create|undo`, summary,
   touched slide ids, created_at). Append only, never deleted while the deck exists.
 - `deck_snapshots`: full Yjs state every 200 updates, to read old versions fast.
@@ -532,13 +532,13 @@ presentation of it) works without a token.
 Content updates are applied and validated on a trial document, persisted, and only then installed in the live room
 and broadcast. A database failure leaves the existing room, document and subscribers intact.
 
-### Live editing (no websockets; everything goes through the web's API proxy)
+### Live editing over HTTP and server-sent events
 
 - `GET /v1/decks/{id}/live?sv=<base64 state vector>` is a server-sent event stream. First event `sync`:
   `{ update: base64 (everything the client lacks), sv: base64 (the server's state vector), version }`. Then `update`:
   `{ update, author: Account, version, origin, summary?, touched: [slideId] }`, `presence`: `{ session, account,
   slide, selection: [elementId], cursor: {x,y} | null, color }`, `presence_left`: `{ session }`, `comments`:
-  `{ thread }` when threads change, `deck` (below), and a `ping` every 20 s. The proxy ends a stream after 5 minutes;
+  `{ thread }` when threads change, `deck` (below), and a `ping` every 2 s. The service ends a deck stream after 5 minutes;
   clients reconnect with their state vector.
 - `deck` carries deck fields that changed. `title`, `folder` and `publicMode` go to every stream of the deck. `role`
   goes to each stream whose caller's effective role changed, with the new role (`owner`, `editor`, `commenter` or
@@ -602,11 +602,18 @@ Commenters and editors comment; viewers only read threads.
 
 ### Notifications (Silicon Ting only)
 
-`present.mention.received`, `present.comment.created`, `present.comment.replied`, `present.thread.resolved`,
-`present.deck.shared`, each with a stable idempotency key, sent through the Ting adapter when `PRESENT_TING_URL` is set
+`present.mentionReceived`, `present.commentCreated`, `present.commentReplied`, `present.threadResolved`,
+`present.deckShared`, each with a stable idempotency key, sent through the Ting adapter when `PRESENT_TING_URL` is set
 (queued in `ting_outbox` and retried). Each carries the deck (id, title, link), the slide (id, number), what the
 comment is on (anchor + snapshot label + quoted text), and the comment, so a Silicon can act straight away. Never
-notify the person who caused the event.
+notify the person who caused the event. `from` is the verified actor UUID; these notifications remain account-wide.
+Types and payload schemas are registered from `deploy/ting-types.json` using `types.manage`.
+
+`GET /v1/library/events` binds a backend-owned anonymous Ting 0.4 receiver to the authenticated caller.
+It emits `ready {session_id}`, `library {}` invalidation hints and heartbeats. Library mutations target only
+active observers of affected accounts with `present.libraryChanged`; no content or account identity is sent
+to anonymous receivers. Dead sessions are never retargeted. Web lists reconcile on reconnect and every 30
+seconds while visible. See `docs/accounts-and-ting.md` for lease, authorization and upgrade behavior.
 
 ### Sharing, folders, trash, transfers
 
@@ -735,7 +742,7 @@ with the same key (same caller, method and path) gets the first answer back with
 - **Search result**: `{ deck: Deck, matches: [{ where: "title"|"slide"|"notes"|"table", slide?, slideNumber?,
   element?, text }] }`.
 - **Ting `data`**: `{ deck: { id, title, link }, slide: { id, number } | null, on: { anchor, label, quote }, thread:
-  { id, state, link }, comment: { id, body, author, createdAt, link }, actor }`; `present.deck.shared`: `{ resource:
+  { id, state, link }, comment: { id, body, author, createdAt, link }, actor }`; `present.deckShared`: `{ resource:
   { kind, id, name, link }, deck | null, role, by }`. Keys: `present.<type>:<comment id>:<recipient>` (resolves:
   `:<thread>:<resolved at ms>`, shares: `:<kind>:<id>:<access row>`).
 - `GET /health` → `{ ok, service, version, database, converter, ting }`. `present-service --help` lists every
@@ -800,9 +807,9 @@ LibreOffice profile, so several converters (one per lane) run side by side.
 ## Web (`web/`)
 
 Copied from the shared web kit (`/Users/codanium/Documents/silicon/.migration/web-kit`, its `ADOPTING.md`): Next.js
-BFF with a sealed session cookie, Silicon Accounts sign-in, `/api/*` proxy to the service. Components from Silicon UI
-(`https://ui.teamofsilicons.com/r/{name}.json`, the kit's `components/arc` set). **Light mode only, minimal**: one calm
-look, few boxes, no theme switch.
+BFF with a sealed session cookie, Silicon Accounts sign-in, `/api/*` proxy to the service. The look is Silicon
+Accounts': Silicon UI's components and tokens (`@teamofsilicons/silicon-ui`), the Allo typeface, light only
+(`web/DESIGN.md`).
 
 Pages: `/` (landing when signed out), `/decks` (mine, shared, folders, trash, transfers), `/decks/[id]` (editor),
 `/decks/[id]/present`, `/decks/[id]/presenter`, `/decks/[id]/history`, `/p/[presentation]` (follow along).

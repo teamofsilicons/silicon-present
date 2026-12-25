@@ -1,97 +1,39 @@
 /*
- * The Silicon look, mapped onto Arc's semantic tokens (components/arc/foundation.css, imported first). Silicon Present
- * is light only for now (the Carbon's call): <html data-theme="light"> is pinned by the root layout and the boot script,
- * and there is no dark set of values here.
+ * The Team of Silicons look. Silicon UI's own tokens (@teamofsilicons/silicon-ui/styles.css, imported first) are Silicon
+ * Accounts' colours, type roles, spacing, radii, shadows and layers, so this file only adds what Present needs on top.
+ * Light only: <html data-theme="light"> is set by the root layout.
  *
- * Brand: background #F7F8FA and text #292929, brand blue #1F5FB8 for primary buttons and fills. Surfaces, borders and
- * muted text are cool neutrals derived from those.
- *
- * Contrast (WCAG 2.2, measured): every text token clears 4.5:1 on --background, --surface, --surface-raised,
- * --surface-muted and --accent-subtle. Lowest pairs: --warning 4.8:1 and --text-muted #5C6370 4.9:1 on the accent tint
- * over the page, --accent-ink #1F5FB8 5.4:1 on --surface-muted. --primary* paints filled primary buttons brand blue
- * with white text (6.2:1); our local edit of Arc's button.module.css uses them.
+ * Use the roles: `font: var(--h1); letter-spacing: var(--h1-tracking);`, --space-inset, --radius-container and so on.
  */
-:root, [data-theme="light"] {
-  color-scheme: light;
-  --brand-blue: #1F5FB8;
-  --brand-light: #F7F8FA;
-  --brand-ink: #292929;
-  --brand-night: #02040A;
+:root {
+  --font-body: "Allo", "Allo Fallback", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-body);
+  /* Accounts' soft blue halo around a focused field, and 16px fields (iOS zooms into smaller ones). */
+  --focus-ring: var(--accent-subtle);
+  --field-text-size: var(--text-base);
 
-  --background: #F7F8FA;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --surface-muted: #EEF0F4;
-  --foreground: #292929;
-  --text-secondary: #4C5260;
-  --text-muted: #5C6370;
-  --border: #E2E5EB;
-  --border-subtle: #EBEDF1;
-  --border-strong: #CBD0D8;
+  /* The numeric spacing scale of Present's own layouts, on Silicon UI's roles. */
+  --space-1: var(--space-tight); --space-2: var(--space-related); --space-3: var(--space-group);
+  --space-4: var(--space-inset); --space-5: 1.25rem; --space-6: 1.5rem;
+  --space-8: 2rem; --space-10: 2.5rem; --space-12: 3rem; --space-16: 4rem; --space-20: 5rem;
+  --radius-panel: var(--radius-container); --radius-surface: var(--radius-container); --radius-pill: var(--radius-full);
+  --overlay: var(--scrim);
 
-  --accent: #1F5FB8;
-  --accent-strong: #174C96;
-  --accent-subtle: rgb(31 95 184 / .1);
-  --accent-foreground: #FFFFFF;
-  --accent-ink: #1F5FB8;
-
-  --primary: #1F5FB8;
-  --primary-hover: #1B55A6;
-  --primary-pressed: #184C93;
-  --primary-foreground: #FFFFFF;
-
-  --control-on: #1F5FB8;
-  --control-glyph: #FFFFFF;
-  --control-track: #DDE1E8;
-  --control-track-hover: #D1D6DF;
-  --control-thumb: #FFFFFF;
-  --control-thumb-on: #FFFFFF;
-  --control-thumb-shadow: 0 0 0 .5px rgb(16 24 40 / .08), 0 1px 2px rgb(16 24 40 / .16), 0 2px 6px rgb(16 24 40 / .07);
-  --control-fill: var(--control-on);
-  --control-on-subtle: color-mix(in oklab, var(--control-on) 10%, transparent);
-  --focus-ring: transparent;
-
-  --success: #18703F;
-  --warning: #93560A;
-  --danger: #B42318;
-
-  /* Cool, soft shadows. Only floating layers and lifted cards use them. */
-  --shadow-resting: 0 1px 2px rgb(16 24 40 / .05);
-  --shadow-raised: 0 6px 18px rgb(16 24 40 / .07), 0 1px 3px rgb(16 24 40 / .04);
-  --shadow-floating: 0 20px 48px rgb(16 24 40 / .12), 0 3px 10px rgb(16 24 40 / .05);
-
-  --series-1: #1F5FB8; --series-2: #7A4FC4; --series-3: #B86E0F; --series-4: #17806B;
-
-  /* Type. SF Pro is the system face on Apple devices (its licence does not allow serving it), so text asks for the
-     system first; BDO Grotesk (styles/fonts.css) is the display face and the text face everywhere else. */
-  --font-display: "BDO Grotesk", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
-  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "BDO Grotesk", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-  /* Kept for older styles: the display face (the site has no serif). */
-  --font-serif: var(--font-display);
-  --tracking-display: -.025em;
-
-  /* Squircle tuning: corner-shape radius multiplier (matches Figma's 60 % corner smoothing). See styles/squircle.css. */
-  --sq-k: 1.6;
-
-  /* Dot grid and grain, used sparingly (landing art, branded previews). */
-  --grain-opacity: .06;
-  --dot-color: rgb(41 41 41 / .1);
-  --overlay: rgb(2 4 10 / .34);
-  /* The soft brand wash behind heroes. */
-  --wash: radial-gradient(70% 60% at 50% 0%, rgb(31 95 184 / .09), transparent 70%);
-
-  /* Page chrome. The kit has no floating dock (the account site's --dock-height is 0 here); the clearance keeps the
-     last content of a page clear of the bottom edge and a floating save bar's resting place. */
-  --page-max: 1240px;
-  --page-narrow: 720px;
+  /* Page columns: --page-narrow for lists and settings, --page-max for the deck grid. */
+  --page-max: 1120px;
+  --page-narrow: 896px;
   --gutter: clamp(16px, 4vw, 32px);
-  --dock-height: 0px;
-  --dock-clearance: calc(64px + env(safe-area-inset-bottom, 0px));
-  /* The signed-in workspace (components/foundation/shell): a sidebar beside a sticky top bar. */
-  --sidebar-width: 248px;
-  --topbar-height: 64px;
-  /* The app's own colour (lib/app.config.ts accent), set on <html> by the root layout. It tints the app's mark and the
-     landing page's wash only: actions stay brand blue. Without one, the mark is brand blue like every Silicon site's. */
-  --app-accent: var(--app-accent-light, var(--primary));
+  --page-end: calc(var(--space-page) + env(safe-area-inset-bottom, 0px));
 }
+
+/* As on Accounts: an outlined button's edge is ink at 16%, and a danger button warms to a faint red. */
+[data-variant="secondary"] { --border: color-mix(in oklab, var(--foreground) 16%, transparent); }
+[data-variant="danger"]:not(:disabled) { --surface-muted: color-mix(in oklab, var(--danger) 8%, var(--surface)); }
+
+/* A dialog's description and the notes under its fields. */
+[role="dialog"] {
+  --dialog-description-colour: var(--text-soft);
+  --field-hint-size: var(--text-sm);
+  --field-hint-colour: var(--text-secondary);
+}
+[role="dialog"] strong { color: var(--foreground); font-weight: var(--weight-medium); }

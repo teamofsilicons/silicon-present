@@ -5,28 +5,30 @@
  * Delete forever (the owner only) asks to type its name first, because that is the only way anything in Present is
  * ever truly gone.
  */
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLibraryEvents } from "@/lib/present/use-library-events";
 import { Folder as FolderIcon, Presentation, RotateCcw, Trash2 } from "lucide-react";
-import { Button } from "@/components/arc/button/button";
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
-import { Input } from "@/components/arc/input/input";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { PageBar } from "@teamofsilicons/silicon-ui/page-bar";
+import { Dialog, DialogContent } from "@teamofsilicons/silicon-ui/dialog";
+import { Input } from "@teamofsilicons/silicon-ui/input";
+import { Page } from "@/components/foundation/layout/layout";
 import { LocalTime } from "@/components/foundation/time/local-time";
 import { MetaLine } from "@/components/meta/meta-line";
 import { ApiError } from "@/lib/errors";
 import { notify, notifyError } from "@/lib/notify";
 import { deleteForever, listPlace, restoreItem, type Listing } from "@/lib/present/decks";
 import type { ResourceKind } from "@/lib/present/types";
-import { ALWAYS_FRESH } from "@/lib/present/fresh";
+import { servedAt } from "@/lib/present/fresh";
 import styles from "./decks.module.css";
 
 type Entry = { kind: ResourceKind; id: string; name: string; trashedAt: string | null; owner: { uuid: string; id: string } | null };
 
-export function TrashView({ initial, me }: { initial: Listing; me: { uuid: string; id: string } }) {
-  const router = useRouter();
+export function TrashView({ initial, at, me }: { initial: Listing; at: number; me: { uuid: string; id: string } }) {
+  useLibraryEvents(me.uuid);
   const queryClient = useQueryClient();
-  const listing = useQuery({ queryKey: ["place", "trash", ""], queryFn: ({ signal }) => listPlace("trash", null, signal), initialData: initial, ...ALWAYS_FRESH });
+  const listing = useQuery({ queryKey: ["place", "trash", ""], queryFn: ({ signal }) => listPlace("trash", null, signal), initialData: initial, ...servedAt(at) });
   const [confirming, setConfirming] = useState<Entry | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -38,7 +40,6 @@ export function TrashView({ initial, me }: { initial: Listing; me: { uuid: strin
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["place"] });
-    router.refresh();
   };
 
   async function restore(entry: Entry) {
@@ -56,31 +57,30 @@ export function TrashView({ initial, me }: { initial: Listing; me: { uuid: strin
   }
 
   return (
-    <div className={styles.view}>
+    <>
+      <PageBar title="Trash" />
+      <Page>
       <p className="sr-only" role="status" aria-live="polite">{notice}</p>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Trash</h1>
-        <p className={styles.lede}>Deleted decks and folders keep their full history here until their owner deletes them for good.</p>
-      </header>
+      <p className={styles.lede}>Deleted decks and folders keep their full history here until their owner deletes them for good.</p>
       {entries.length ? (
         <ul role="list" className={styles.list} aria-label="Trash">
           {entries.map(entry => {
             const owned = !entry.owner || entry.owner.uuid === me.uuid;
             return (
               <li key={`${entry.kind}:${entry.id}`} className={styles.row} data-kind={entry.kind}>
-                {entry.kind === "folder" ? <FolderIcon size={18} strokeWidth={1.75} aria-hidden="true" className={styles.icon} /> : <Presentation size={18} strokeWidth={1.75} aria-hidden="true" className={styles.icon} />}
+                {entry.kind === "folder" ? <FolderIcon size={18} strokeWidth={2} aria-hidden="true" className={styles.icon} /> : <Presentation size={18} strokeWidth={2} aria-hidden="true" className={styles.icon} />}
                 <span className={styles.main}>
                   <span className={styles.name}>{entry.name}</span>
                   <MetaLine parts={[entry.kind === "folder" ? "Folder" : "Deck", entry.owner && !owned ? `Owner ${entry.owner.id}` : null, entry.trashedAt ? <LocalTime value={entry.trashedAt} prefix="Deleted " /> : null]} />
                 </span>
                 <span className={styles.rowActions}>
                   <Button size="sm" variant="secondary" onClick={() => void restore(entry)} loading={busy === entry.id} disabled={busy === entry.id} aria-label={`Restore ${entry.name}`}>
-                    <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
                     Restore
                   </Button>
                   {owned ? (
                     <Button size="sm" variant="ghost" onClick={() => setConfirming(entry)} aria-label={`Delete forever: ${entry.name}`}>
-                      <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                      <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       Delete forever
                     </Button>
                   ) : null}
@@ -107,7 +107,8 @@ export function TrashView({ initial, me }: { initial: Listing; me: { uuid: strin
           }}
         />
       ) : null}
-    </div>
+      </Page>
+    </>
   );
 }
 

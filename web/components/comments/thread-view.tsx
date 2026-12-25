@@ -6,9 +6,9 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Check, MoreHorizontal, RotateCcw, SmilePlus } from "lucide-react";
-import { Avatar } from "@/components/arc/avatar/avatar";
-import { Button } from "@/components/arc/button/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/arc/popover/popover";
+import { Avatar } from "@teamofsilicons/silicon-ui/avatar";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@teamofsilicons/silicon-ui/popover";
 import { formatRelative, formatDateTime, kindNoun } from "@/lib/format";
 import { notifyError } from "@/lib/notify";
 import type { LiveAccount } from "@/lib/live/types";
@@ -21,15 +21,12 @@ import styles from "./comments.module.css";
 
 export const REACTIONS = ["👍", "❤️", "🎉", "😄", "👀", "✅"];
 
-const memberCache = new Map<string, Promise<LiveAccount[]>>();
-
 export function useMembers(deckId: string, enabled: boolean): LiveAccount[] {
   const [members, setMembers] = useState<LiveAccount[]>([]);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    if (!memberCache.has(deckId)) memberCache.set(deckId, deckMembers(deckId));
-    void memberCache.get(deckId)!.then(list => {
+    void deckMembers(deckId).then(list => {
       if (alive) setMembers(list);
     });
     return () => {

@@ -1,9 +1,6 @@
 /**
- * Runs a rendered slide's HTML elements live (browser only). `@silicon-present/render` draws each HTML element as
- * `<iframe class="sp-html" sandbox="allow-scripts" srcdoc="…">`; a srcdoc frame inherits this site's CSP (scripts by
- * nonce only), so its JS would never run. `liveHtmlElements(root)` swaps each one for a frame of /sandbox/html (same
- * sandbox, its own permissive policy, an opaque origin) and posts it the element's document whenever that page says it
- * is ready.
+ * With deferHtmlDocument, the renderer stores each document in an inert attribute. The web host loads
+ * /sandbox/html in the opaque frame and sends the document when the sandbox signals readiness.
  *
  *   const stop = liveHtmlElements(container);     // after putting renderSlideHtml(...) into container
  *   stop();                                        // when the container is replaced or unmounted
@@ -18,14 +15,7 @@ const READY = "present:sandbox-ready";
 /** Each swapped frame's document, for as long as the frame exists. */
 const documents = new WeakMap<HTMLIFrameElement, string>();
 
-export function liveHtmlElements(root: HTMLElement): () => void {
-  for (const frame of Array.from(root.querySelectorAll<HTMLIFrameElement>("iframe.sp-html[srcdoc]"))) {
-    documents.set(frame, frame.getAttribute("srcdoc") ?? "");
-    frame.removeAttribute("srcdoc");
-    frame.setAttribute("sandbox", "allow-scripts");
-    frame.dataset.live = "";
-    frame.src = "/sandbox/html";
-  }
+export function liveHtmlElements(root: HTMLElement, restart = false): () => void {
   const onMessage = (event: MessageEvent) => {
     if (!event.data || event.data.type !== READY || !event.source) return;
     const frame = Array.from(root.querySelectorAll<HTMLIFrameElement>("iframe[data-live]")).find(item => item.contentWindow === event.source);
@@ -36,5 +26,18 @@ export function liveHtmlElements(root: HTMLElement): () => void {
     (event.source as Window).postMessage({ type: "present:html", doc }, "*");
   };
   window.addEventListener("message", onMessage);
+  for (const frame of Array.from(root.querySelectorAll<HTMLIFrameElement>("iframe.sp-html"))) {
+    const html = frame.getAttribute("data-sp-document") ?? frame.getAttribute("srcdoc");
+    if (html !== null) {
+      documents.set(frame, html);
+      frame.removeAttribute("data-sp-document");
+      frame.removeAttribute("srcdoc");
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.dataset.live = "";
+      frame.src = "/sandbox/html";
+    } else if (restart && documents.has(frame)) {
+      frame.src = "/sandbox/html";
+    }
+  }
   return () => window.removeEventListener("message", onMessage);
 }

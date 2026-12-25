@@ -16,7 +16,9 @@ let signedIn: BrowserContext;
 let deckId = "";
 
 async function audit(page: Page, label: string) {
-  await page.waitForLoadState("networkidle").catch(() => undefined);
+  // The library and editor keep an event stream open for the lifetime of the page.
+  await page.waitForLoadState("load");
+  await expect(page, label).toHaveTitle(/\S/);
   // Measure the page at rest: a panel fading in has its text at partial opacity, which is not what anyone reads.
   await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== "running"), undefined, { timeout: 5_000 }).catch(() => undefined);
   await page.waitForTimeout(500);
@@ -107,7 +109,7 @@ test("the keyboard reaches everything in the shell, and focus is always visible"
       const element = document.activeElement as HTMLElement | null;
       if (!element || element === document.body) return { name: "body", changed: true };
       const name = `${element.tagName.toLowerCase()} "${(element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 40)}"`;
-      // Arc draws focus on the control, or on what paints it: a highlight inside it, the field around it
+      // Focus is drawn on the control, or on what paints it: a highlight inside it, the field around it
       // (:focus-within) or the surface right after it (Add filter). Look at all of them.
       const painted = [element, element.parentElement, element.parentElement?.parentElement, element.nextElementSibling, ...Array.from(element.children).slice(0, 3)].filter((node): node is Element => !!node);
       const snapshot = () => painted.map(node => {

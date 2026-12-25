@@ -4,13 +4,13 @@
  * The editor's top bar: back to the decks, the deck's title (edited in place), a quiet word on saving and the
  * connection, who is here (Silicons exactly like Carbons), then Comment, history, download, Share and Present.
  */
-import Link from "next/link";
 import { ChevronLeft, Clock, MessageSquare, Play } from "lucide-react";
-import { Avatar } from "@/components/arc/avatar/avatar";
-import { InlineEdit } from "@/components/arc/inline-edit/inline-edit";
-import { Tooltip } from "@/components/arc/tooltip/tooltip";
+import { Avatar } from "@teamofsilicons/silicon-ui/avatar";
+import { InlineEdit } from "@teamofsilicons/silicon-ui/inline-edit";
+import { Tooltip } from "@teamofsilicons/silicon-ui/tooltip";
+import { IntentLink } from "@/components/foundation/intent-link";
 import { AppMark } from "@/components/foundation/brand/app-mark";
-import { ButtonLink } from "@/components/foundation/button-link";
+import { ButtonLink } from "@teamofsilicons/silicon-ui/button-link";
 import { ExportMenu } from "@/components/export";
 import { ShareButton } from "@/components/share";
 import { beginSignIn } from "@/lib/client/session";
@@ -104,14 +104,14 @@ export function TopBar({ phone = false }: { phone?: boolean }) {
     <header className={styles.topBar}>
       <div className={styles.topLeft}>
         {signedIn ? (
-          <Link href="/decks" className={styles.back} aria-label="Back to your decks">
+          <IntentLink href="/decks" className={styles.back} aria-label="Back to your decks">
             <ChevronLeft size={16} aria-hidden="true" />
             <AppMark size={26} />
-          </Link>
+          </IntentLink>
         ) : (
-          <Link href="/" className={styles.back} aria-label="Silicon Present">
+          <IntentLink href="/" className={styles.back} aria-label="Silicon Present">
             <AppMark size={26} />
-          </Link>
+          </IntentLink>
         )}
         <div className={styles.titleBox}>
           {canEdit && !phone ? (
@@ -143,9 +143,9 @@ export function TopBar({ phone = false }: { phone?: boolean }) {
         ) : null}
         {canEdit && !phone ? (
           <Tooltip content="Version history" side="bottom">
-            <Link href={`/decks/${encodeURIComponent(editor.deckId)}/history`} className={styles.topIcon} aria-label="Version history" data-sq="surface">
+            <IntentLink href={`/decks/${encodeURIComponent(editor.deckId)}/history`} className={styles.topIcon} aria-label="Version history" data-sq="surface">
               <Clock size={16} aria-hidden="true" />
-            </Link>
+            </IntentLink>
           </Tooltip>
         ) : null}
         {!phone ? <ExportMenu deck={editor.deckId} slide={slideId} iconOnly label="Download" /> : null}
@@ -155,7 +155,7 @@ export function TopBar({ phone = false }: { phone?: boolean }) {
             {phone ? "Sign in" : meta.publicMode === "edit" ? "Sign in to edit" : meta.publicMode === "comment" ? "Sign in to comment" : "Sign in"}
           </button>
         ) : null}
-        <ButtonLink href={`/decks/${encodeURIComponent(editor.deckId)}/present${slideId ? `?slide=${encodeURIComponent(slideId)}` : ""}`} size="sm" data-testid="present" aria-label={phone ? "Present" : undefined}>
+        <ButtonLink as={IntentLink} href={`/decks/${encodeURIComponent(editor.deckId)}/present${slideId ? `?slide=${encodeURIComponent(slideId)}` : ""}`} size="sm" data-testid="present" aria-label={phone ? "Present" : undefined}>
           <Play size={14} aria-hidden="true" />
           {phone ? null : " Present"}
         </ButtonLink>

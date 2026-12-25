@@ -1,13 +1,12 @@
 "use client";
 
 /**
- * A right-click menu in Arc's dropdown look: Radix's dropdown anchored to an invisible point where the click was, so it
- * has the keyboard (arrows, type to find, Escape) of every other menu.
+ * A right-click menu: Silicon UI's dropdown anchored to an invisible point where the click was, so it has the look and
+ * the keyboard (arrows, type to find, Escape) of every other menu.
  */
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
-import arc from "@/components/arc/dropdown-menu/dropdown-menu.module.css";
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from "@teamofsilicons/silicon-ui/dropdown-menu";
 
 export interface ContextItem {
   label: string;
@@ -33,12 +32,11 @@ function OpenContextMenu({ at, items, onClose, label }: { at: { x: number; y: nu
   const restoreFocus = useRef(true);
   const actionAfterClose = useRef<(() => void) | null>(null);
   return (
-    <DropdownPrimitive.Root open onOpenChange={open => !open && onClose()} modal={false}>
-      {typeof document !== "undefined" ? createPortal(<DropdownPrimitive.Trigger asChild>
+    <DropdownMenuRoot open onOpenChange={open => !open && onClose()} modal={false}>
+      {typeof document !== "undefined" ? createPortal(<DropdownMenuTrigger asChild>
         <span aria-hidden="true" style={{ position: "fixed", left: at.x, top: at.y, width: 1, height: 1, pointerEvents: "none" }} />
-      </DropdownPrimitive.Trigger>, document.body) : null}
-      <DropdownPrimitive.Portal>
-        <DropdownPrimitive.Content className={arc.menu} data-sq="surface" align="start" sideOffset={2} collisionPadding={12} loop aria-label={label}
+      </DropdownMenuTrigger>, document.body) : null}
+        <DropdownMenuContent align="start" sideOffset={2} aria-label={label}
           onEscapeKeyDown={event => event.stopPropagation()}
           onInteractOutside={() => { restoreFocus.current = false; }}
           onCloseAutoFocus={event => {
@@ -54,9 +52,11 @@ function OpenContextMenu({ at, items, onClose, label }: { at: { x: number; y: nu
           style={{ zIndex: 100, minWidth: 220, maxHeight: "var(--radix-dropdown-menu-content-available-height)", overflowY: "auto", overscrollBehavior: "contain" }}>
           {items.map((item, index) => (
             <Fragment key={`${item.label}-${index}`}>
-              {item.separatorBefore ? <DropdownPrimitive.Separator className={arc.separator} /> : null}
-              <DropdownPrimitive.Item
-                className={[arc.item, item.destructive ? arc.destructive : ""].join(" ")}
+              {item.separatorBefore ? <DropdownMenuSeparator /> : null}
+              <DropdownMenuItem
+                icon={item.icon}
+                shortcut={item.shortcut}
+                destructive={item.destructive}
                 disabled={item.disabled}
                 onSelect={() => {
                   restoreFocus.current = item.restoreFocus !== false;
@@ -65,14 +65,11 @@ function OpenContextMenu({ at, items, onClose, label }: { at: { x: number; y: nu
                   onClose();
                 }}
               >
-                {item.icon ? <span className={arc.icon} aria-hidden="true">{item.icon}</span> : null}
-                <span style={{ flex: 1 }}>{item.label}</span>
-                {item.shortcut ? <kbd style={{ font: "inherit", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{item.shortcut}</kbd> : null}
-              </DropdownPrimitive.Item>
+                {item.label}
+              </DropdownMenuItem>
             </Fragment>
           ))}
-        </DropdownPrimitive.Content>
-      </DropdownPrimitive.Portal>
-    </DropdownPrimitive.Root>
+        </DropdownMenuContent>
+    </DropdownMenuRoot>
   );
 }

@@ -27,8 +27,7 @@ Then, in `web/`:
   4180, hook 4200, extend 4220, mcport 4240). Keep every dependency pin as it is.
 - `playwright.config.ts`: the same port as the default of `E2E_PORT`, and the app's service in place of the stub
   (step 6).
-- Keep `components/arc/`, `vendor/uiarc/` (the MIT notice must travel with Arc's source), `styles/`, `public/fonts/`,
-  `assets/og/` and their licence files exactly as they are.
+- Keep `styles/`, `public/fonts/`, `assets/og/` and their licence files exactly as they are.
 
 Check: `pnpm typecheck && pnpm lint && pnpm test` pass before you change anything else.
 
@@ -44,7 +43,6 @@ Every field, in the app's own words (the copy rules in step 9 apply):
 | `tagline` | one line: what it is |
 | `description` | two or three sentences for search engines, link previews and `llms.txt` |
 | `mark.paths` | the glyph: SVG path data with round 2 px strokes on a 24 × 24 grid (paste a lucide icon's paths, or draw one) |
-| `accent` | only if the app has a product colour: `{ light, dark }`, each at least 3:1 on its page colour. It tints the mark and the landing wash, never actions |
 | `cli.command` | the command in `apps.yaml` (`remind`); leave `cli` out for an app without a command line |
 | `home` | where a signed-in Carbon lands (usually the first nav item) |
 | `nav` | the workspace's sections: `{ href, label, icon, keywords? }`, three to seven of them; `icon` is a lucide icon |
@@ -119,14 +117,14 @@ For every screen of the old frontend, in the order Carbons use them:
    `api.post/patch/put/delete` that update or invalidate the queries.
 3. A `loading.tsx` when the page is slow to read (skeletons in the final layout), and the page in `appConfig.nav` if it
    is a section.
-4. Arc for every control (step 8); the foundation's `Page`, `PageHeader`, `Section`, `Surface`, `SettingsGroup` and
-   `SettingsRow`, `DescriptionList` for layout; `AccountChip` wherever an account appears; `ShareWithAccounts` wherever
-   something is shared (D2: sharing names exact accounts by `c:`/`si:` id; the service resolves them and stores uuids).
+4. Silicon UI for every control and the `PageBar` (step 8); the foundation's `Page` for layout; `AccountChip` wherever
+   an account appears; the share dialog wherever something is shared (D2: sharing names exact accounts by `c:`/`si:` id;
+   the service resolves them and stores uuids).
 5. Every list has an empty state (nothing yet: say what will appear and offer the action; nothing matches: offer to
-   clear the filters). Every destructive action holds (`HoldToConfirm`) or asks in place (`ConfirmMorph`). Toasts are
+   clear the filters). Every destructive action asks first. Toasts are
    for background results and failures; a foreground action confirms where it happened.
 
-Check each screen in both themes, at 1440 and 390 wide, with the keyboard alone.
+Check each screen at 1440 and 390 wide, with the keyboard alone.
 
 ## 7. Call the service
 
@@ -153,25 +151,10 @@ The browser calls `/api/<the service's own path>`; the kit forwards it to `APP_A
 - **Server-only calls** (to Silicon Accounts with the app's credentials, or to another app with a proof) belong in the
   service, not here; the web frontend only ever acts as the signed-in account.
 
-## 8. Add Arc components
+## 8. Components
 
-Everything free in Arc is already in `components/arc/` with the Silicon edits. To add a newer one, or one Arc adds
-later, from `web/`:
-
-```sh
-pnpm dlx shadcn@latest add @uiarc/<name>      # lands in components/arc/<name>/ (components.json registers @uiarc)
-```
-
-then make the same four kinds of edit the vendored set has (silicon-accounts/web/README.md, "Arc UI, Local edits"):
-
-1. **Squircles**: the element gets `data-sq="surface"` (or `"clip"` for photos and containers whose children paint into
-   the corners); its `border-radius` becomes `--sq-r`, its background and border colours `--sq-fill` and `--sq-stroke`.
-2. **Brand**: a filled primary action uses `--primary`, `--primary-hover`, `--primary-pressed`, `--primary-foreground`.
-3. **Keyboard focus**: shown as a fill or an edge (never an outline ring), so every control passes WCAG 2.4.7.
-4. **Words**: Carbons and Silicons (step 9).
-
-Never re-add a vendored component with `--overwrite`: the edits would be lost. Only Free components may be copied into
-the kit; Pro components can be used in an app's own `web/` under its own licence, never added to the kit.
+Every control is Silicon UI's (`@teamofsilicons/silicon-ui/<component>`; `components.json` in the package lists them).
+Update the package to get newer ones; do not copy its source into the app.
 
 ## 9. Copy rules (D9)
 
@@ -190,24 +173,7 @@ Everything a Carbon or Silicon reads: pages, buttons, errors, toasts, `llms.txt`
 
 ## 10. Design rules
 
-[DESIGN.md](DESIGN.md) is the full system. In short:
-
-- **Type**: BDO Grotesk 600 for page titles (`clamp(2.25rem, 4.8vw, 3.25rem)`, −0.025em), section titles at 1.125rem 500
-  in the text face, body 1rem/1.4, secondary text 0.875rem, labels 0.75rem. Tabular figures for numbers that line up.
-- **Spacing**: the 4 px scale (`--space-1` … `--space-24`); 32 to 48 px between sections, 16 to 24 px inside surfaces,
-  `--gutter` at the page edge. One `Page` per page.
-- **Squircles**: every rounded surface carries `data-sq` and `--sq-r` (`--radius-control` 18 px for controls,
-  `--radius-panel` 26 px for groups, `--radius-surface` 34 px for page surfaces, `--radius-pill` for chips); never set
-  `border-radius` on a squircled element.
-- **Colour**: tokens only (`--background`, `--surface`, `--foreground`, `--text-secondary`, `--text-muted`, `--border`,
-  `--accent`, `--accent-ink`, `--primary`, `--success`, `--warning`, `--danger`). Brand blue fills only where you act;
-  cards rest on a border, not a shadow; shadows only on floating layers. Every text colour pair is 4.5:1 or more in both
-  themes.
-- **Density**: controls 36/44/50 px (`--control-height-sm/md/lg`), table rows about 52 px, settings rows 64 px; one
-  primary action per surface.
-- **Motion**: Arc's tokens (`--duration-*`, `--ease-*`, `motionTokens.spring.*`); things glide and morph rather than
-  pop; everything respects reduced motion (the providers set Motion's `reducedMotion: "user"`; CSS transitions sit in
-  `@media (prefers-reduced-motion: no-preference)` or are switched off under `reduce`).
+[DESIGN.md](DESIGN.md) has all of them.
 
 ## 11. Tests
 
@@ -217,7 +183,7 @@ Everything a Carbon or Silicon reads: pages, buttons, errors, toasts, `llms.txt`
   "carbon")` (or `"friend"`, the second Carbon to share with), `signIn()` through the hosted pages, `putSession()` to
   test what happens when the token is about to expire. The stack is shared and allows 30 email codes per network in 10
   minutes: never sign in with a new email per test.
-- `pnpm screens` with the app's own `screens.spec.ts`; look at every PNG, light and dark, desktop and phone.
+- `pnpm screens` with the app's own `screens.spec.ts`; look at every PNG, desktop and phone.
 
 ## 12. Before you ship
 

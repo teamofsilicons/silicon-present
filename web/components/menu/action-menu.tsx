@@ -1,16 +1,15 @@
 "use client";
 
 /**
- * A menu of actions behind one trigger, in Arc's dropdown look (components/arc/dropdown-menu's styles) but with a
- * trigger of our own (an icon button for a row's "More actions", or a labelled button) and items that can be links
- * (downloads) as well as actions. Radix gives it the keyboard: arrows, Home/End, type to find, Escape.
+ * A menu of actions behind one trigger: Silicon UI's dropdown menu with a trigger of our own (an icon button for a row's
+ * "More actions", or a labelled button) and items that can be links (downloads) as well as actions.
  *
- *   <ActionMenu label="More actions for Q4 review" icon={<MoreHorizontal />} items={[{ label: "Rename", onSelect }]} />
+ *   <ActionMenu label="More actions for Q4 review" icon={<MoreHorizontal />} iconOnly items={[{ label: "Rename", onSelect }]} />
  */
-import { Fragment, type CSSProperties, type ReactNode } from "react";
-import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
+import { Fragment, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import arc from "@/components/arc/dropdown-menu/dropdown-menu.module.css";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from "@teamofsilicons/silicon-ui/dropdown-menu";
 import styles from "./action-menu.module.css";
 
 export interface ActionMenuItem {
@@ -37,57 +36,34 @@ export interface ActionMenuProps {
   icon?: ReactNode;
   iconOnly?: boolean;
   align?: "start" | "end";
-  /** "quiet" (an icon button in a row) or "button" (a bordered button with a chevron). */
-  look?: "quiet" | "button";
   className?: string;
-  /** Test hook / styling of the menu panel. */
+  /** The menu's own name, when it differs from the trigger's. */
   menuLabel?: string;
 }
 
-export function ActionMenu({ label, items, icon, iconOnly = false, align = "end", look = iconOnly ? "quiet" : "button", className, menuLabel }: ActionMenuProps) {
+export function ActionMenu({ label, items, icon, iconOnly = false, align = "end", className, menuLabel }: ActionMenuProps) {
   return (
-    <DropdownPrimitive.Root modal={false}>
-      <DropdownPrimitive.Trigger
-        type="button"
-        data-sq="surface"
-        aria-label={iconOnly ? label : undefined}
-        className={[look === "quiet" ? styles.quiet : arc.trigger, className].filter(Boolean).join(" ")}
-      >
-        {icon ? <span className={look === "quiet" ? styles.quietIcon : arc.triggerIcon} aria-hidden="true">{icon}</span> : null}
-        {iconOnly ? null : <span>{label}</span>}
-        {look === "button" ? <ChevronDown className={arc.chevron} size={15} strokeWidth={1.8} aria-hidden="true" /> : null}
-      </DropdownPrimitive.Trigger>
-      <DropdownPrimitive.Portal>
-        <DropdownPrimitive.Content className={`${arc.menu} ${styles.menu}`} data-sq="surface" sideOffset={6} align={align} collisionPadding={12} loop aria-label={menuLabel ?? label}>
-          {items.map((item, index) => {
-            const body = (
-              <>
-                {item.icon ? <span className={arc.icon} aria-hidden="true">{item.icon}</span> : null}
-                <span className={styles.text}>
-                  <span>{item.label}</span>
-                  {item.hint ? <span className={styles.hint}>{item.hint}</span> : null}
-                </span>
-              </>
-            );
-            const className = [arc.item, styles.item, item.destructive ? arc.destructive : ""].filter(Boolean).join(" ");
-            return (
-              <Fragment key={`${item.label}-${index}`}>
-                {item.separatorBefore ? <DropdownPrimitive.Separator className={arc.separator} /> : null}
-                {item.group ? <DropdownPrimitive.Label className={styles.group}>{item.group}</DropdownPrimitive.Label> : null}
-                {item.href ? (
-                  <DropdownPrimitive.Item asChild disabled={item.disabled} className={className} style={{ "--i": index } as CSSProperties}>
-                    <a href={item.href} download={typeof item.download === "string" ? item.download : item.download ? "" : undefined} onClick={item.onSelect}>{body}</a>
-                  </DropdownPrimitive.Item>
-                ) : (
-                  <DropdownPrimitive.Item className={className} data-tone={item.destructive ? "danger" : undefined} style={{ "--i": index } as CSSProperties} disabled={item.disabled} onSelect={item.onSelect}>
-                    {body}
-                  </DropdownPrimitive.Item>
-                )}
-              </Fragment>
-            );
-          })}
-        </DropdownPrimitive.Content>
-      </DropdownPrimitive.Portal>
-    </DropdownPrimitive.Root>
+    <DropdownMenuRoot modal={false}>
+      <DropdownMenuTrigger asChild>
+        {iconOnly
+          ? <Button size="sm" variant="ghost" aria-label={label} className={className}>{icon}</Button>
+          : <Button size="sm" variant="secondary" className={className}>{icon}{label}<ChevronDown size={15} strokeWidth={2} aria-hidden="true" /></Button>}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className={styles.menu} align={align} aria-label={menuLabel ?? label}>
+        {items.map((item, index) => {
+          const text = item.hint ? <span className={styles.text}><span>{item.label}</span><span className={styles.hint}>{item.hint}</span></span> : item.label;
+          const shared = { icon: item.icon, disabled: item.disabled, textValue: item.label };
+          return (
+            <Fragment key={`${item.label}-${index}`}>
+              {item.separatorBefore ? <DropdownMenuSeparator /> : null}
+              {item.group ? <DropdownMenuLabel>{item.group}</DropdownMenuLabel> : null}
+              {item.href
+                ? <DropdownMenuItem {...shared} asChild><a href={item.href} download={typeof item.download === "string" ? item.download : item.download ? "" : undefined} onClick={item.onSelect}>{text}</a></DropdownMenuItem>
+                : <DropdownMenuItem {...shared} destructive={item.destructive} onSelect={item.onSelect}>{text}</DropdownMenuItem>}
+            </Fragment>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenuRoot>
   );
 }

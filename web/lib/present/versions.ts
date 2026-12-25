@@ -17,6 +17,11 @@ export async function getContent(deck: string, version?: number | null, signal?:
   return api.get<DeckJson>(`/v1/decks/${seg(deck)}/content`, { query: { format: "json", version: version ?? undefined }, signal });
 }
 
+/** The deck with its first slide alone, for its card. */
+export async function getPreview(deck: string, signal?: AbortSignal): Promise<DeckJson> {
+  return api.get<DeckJson>(`/v1/decks/${seg(deck)}/preview`, { signal });
+}
+
 export async function compare(deck: string, from: number, to: number, signal?: AbortSignal): Promise<Comparison> {
   return toComparison(await api.get<unknown>(`/v1/decks/${seg(deck)}/compare`, { query: { from, to }, signal }), from, to);
 }

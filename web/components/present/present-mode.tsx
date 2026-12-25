@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouse
 import { ChevronLeft, ChevronRight, Link2, Maximize, Minimize, MonitorPlay, X } from "lucide-react";
 import type { DeckJson } from "@silicon-present/deck";
 import { transitionCss } from "@silicon-present/render";
-import { CopyButton } from "@/components/arc/copy-button/copy-button";
+import { CopyButton } from "@teamofsilicons/silicon-ui/copy-button";
 import { SlideStyles, SlideView } from "@/components/slides/slide-view";
 import { followPath } from "@/lib/present/presentations";
 import { usePresentation, type Move } from "./use-presentation";
@@ -28,6 +28,7 @@ export interface PresentModeProps {
   title: string;
   deck: DeckJson;
   signedIn: boolean;
+  selfPaced?: boolean;
   initialSlide?: string | null;
 }
 
@@ -44,11 +45,9 @@ export function Stage({ deck, move, html = "live", label }: { deck: DeckJson; mo
   }, [move, css]);
   const playing = !!css && finished !== move;
   const outgoing = playing ? move.from : null;
-  const key = `${move.to.slide}`;
-
-  if (move.to.ended) {
-    return <div className={styles.end}><p>End of the presentation.</p><p className={styles.endHint}>Press Escape to leave, or ← to go back.</p></div>;
-  }
+  // Keep HTML slides mounted from the start, so their frames can load before they are shown and retain their state.
+  const hasMasterHtml = deck.master.elements.some(element => element.kind === "html");
+  const cached = deck.slides.filter(slide => slide.id === move.to.slide || (html === "live" && (slide.elements.some(element => element.kind === "html") || (hasMasterHtml && !slide.hideMaster))));
   return (
     <div className={styles.stage}>
       {outgoing && css ? (
@@ -56,16 +55,21 @@ export function Stage({ deck, move, html = "live", label }: { deck: DeckJson; mo
           <SlideView deck={deck} slide={outgoing.slide} step={outgoing.step} fit="contain" html="static" media="static" />
         </div>
       ) : null}
-      <div key={key} className={styles.layer} style={{ animation: playing && css ? css.in : undefined, zIndex: 1 }}>
-        <SlideView deck={deck} slide={move.to.slide} step={move.to.step} animate={move.animate} fit="contain" html={html} label={label} />
-      </div>
+      {cached.map(slide => {
+        const active = !move.to.ended && slide.id === move.to.slide;
+        return <div key={slide.id} className={styles.layer} aria-hidden={!active || undefined} inert={!active || undefined}
+          style={{ visibility: active ? "visible" : "hidden", animation: active && playing && css ? css.in : undefined, zIndex: 1 }}>
+          <SlideView deck={deck} slide={slide.id} step={active ? move.to.step : 0} animate={active && move.animate} fit="contain" html={html} label={active ? label : undefined} />
+        </div>;
+      })}
+      {move.to.ended ? <div className={styles.end}><p>End of the presentation.</p><p className={styles.endHint}>Press Escape to leave, or ← to go back.</p></div> : null}
     </div>
   );
 }
 
-export function PresentMode({ deckId, title, deck, signedIn, initialSlide }: PresentModeProps) {
+export function PresentMode({ deckId, title, deck, signedIn, initialSlide, selfPaced = false }: PresentModeProps) {
   const router = useRouter();
-  const controls = usePresentation(deck, deckId, { initialSlide });
+  const controls = usePresentation(deck, deckId, { initialSlide, sync: !selfPaced });
   const { move, position, index, visible, next, previous, firstSlide, lastSlide, goTo, followId, followBusy, startFollow, stopFollow } = controls;
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -205,7 +209,7 @@ export function PresentMode({ deckId, title, deck, signedIn, initialSlide }: Pre
         <header className={styles.topBar} data-testid="present-top-bar">
           <h1 className={styles.presentTitle} title={title}>{title}</h1>
           <button type="button" className={styles.exitButton} data-sq="surface" onClick={leave} aria-label="Exit presentation" aria-keyshortcuts="Escape">
-            <X size={16} strokeWidth={1.75} aria-hidden="true" />Exit
+            <X size={16} strokeWidth={2} aria-hidden="true" />Exit
           </button>
         </header>
       </div>
@@ -217,24 +221,24 @@ export function PresentMode({ deckId, title, deck, signedIn, initialSlide }: Pre
 
       <div className={styles.bottomEdge} data-bar="" data-touch-open={touchEdge === "bottom" ? "" : undefined} data-testid="present-bottom-edge" onPointerDown={event => revealForTouch(event, "bottom")} onClick={releasePointerFocus}>
         <div className={styles.bar} data-sq="surface" role="toolbar" aria-label="Presentation">
-          <button type="button" className={styles.barButton} data-sq="surface" onClick={previous} aria-label="Previous"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+          <button type="button" className={styles.barButton} data-sq="surface" onClick={previous} aria-label="Previous"><ChevronLeft size={18} strokeWidth={2} aria-hidden="true" /></button>
           <span className={styles.counter}>{position.ended ? "End" : number ? `${number} / ${visible.length}` : "Skipped"}</span>
-          <button type="button" className={styles.barButton} data-sq="surface" onClick={next} aria-label="Next"><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+          <button type="button" className={styles.barButton} data-sq="surface" onClick={next} aria-label="Next"><ChevronRight size={18} strokeWidth={2} aria-hidden="true" /></button>
           <span className={styles.barGap} />
-          {signedIn ? (
+          {signedIn && !selfPaced ? (
             <>
               <button type="button" className={styles.barText} data-sq="surface" onClick={() => window.open(`/decks/${encodeURIComponent(deckId)}/presenter`, `presenter-${deckId}`, "popup,width=1280,height=800")}>
-                <MonitorPlay size={16} strokeWidth={1.75} aria-hidden="true" />
+                <MonitorPlay size={16} strokeWidth={2} aria-hidden="true" />
                 Presenter view
               </button>
               <button type="button" className={styles.barText} data-sq="surface" onClick={() => void openFollow()} disabled={followBusy} aria-expanded={showFollow}>
-                <Link2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                <Link2 size={16} strokeWidth={2} aria-hidden="true" />
                 {followId ? "Follow link" : "Share a follow link"}
               </button>
             </>
           ) : null}
           <button type="button" className={styles.barButton} data-sq="surface" onClick={event => { if (event.detail) event.currentTarget.blur(); toggleFullscreen(); }} aria-label={fullscreen ? "Leave full screen" : "Full screen"} aria-keyshortcuts="F">
-            {fullscreen ? <Minimize size={16} strokeWidth={1.75} aria-hidden="true" /> : <Maximize size={16} strokeWidth={1.75} aria-hidden="true" />}
+            {fullscreen ? <Minimize size={16} strokeWidth={2} aria-hidden="true" /> : <Maximize size={16} strokeWidth={2} aria-hidden="true" />}
           </button>
         </div>
       </div>

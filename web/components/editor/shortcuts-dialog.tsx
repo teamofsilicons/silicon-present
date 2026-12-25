@@ -1,7 +1,7 @@
 "use client";
 
 /** The "?" dialog: every keyboard shortcut of the editor. */
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
+import { Dialog, DialogContent } from "@teamofsilicons/silicon-ui/dialog";
 import { SHORTCUTS, keyLabel } from "@/lib/editor/keys";
 import { useEditor, useUi } from "./editor-context";
 import styles from "./editor.module.css";

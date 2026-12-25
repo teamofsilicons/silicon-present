@@ -9,18 +9,20 @@
  * Going back never deletes anything: restoring (a whole version, a slide, an element) and undoing an account's changes
  * each become a new version.
  */
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Copy, Eye, GitCompareArrows, History as HistoryIcon, Pencil, RotateCcw, Undo2 } from "lucide-react";
+import { Copy, Eye, GitCompareArrows, History as HistoryIcon, Pencil, RotateCcw, Undo2 } from "lucide-react";
 import type { DeckJson } from "@silicon-present/deck";
-import { Button } from "@/components/arc/button/button";
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
-import { Select } from "@/components/arc/select/select";
+import {RecipientPicker} from "@/components/people/recipient-picker";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { PageBar } from "@teamofsilicons/silicon-ui/page-bar";
+import { Dialog, DialogContent } from "@teamofsilicons/silicon-ui/dialog";
+import { Select } from "@teamofsilicons/silicon-ui/select";
 import { NameDialog } from "@/components/decks/dialogs";
 import { ExportMenu } from "@/components/export";
 import { ErrorAlert } from "@/components/foundation/feedback/error-alert";
+import { Page } from "@/components/foundation/layout/layout";
 import { LocalTime } from "@/components/foundation/time/local-time";
 import { MetaLine } from "@/components/meta/meta-line";
 import { ActionMenu } from "@/components/menu/action-menu";
@@ -30,7 +32,7 @@ import { notify, notifyError } from "@/lib/notify";
 import { resolveAccount } from "@/lib/present/sharing";
 import { compare, deckFromVersion, getContent, listVersions, nameVersion, restore, undoAccount } from "@/lib/present/versions";
 import type { Account, Comparison, Deck, HistoryEvent, Version } from "@/lib/present/types";
-import { ALWAYS_FRESH } from "@/lib/present/fresh";
+import { servedAt } from "@/lib/present/fresh";
 import styles from "./history.module.css";
 
 type Panel = { type: "version"; version: number } | { type: "compare"; from: number; to: number } | null;
@@ -102,10 +104,10 @@ function useAccountNames(versions: Version[]): (value: unknown) => string {
   };
 }
 
-export function HistoryView({ deck, initial, canEdit }: { deck: Deck; initial: Version[]; canEdit: boolean }) {
+export function HistoryView({ deck, initial, at, canEdit }: { deck: Deck; initial: Version[]; at: number; canEdit: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const versions = useQuery({ queryKey: ["versions", deck.id], queryFn: ({ signal }) => listVersions(deck.id, signal), initialData: initial, ...ALWAYS_FRESH });
+  const versions = useQuery({ queryKey: ["versions", deck.id], queryFn: ({ signal }) => listVersions(deck.id, signal), initialData: initial, ...servedAt(at) });
   const list = versions.data;
   const nameOf = useAccountNames(list);
   const latest = list[0]?.version ?? deck.version ?? 0;
@@ -119,7 +121,6 @@ export function HistoryView({ deck, initial, canEdit }: { deck: Deck; initial: V
     setNotice(message);
     await queryClient.invalidateQueries({ queryKey: ["versions", deck.id] });
     await queryClient.invalidateQueries({ queryKey: ["content", deck.id] });
-    router.refresh();
   };
 
   async function newDeck(version: Version) {
@@ -133,13 +134,11 @@ export function HistoryView({ deck, initial, canEdit }: { deck: Deck; initial: V
   }
 
   return (
-    <div className={styles.view}>
+    <>
+      <PageBar title="History" parent={{ href: `/decks/${encodeURIComponent(deck.id)}`, label: "Back to the deck" }} />
+      <Page width="wide">
       <p className="sr-only" role="status" aria-live="polite">{notice}</p>
-      <header className={styles.header}>
-        <Link href={`/decks/${encodeURIComponent(deck.id)}`} className={styles.back}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />Back to the deck</Link>
-        <h1 className={styles.title}>History</h1>
-        <p className={styles.lede}>{deck.title || "Untitled deck"}. Every change is kept with who made it; going back never deletes anything.</p>
-      </header>
+      <p className={styles.lede}>{deck.title || "Untitled deck"}. Every change is kept with who made it; going back never deletes anything.</p>
 
       {!canEdit ? <ErrorAlert error={{ status: 403, message: "Only the owner and editors can open versions, compare and restore.", hint: "Ask the owner to make you an editor." }} title="You can look, not restore" /> : null}
 
@@ -149,7 +148,7 @@ export function HistoryView({ deck, initial, canEdit }: { deck: Deck; initial: V
             <h2 id="versions-title" className={styles.sectionTitle}>Versions</h2>
             {list.length > 1 ? (
               <Button size="sm" variant="ghost" onClick={() => setPanel({ type: "compare", from: list[1]!.version, to: list[0]!.version })}>
-                <GitCompareArrows size={16} strokeWidth={1.75} aria-hidden="true" />
+                <GitCompareArrows size={16} strokeWidth={2} aria-hidden="true" />
                 Compare
               </Button>
             ) : null}
@@ -186,14 +185,14 @@ export function HistoryView({ deck, initial, canEdit }: { deck: Deck; initial: V
                         <ActionMenu
                           label={`Actions for version ${version.version}`}
                           iconOnly
-                          icon={<HistoryIcon size={16} strokeWidth={1.75} />}
+                          icon={<HistoryIcon size={16} strokeWidth={2} />}
                           items={[
-                            { label: "Open this version", icon: <Eye size={16} strokeWidth={1.75} />, onSelect: () => setPanel({ type: "version", version: version.version }) },
-                            { label: version.name ? "Rename this version" : "Name this version", icon: <Pencil size={16} strokeWidth={1.75} />, onSelect: () => setNaming(version) },
-                            ...(index > 0 ? [{ label: "Compare with the current deck", icon: <GitCompareArrows size={16} strokeWidth={1.75} />, onSelect: () => setPanel({ type: "compare", from: version.version, to: latest }) }] : []),
-                            ...(index > 0 ? [{ label: "Restore this version", icon: <RotateCcw size={16} strokeWidth={1.75} />, onSelect: () => setRestoring(version) }] : []),
-                            ...(index > 0 ? [{ label: "Undo one account's changes since this version", icon: <Undo2 size={16} strokeWidth={1.75} />, onSelect: () => setUndoing(version) }] : []),
-                            { label: "Make a new deck from this version", icon: <Copy size={16} strokeWidth={1.75} />, separatorBefore: true, onSelect: () => void newDeck(version) },
+                            { label: "Open this version", icon: <Eye size={16} strokeWidth={2} />, onSelect: () => setPanel({ type: "version", version: version.version }) },
+                            { label: version.name ? "Rename this version" : "Name this version", icon: <Pencil size={16} strokeWidth={2} />, onSelect: () => setNaming(version) },
+                            ...(index > 0 ? [{ label: "Compare with the current deck", icon: <GitCompareArrows size={16} strokeWidth={2} />, onSelect: () => setPanel({ type: "compare", from: version.version, to: latest }) }] : []),
+                            ...(index > 0 ? [{ label: "Restore this version", icon: <RotateCcw size={16} strokeWidth={2} />, onSelect: () => setRestoring(version) }] : []),
+                            ...(index > 0 ? [{ label: "Undo one account's changes since this version", icon: <Undo2 size={16} strokeWidth={2} />, onSelect: () => setUndoing(version) }] : []),
+                            { label: "Make a new deck from this version", icon: <Copy size={16} strokeWidth={2} />, separatorBefore: true, onSelect: () => void newDeck(version) },
                           ]}
                         />
                       ) : null}
@@ -254,7 +253,8 @@ export function HistoryView({ deck, initial, canEdit }: { deck: Deck; initial: V
         />
       ) : null}
       {undoing ? <UndoAccountDialog deck={deck} since={undoing} versions={list} onClose={() => setUndoing(null)} onDone={async message => { setUndoing(null); notify.success("Undone", message); await refresh(message); }} /> : null}
-    </div>
+      </Page>
+    </>
   );
 }
 
@@ -291,7 +291,7 @@ function VersionPanel({ deck, version, number, latest, canEdit, onRestore, onCha
         </div>
         <div className={styles.panelActions}>
           <ExportMenu deck={deck.id} version={number} slide={slide?.id} />
-          {canEdit && !isCurrent && version ? <Button size="sm" onClick={() => onRestore(version)}><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />Restore this version</Button> : null}
+          {canEdit && !isCurrent && version ? <Button size="sm" onClick={() => onRestore(version)}><RotateCcw size={16} strokeWidth={2} aria-hidden="true" />Restore this version</Button> : null}
         </div>
       </div>
       {content.error ? <ErrorAlert error={content.error} title={`Version ${number} could not be opened`} /> : null}
@@ -428,7 +428,7 @@ function UndoAccountDialog({ deck, since, versions, onClose, onDone }: { deck: D
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent title="Undo one account's changes" description={`Since version ${since.version}${since.name ? ` (“${since.name}”)` : ""}.`}>
-        <UndoBody authors={authors} account={account} setAccount={setAccount} since={since} chosen={chosen} onClose={onClose} onConfirm={async () => {
+        <UndoBody authors={authors} setAccount={setAccount} since={since} chosen={chosen} onClose={onClose} onConfirm={async () => {
           if (!chosen) return;
           await undoAccount(deck.id, chosen.uuid, since.version);
           await onDone(`${chosen.id}'s changes since version ${since.version} are undone.`);
@@ -438,7 +438,8 @@ function UndoAccountDialog({ deck, since, versions, onClose, onDone }: { deck: D
   );
 }
 
-function UndoBody({ authors, account, setAccount, since, chosen, onClose, onConfirm }: { authors: Account[]; account: string; setAccount: (value: string) => void; since: Version; chosen: Account | undefined; onClose: () => void; onConfirm: () => Promise<void> }) {
+function UndoBody({ authors, setAccount, since, chosen, onClose, onConfirm }: { authors: Account[]; setAccount: (value: string) => void; since: Version; chosen: Account | undefined; onClose: () => void; onConfirm: () => Promise<void> }) {
+  const [draft,setDraft]=useState(chosen?.id??"");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   if (!authors.length) {
@@ -451,7 +452,7 @@ function UndoBody({ authors, account, setAccount, since, chosen, onClose, onConf
   }
   return (
     <>
-      <Select label="Whose changes" options={authors.map(item => ({ value: item.uuid, label: `${item.id}${item.displayName ? ` (${item.displayName})` : ""}` }))} value={account} onValueChange={setAccount} />
+      <RecipientPicker label="Whose changes" value={draft} selected={chosen} allowed={authors} onChange={(value,person)=>{setDraft(value);setAccount(person?.uuid??authors.find(a=>a.id===value)?.uuid??"");}}/>
       <p className={styles.dialogText}>Everything {chosen?.id ?? "they"} changed after version {since.version} goes away; everyone else&apos;s changes stay. It becomes a new version, so it can be undone too.</p>
       {error ? <ErrorAlert error={error} /> : null}
       <div className={styles.dialogActions}>

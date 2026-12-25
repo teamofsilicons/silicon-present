@@ -71,12 +71,18 @@ for (const [width, height, tag] of [[1440, 900, "desktop"], [390, 844, "phone"]]
       ["decks-folder", `/decks?folder=${folder}`],
       ["trash", "/trash"],
       ["transfers", "/transfers"],
+      ["contacts", "/contacts"],
+      ["organizations", "/organizations"],
       ["editor", `/decks/${deck}`],
       ["history", `/decks/${deck}/history`],
       ["presenter", `/decks/${deck}/presenter`],
       ["present", `/decks/${deck}/present`],
       ["follow", `/p/${presentation}`],
     ];
+    // The local stack has no Silicon Organizations; the real one would refuse its test sign-in and end the session.
+    const org = { org_id: "acme", name: "Acme", capabilities: { admin: true, owner: true, team_structure: true, team_members: true, team_admins: [] } };
+    await page.route("**/api/v1/organizations", route => route.fulfill({ json: { organizations: [org], share_targets: [] } }));
+    await page.route("**/api/v1/organizations/acme", route => route.fulfill({ json: { org, capabilities: org.capabilities, teams: [{ id: "design", name: "Design", members: [] }], members: [] } }));
     for (const [name, path] of pages) {
       await page.goto(path);
       await shoot(page, `${name}-${tag}`);

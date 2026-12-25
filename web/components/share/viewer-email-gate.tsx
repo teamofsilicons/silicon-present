@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { Mail } from "lucide-react";
-import { Button } from "@/components/arc/button/button";
-import { Input } from "@/components/arc/input/input";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { Input } from "@teamofsilicons/silicon-ui/input";
 import { Problem } from "@/components/foundation/feedback/problem";
 import { normalizeViewerEmail } from "@/lib/viewer-email";
 import styles from "./viewer-email-gate.module.css";

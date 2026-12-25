@@ -6,8 +6,7 @@
  */
 import type { Metadata } from "next";
 import { HistoryView } from "@/components/history/history-view";
-import { ErrorAlert } from "@/components/foundation/feedback/error-alert";
-import { Page, PageHeader } from "@/components/foundation/layout/layout";
+import { PageProblem } from "@/components/foundation/feedback/page-problem";
 import { loadDeck, loadVersions } from "@/lib/present/server";
 import { can } from "@/lib/present/types";
 import { requireSession } from "@/lib/server/rsc";
@@ -23,18 +22,9 @@ export default async function HistoryPage({ params }: PageProps<"/decks/[id]/his
   const { id } = await params;
   const [session, deck, versions] = await Promise.all([requireSession(), loadDeck(id), loadVersions(id)]);
   if (deck.error?.code === "email_required") return <ViewerEmailGate />;
-  if (deck.error) return <Page width="reading"><PageHeader title="History" /><ErrorAlert error={deck.error} title="This deck could not be opened" /></Page>;
+  const parent = { href: `/decks/${encodeURIComponent(id)}`, label: "Back to the deck" };
+  if (deck.error) return <PageProblem page="History" error={deck.error} title="This deck could not be opened" />;
   const role = deck.data.owner?.uuid === session.account.uuid ? "owner" : deck.data.role;
-  return (
-    <Page>
-      {versions.error ? (
-        <>
-          <PageHeader title="History" back={{ href: `/decks/${encodeURIComponent(id)}`, label: "Back to the deck" }} />
-          <ErrorAlert error={versions.error} title={can.edit(role) ? "The history could not be loaded" : "Only people who can edit see the history"} />
-        </>
-      ) : (
-        <HistoryView deck={deck.data} initial={versions.data} canEdit={can.edit(role)} />
-      )}
-    </Page>
-  );
+  if (versions.error) return <PageProblem page="History" parent={parent} error={versions.error} title={can.edit(role) ? "The history could not be loaded" : "Only people who can edit see the history"} />;
+  return <HistoryView deck={deck.data} initial={versions.data} at={versions.at} canEdit={can.edit(role)} />;
 }

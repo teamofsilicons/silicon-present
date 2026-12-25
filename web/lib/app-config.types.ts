@@ -37,12 +37,7 @@ export interface AppConfig {
   /** Two or three sentences for search engines, link previews and llms.txt. */
   description: string;
   /** The supplied logo paths and framing for its standalone navigation glyph. */
-  mark: { paths: string[]; viewBox: string; strokeWidth: number };
-  /**
-   * The product colour, if the app has one. It tints the mark and the landing page's wash only; actions, links and
-   * focus stay brand blue on every Silicon site. Give a light and a dark value (each at least 3:1 on its page colour).
-   */
-  accent?: { light: string; dark: string };
+  mark: { paths: string[]; viewBox: string; strokeWidth: number; fill?: boolean };
   /**
    * The app's command line (apps.yaml `command`), installed with `silicon-apps install <appId>`. The landing page shows
    * how a Silicon installs it and signs in with a short-lived token. Leave it out for an app without one.

@@ -1,3 +1,8 @@
-.preview { position: relative; width: 100%; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface-muted); color: var(--text-muted); contain: layout paint; }
+.preview { position: relative; width: 100%; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: var(--canvas); color: var(--text-muted); contain: layout paint; }
+.preview[data-state="loading"] { animation: preview-pulse 1.8s var(--ease-in-out) infinite; }
 .slide { position: absolute; inset: 0; pointer-events: none; user-select: none; }
-.placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-4); font-size: var(--text-xs); line-height: 1.4; text-align: center; }
+.placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-related); padding: var(--space-inset); font: var(--hint); letter-spacing: var(--hint-tracking); text-align: center; }
+@keyframes preview-pulse { 50% { background: var(--surface-muted); } }
+@media (prefers-reduced-motion: no-preference) { .slide { animation: preview-in var(--duration-considered) var(--ease-enter); } }
+@media (prefers-reduced-motion: reduce) { .preview[data-state="loading"] { animation: none; } }
+@keyframes preview-in { from { opacity: 0; } }

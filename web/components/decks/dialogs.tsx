@@ -6,10 +6,12 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import { ChevronRight, Folder as FolderIcon } from "lucide-react";
-import { Button } from "@/components/arc/button/button";
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
-import { Input } from "@/components/arc/input/input";
+import { Button } from "@teamofsilicons/silicon-ui/button";
+import { Dialog, DialogContent } from "@teamofsilicons/silicon-ui/dialog";
+import { Input } from "@teamofsilicons/silicon-ui/input";
 import { ApiError } from "@/lib/errors";
+import { RecipientPicker } from "@/components/people/recipient-picker";
+import type { Account } from "@/lib/present/types";
 import { parseAccountId } from "@/lib/ids";
 import { listPlace } from "@/lib/present/decks";
 import type { Folder, ResourceKind } from "@/lib/present/types";
@@ -116,7 +118,7 @@ export function MoveDialog({ kind, id, name, current, onClose, onMove }: MoveDia
           <ol role="list">
             <li><button type="button" className={styles.crumbButton} onClick={() => setTrail([])} aria-current={trail.length === 0 ? "location" : undefined}>My decks</button></li>
             {trail.map((folder, index) => (
-              <li key={folder.id}><ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /><button type="button" className={styles.crumbButton} onClick={() => setTrail(trail.slice(0, index + 1))} aria-current={index === trail.length - 1 ? "location" : undefined}>{folder.name || "Untitled folder"}</button></li>
+              <li key={folder.id}><ChevronRight size={14} strokeWidth={2} aria-hidden="true" /><button type="button" className={styles.crumbButton} onClick={() => setTrail(trail.slice(0, index + 1))} aria-current={index === trail.length - 1 ? "location" : undefined}>{folder.name || "Untitled folder"}</button></li>
             ))}
           </ol>
         </nav>
@@ -127,9 +129,9 @@ export function MoveDialog({ kind, id, name, current, onClose, onMove }: MoveDia
             {folders.map(folder => (
               <li key={folder.id}>
                 <button type="button" className={styles.pick} data-sq="surface" onClick={() => setTrail([...trail, folder])}>
-                  <FolderIcon size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <FolderIcon size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{folder.name || "Untitled folder"}</span>
-                  <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className={styles.pickChevron} />
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className={styles.pickChevron} />
                 </button>
               </li>
             ))}
@@ -156,6 +158,7 @@ export interface TransferDialogProps {
 
 /** Offer a deck or folder to another Carbon or Silicon; it moves only once they accept. */
 export function TransferDialog({ kind, name, selfId, onClose, onTransfer }: TransferDialogProps) {
+  const [selected,setSelected] = useState<Account|null>(null);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -167,7 +170,7 @@ export function TransferDialog({ kind, name, selfId, onClose, onTransfer }: Tran
     if (parsed.value.id === selfId.toLowerCase()) return setError(`It is already yours. Type the id of the Carbon or Silicon to give it to.`);
     setBusy(true);
     try {
-      await onTransfer(parsed.value.id);
+      await onTransfer(selected?.uuid ?? parsed.value.id);
     } catch (failure) {
       const problem = ApiError.from(failure);
       setError([problem.message, problem.hint].filter(Boolean).join(" "));
@@ -180,7 +183,7 @@ export function TransferDialog({ kind, name, selfId, onClose, onTransfer }: Tran
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent title={`Transfer “${name}”`} description={`The ${kind} becomes theirs once they accept, with its full history${kind === "folder" ? " and everything in it" : ""}. Until then you can cancel.`}>
         <form className={styles.form} onSubmit={submit} noValidate>
-          <Input label="Give it to" placeholder="c:ada or si:writer" value={value} onChange={event => { setValue(event.target.value); setError(null); }} error={error ?? undefined} autoFocus autoComplete="off" spellCheck={false} autoCapitalize="none" />
+          <RecipientPicker label="Give it to" value={value} selected={selected} onChange={(v,a)=>{setValue(v);setSelected(a??null);setError(null);}} error={error??undefined} autoFocus/>
           <div className={styles.formActions}>
             <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
             <Button type="submit" loading={busy} disabled={busy}>Offer transfer</Button>

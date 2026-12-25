@@ -1,21 +1,19 @@
 /**
- * The root layout: <html> and <body>, the Silicon look (Arc's foundation, BDO Grotesk, the tokens, squircles, the base),
- * the no-flash theme boot script (inline, with the request's CSP nonce from proxy.ts), the app's colour and the
- * metadata every page shares. It ships no client code of its own: the public pages stay server-rendered HTML with a
- * few small islands, and the signed-in workspace mounts its providers in app/(workspace)/layout.tsx. Every page renders
- * per request (the nonce changes each time).
+ * The root layout: <html> and <body>, the Team of Silicons look (Silicon UI's tokens, the Allo font, Present's own
+ * tokens and the base) and the metadata every page shares. It ships no client code of its own: the public pages stay
+ * server-rendered HTML with a few small islands, and the signed-in workspace mounts its providers in
+ * app/(workspace)/layout.tsx. Every page renders per request (the CSP nonce from proxy.ts changes each time).
  */
-import "@/components/arc/foundation.css";
+import "@teamofsilicons/silicon-ui/styles.css";
 import "@/styles/fonts.css";
 import "@/styles/tokens.css";
 import "@/styles/squircle.css";
 import "@/styles/base.css";
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { appConfig } from "@/lib/app.config";
 import { publicOrigin } from "@/lib/server/site";
-import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 
 export async function generateMetadata(): Promise<Metadata> {
   const origin = publicOrigin();
@@ -37,20 +35,19 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // Light only (the Carbon's call for now): one page colour, no dark variant.
-  themeColor: "#F7F8FA",
+  // Light only, as Silicon Accounts: one page colour, no dark variant.
+  themeColor: "#FCFCFC",
   colorScheme: "light",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  const accent = appConfig.accent ? ({ "--app-accent-light": appConfig.accent.light, "--app-accent-dark": appConfig.accent.dark } as CSSProperties) : undefined;
   return (
-    <html lang="en" data-theme="light" style={accent} suppressHydrationWarning>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
-        {/* Page titles are set in DemiBold: the one weight worth fetching before first paint. */}
-        <link rel="preload" href="/fonts/bdo-grotesk/BDOGrotesk-DemiBold.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {/* Shows the controls that only work with script ([data-js-only]) before the first paint. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "document.documentElement.dataset.js=''" }} />
+        <link rel="preload" href="/fonts/allo/allo-latin-v1.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body>{children}</body>
     </html>

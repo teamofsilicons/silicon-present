@@ -1,2 +1,2 @@
-.loading { display: grid; gap: var(--space-6); }
-.header { display: grid; gap: var(--space-3); margin-bottom: var(--space-2); }
+/* The page bar's own height and edge (Silicon UI's PageBar). */
+.bar { display: flex; min-height: calc(var(--control-height-sm) + 2 * var(--space-related) + 1px); align-items: center; padding-inline: calc(var(--space-inset) + var(--space-hair)); border-bottom: 1px solid var(--border); }
