@@ -1,0 +1,24 @@
+[Unit]
+    Description=Silicon Present converter
+    After=network-online.target postgresql.service
+    Wants=network-online.target
+    [Service]
+    User=present-converter
+    Group=present-converter
+    WorkingDirectory=/opt/present/current/source/renderer
+    EnvironmentFile=/etc/present/converter.env
+    ExecStart=/opt/present/current/node/bin/node --import tsx src/server.ts
+    Restart=on-failure
+    RestartSec=3
+    TimeoutStopSec=45
+    NoNewPrivileges=true
+    PrivateTmp=true
+    ProtectHome=true
+    ProtectSystem=strict
+    IPAddressDeny=169.254.169.254/32
+    UMask=0077
+    ReadWritePaths=/var/lib/present-converter/tmp
+NoNewPrivileges=false
+[Install]
+    WantedBy=multi-user.target
+    

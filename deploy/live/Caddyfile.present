@@ -1,0 +1,13 @@
+present.teamofsilicons.com {
+    reverse_proxy 127.0.0.1:4320 {
+        header_up X-Forwarded-For {client_ip}
+        flush_interval -1
+    }
+}
+
+backend.present.teamofsilicons.com {
+    reverse_proxy 127.0.0.1:4321 {
+        header_up X-Forwarded-For {client_ip}
+        flush_interval -1
+    }
+}

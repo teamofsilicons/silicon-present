@@ -1,5 +1,9 @@
 # Silicon Present production
 
+> **Present has moved.** Since 2026-12-25 it runs on a server that it shares with other apps. This guide, `stack.json`
+> and `install.py` describe its earlier dedicated server. See [Present's part of the live server](live/README.md), and do
+> not run `install.py` there.
+
 The first deployment runs on one Ubuntu 24.04 ARM64 EC2 instance. The Rust service keeps live rooms in memory,
 so run one service process. Caddy terminates HTTPS for `present.teamofsilicons.com` (Next.js) and
 `backend.present.teamofsilicons.com` (the Rust API). PostgreSQL 16, the converter and both application listeners bind
