@@ -20,7 +20,8 @@ const withLiveService=args.includes('--service-live');
 const env={...process.env,APP_ID:'present',APP_SECRET:stack.apps.present.app_secret,
  ACCOUNTS_URL:stack.accounts_public_url,ACCOUNTS_API_URL:stack.accounts_api_url,
  APP_API_URL:'http://127.0.0.1:4321',SESSION_SECRET:randomBytes(48).toString('base64'),
- PUBLIC_URL:'http://127.0.0.1:4320',EXTRA_IMG_ORIGINS:'http://127.0.0.1:9745',PORT:'4320'};
+ PUBLIC_URL:'http://127.0.0.1:4320',EXTRA_IMG_ORIGINS:'http://127.0.0.1:9745',PORT:'4320',
+ REFRESH_STATE_PATH:`${data}/sessions/${database}.sqlite`};
 env.E2E_SESSION_SECRET=env.SESSION_SECRET;
 const converterSecret=randomBytes(32).toString('hex');
 function run(command,args,extra={},cwd=root,name=command){

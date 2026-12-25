@@ -14,6 +14,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
 
 function dotenv(path: string): Record<string, string> {
@@ -54,11 +55,13 @@ const env = {
   SESSION_SECRET: sessionSecret,
   PUBLIC_URL: `http://127.0.0.1:${PORT}`,
   EXTRA_IMG_ORIGINS: pick("EXTRA_IMG_ORIGINS", "http://127.0.0.1:9745")!,
+  REFRESH_STATE_PATH: resolve(pick("REFRESH_STATE_PATH", ".dev/refresh-state.sqlite")!),
 };
 // The tests read these too (e2e/support.ts).
 process.env.E2E_BASE_URL = env.PUBLIC_URL;
 process.env.E2E_ACCOUNTS_URL = env.ACCOUNTS_URL;
 process.env.E2E_API_URL = env.APP_API_URL;
+process.env.E2E_REFRESH_STATE_PATH = env.REFRESH_STATE_PATH;
 process.env.E2E_MESSAGING_URL = pick("MOCK_MESSAGING_URL", "http://127.0.0.1:9743");
 
 // Each lane (docs/architecture.md) runs its own browser tests beside the others: its own results folder (Playwright

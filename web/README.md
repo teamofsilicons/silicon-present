@@ -150,8 +150,8 @@ already run. They need the present app's secret: `APP_SECRET` in the environment
 `../e2e/stack/test-stack.json` (or `TEST_STACK_JSON=<path>`). `pnpm exec playwright
 install chromium` once if Playwright has no Chromium yet. `e2e/public.spec.ts`, `session.spec.ts`, `refresh.spec.ts`
 and `a11y.spec.ts` read `lib/app.config.ts` and stay when an app adopts the kit; Present's own journeys are
-`e2e/pages*.spec.ts` (this part of the web) and `e2e/editor*.spec.ts` (the editor). The refresh tests reseal the session cookie with an earlier expiry (they know `SESSION_SECRET`), as if
-half an hour had passed.
+`e2e/pages*.spec.ts` (this part of the web) and `e2e/editor*.spec.ts` (the editor). The refresh tests give the session the server saved an earlier expiry (they know `SESSION_SECRET` and
+`REFRESH_STATE_PATH`), as if half an hour had passed.
 
 The shared stack allows 30 email codes per network in 10 minutes, for every app's tests together. A run spends two:
 the `setup` project (`e2e/accounts.setup.ts`) signs two new Carbons in with a code, and every spec then signs in to the
