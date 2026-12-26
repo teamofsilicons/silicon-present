@@ -62,8 +62,8 @@ mod tests {
     fn every_topic_has_text_and_uses_the_right_words() {
         for (name, _, text) in super::TOPICS {
             assert!(text.len() > 200, "{name} is too short");
-            // A service hostname is a literal connection setting, not product terminology.
-            let lower = text.to_ascii_lowercase().replace("backend.present.teamofsilicons.com", "present-api-host");
+            // Addresses and the names of their settings are literals, not product terminology.
+            let lower = ["https://backend.", "-backend-url", "_backend_url"].iter().fold(text.to_ascii_lowercase(), |t, literal| t.replace(literal, "address"));
             for banned in ["human", "ai agent", "user account", "frontend", "backend", " org "] {
                 assert!(!lower.contains(banned), "{name} says `{banned}`");
             }

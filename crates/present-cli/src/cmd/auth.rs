@@ -5,8 +5,8 @@ use crate::ctx::{Ctx, to_value};
 use crate::fail::{Fail, R};
 use crate::state::{Home, StoredSignIn};
 use serde_json::{Value, json};
-use silicon_present_client::Secret;
 use silicon_present_client::accounts::{self, Tokens, now};
+use silicon_present_client::Secret;
 use std::io::{IsTerminal as _, Read as _};
 
 pub async fn login(ctx: &Ctx, a: &LoginArgs) -> R<()> {
@@ -108,7 +108,7 @@ fn status_json(s: &StoredSignIn, verified: Option<bool>) -> Value {
         "refresh_expires_at": s.refresh_expires_at,
         "method": s.method,
         "scope": s.scope,
-        "accounts_url": s.accounts_url,
+        "accounts_backend_url": s.accounts_url,
     });
     if let Some(ok) = verified {
         v["verified"] = json!(ok);
@@ -157,7 +157,7 @@ pub async fn status(ctx: &Ctx, offline: bool) -> R<()> {
             Ok(())
         }
         Ok(None) => {
-            let v = json!({ "authenticated": false, "accounts_url": ctx.accounts_url });
+            let v = json!({ "authenticated": false, "accounts_backend_url": ctx.accounts_url });
             if ctx.json {
                 println!("{v}");
                 Ok(())
@@ -209,7 +209,7 @@ pub fn accounts_info(ctx: &Ctx) -> R<()> {
     let v = json!({
         "app_id": accounts::APP_ID,
         "client_id": accounts::APP_ID,
-        "accounts_url": ctx.accounts_url,
+        "accounts_backend_url": ctx.accounts_url,
         "api_url": ctx.api_url,
         "version": env!("CARGO_PKG_VERSION"),
         "device_flow": true,
@@ -256,7 +256,7 @@ pub fn config(ctx: &Ctx, cmd: &ConfigCmd) -> R<()> {
             let v = json!({ "home": target.display().to_string(), "state_dir": target.join(".present").display().to_string() });
             ctx.out(&v, || format!("State now lives in {}/.present. Sign in there with `present login`.", target.display()));
         }
-        ConfigCmd::ApiUrl { url } => {
+        ConfigCmd::PresentBackendUrl { url } => {
             let value = if url == "default" {
                 None
             } else {
@@ -265,12 +265,12 @@ pub fn config(ctx: &Ctx, cmd: &ConfigCmd) -> R<()> {
             };
             let v2 = value.clone();
             ctx.home.update(move |s| s.api_url = v2)?;
-            ctx.out(&json!({ "api_url": value }), || match &value {
-                Some(u) => format!("API URL saved: {u}"),
-                None => "API URL back to the default.".into(),
+            ctx.out(&json!({ "present_backend_url": value }), || match &value {
+                Some(u) => format!("Silicon Present address saved: {u}"),
+                None => "Silicon Present address back to the default.".into(),
             });
         }
-        ConfigCmd::AccountsUrl { url } => {
+        ConfigCmd::AccountsBackendUrl { url } => {
             let value = if url == "default" {
                 None
             } else {
@@ -279,21 +279,21 @@ pub fn config(ctx: &Ctx, cmd: &ConfigCmd) -> R<()> {
             };
             let v2 = value.clone();
             ctx.home.update(move |s| s.accounts_url = v2)?;
-            ctx.out(&json!({ "accounts_url": value }), || match &value {
-                Some(u) => format!("Silicon Accounts URL saved: {u}"),
-                None => "Silicon Accounts URL back to the default.".into(),
+            ctx.out(&json!({ "accounts_backend_url": value }), || match &value {
+                Some(u) => format!("Silicon Accounts address saved: {u}. Sign in there with `present login`; a sign-in is only ever used with the Accounts that made it."),
+                None => "Silicon Accounts address back to the default.".into(),
             });
         }
         ConfigCmd::Show => {
             let v = json!({
-                "api_url": { "value": ctx.api_url, "source": ctx.api_source },
-                "accounts_url": { "value": ctx.accounts_url, "source": ctx.accounts_source },
+                "present_backend_url": { "value": ctx.api_url, "source": ctx.api_source },
+                "accounts_backend_url": { "value": ctx.accounts_url, "source": ctx.accounts_source },
                 "home": { "value": ctx.home.home.display().to_string(), "source": ctx.home.source },
                 "state_dir": ctx.home.dir.display().to_string(),
             });
             ctx.out(&v, || {
                 format!(
-                    "api-url       {} ({})\naccounts-url  {} ({})\nhome          {} ({})",
+                    "present-backend-url   {} ({})\naccounts-backend-url  {} ({})\nhome                  {} ({})",
                     ctx.api_url, ctx.api_source, ctx.accounts_url, ctx.accounts_source, ctx.home.home.display(), ctx.home.source
                 )
             });

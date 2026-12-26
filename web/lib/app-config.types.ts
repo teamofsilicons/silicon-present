@@ -48,9 +48,9 @@ export interface AppConfig {
   /** The primary navigation: the sidebar on wide screens, the menu sheet on phones, the ⌘K palette everywhere. */
   nav: NavItem[];
   links: {
-    /** The app's documentation. */
+    /** The path of the app's documentation on this site. */
     docs: string;
-    /** The app's page in the Silicon Apps store. */
+    /** The path of the app's page on Silicon Apps. lib/server/site.ts siteLinks() makes both into addresses. */
     store: string;
     /** Where to report problems or read the source (optional). */
     source?: string;

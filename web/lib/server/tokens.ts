@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { createSession, endSession, locateSession } from "./refresh-state";
 import { refreshStore } from "./refresh-store";
-import { basicAuth, callbackUrl, serverEnv } from "./env";
+import { accountsMark, basicAuth, callbackUrl, serverEnv } from "./env";
 import { accountFrom, type StoredSession } from "./session";
 
 /** An OAuth answer from the token endpoint: tokens, or the RFC 6749 error. */
@@ -28,7 +28,7 @@ async function tokenCall(form: Record<string, string>, headers: Record<string, s
   const env = serverEnv();
   let response: Response;
   try {
-    response = await fetch(`${env.accountsApiUrl}/v1/oauth/token`, {
+    response = await fetch(`${env.accountsBackendUrl}/v1/oauth/token`, {
       method: "POST",
       headers: { ...headers, Authorization: basicAuth(env), "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams(form).toString(),
@@ -36,7 +36,7 @@ async function tokenCall(form: Record<string, string>, headers: Record<string, s
       signal: AbortSignal.timeout(20_000),
     });
   } catch (error) {
-    return { ok: false, status: 502, error: "accounts_unreachable", description: `Silicon Accounts could not be reached at ${env.accountsApiUrl}: ${error instanceof Error ? error.message : String(error)}.` };
+    return { ok: false, status: 502, error: "accounts_unreachable", description: `Silicon Accounts could not be reached at ${env.accountsBackendUrl}: ${error instanceof Error ? error.message : String(error)}.` };
   }
   const body = (await response.json().catch(() => ({}))) as TokenBody;
   if (!response.ok || !body.access_token || !body.refresh_token) {
@@ -54,12 +54,14 @@ async function tokenCall(form: Record<string, string>, headers: Record<string, s
   const now = Date.now();
   const accessEnds = body.access_token_expires_at ? Date.parse(body.access_token_expires_at) : now + (body.expires_in ?? 1800) * 1000;
   if (!Number.isFinite(accessEnds)) return { ok: false, status: 502, error: "token_failed", description: "Accounts returned an invalid access-token expiry." };
+  const mark = accountsMark(env);
   const refreshEnds = body.refresh_token_expires_at ? Date.parse(body.refresh_token_expires_at) : NaN;
   return {
     ok: true,
     session: {
       v: 1,
       ...(previous?.sid ? { sid: previous.sid } : {}),
+      ...(mark ? { ab: mark } : {}),
       at: body.access_token,
       rt: body.refresh_token,
       ae: accessEnds,
@@ -136,7 +138,7 @@ export async function revokeSession(session: Pick<StoredSession, "rt"> & Partial
   // A failed durable sign-out must be retried; clearing only the cookie lets an in-flight response restore it.
   if (session.acct && session.re) await endSession(session as StoredSession);
   try {
-    const response = await fetch(`${env.accountsApiUrl}/v1/oauth/revoke`, {
+    const response = await fetch(`${env.accountsBackendUrl}/v1/oauth/revoke`, {
       method: "POST",
       headers: { ...headers, Authorization: basicAuth(env), "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({ token: session.rt }).toString(),

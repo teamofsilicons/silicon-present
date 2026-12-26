@@ -69,6 +69,11 @@ async fn load(st: &AppState, id: &str) -> ApiResult<PresRow> {
         .ok_or_else(|| ApiError::not_found("presentation_not_found", format!("There is no presentation `{id}`."), "Check the follow link; the presenter may have started a new one."))
 }
 
+/// The deck a presentation shows.
+pub(crate) async fn deck_of(st: &AppState, id: &str) -> ApiResult<String> {
+    Ok(load(st, id).await?.deck)
+}
+
 #[derive(Deserialize)]
 pub struct StartBody {
     slide: Option<String>,

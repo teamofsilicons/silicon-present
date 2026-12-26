@@ -20,7 +20,6 @@ set -o pipefail   # not -u: a failed step leaves its variables empty and the sui
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 STACK="$ROOT/e2e/stack/test-stack.json"
-ACCOUNTS_URL="$(jq -r .accounts_public_url "$STACK")"
 ACCOUNTS_API="$(jq -r .accounts_api_url "$STACK")"
 APP_SECRET="$(jq -r .apps.present.app_secret "$STACK")"
 ACCOUNTS_DIR="$(jq -r .accounts_checkout "$STACK")"
@@ -42,8 +41,7 @@ PRESENT="$BIN/present"
 API="http://127.0.0.1:$SERVICE_PORT"
 CONVERTER_SECRET="cli-lane-converter-secret"
 
-export PRESENT_API_URL="$API"
-export ACCOUNTS_URL
+export SILICON_PRESENT_BACKEND_URL="$API" SILICON_ACCOUNTS_BACKEND_URL="$ACCOUNTS_API"
 
 PIDS=()
 PASS=0
@@ -142,7 +140,7 @@ done
 # Ting stand-in (tools/ting-standin) when it exists; otherwise tings are checked in the service's outbox.
 TING_URL=""
 if [[ -f tools/ting-standin/server.mjs ]]; then
-  TING_PORT=$TING_PORT ACCOUNTS_API_URL="$ACCOUNTS_API" TING_APP_ID=ting TING_APP_SECRET="$(jq -r .apps.ting.app_secret "$STACK")" \
+  TING_PORT=$TING_PORT SILICON_ACCOUNTS_BACKEND_URL="$ACCOUNTS_API" TING_APP_ID=ting TING_APP_SECRET="$(jq -r .apps.ting.app_secret "$STACK")" \
     node tools/ting-standin/server.mjs >"$LOGS/ting.log" 2>&1 &
   PIDS+=($!)
   if wait_http "http://127.0.0.1:$TING_PORT/health" 20; then TING_URL="http://127.0.0.1:$TING_PORT"; echo "Ting stand-in on $TING_URL"; else echo "Ting stand-in did not start; see $LOGS/ting.log"; fi
@@ -157,10 +155,10 @@ fi
 
 # Service.
 env PRESENT_DATABASE_URL="postgres://present@127.0.0.1:5490/$DB" \
-  PRESENT_BIND="127.0.0.1:$SERVICE_PORT" PRESENT_PUBLIC_URL="$API" PRESENT_WEB_URL="http://127.0.0.1:4320" \
-  PRESENT_DATA_DIR="$DATA/data" ACCOUNTS_URL="$ACCOUNTS_URL" ACCOUNTS_API_URL="$ACCOUNTS_API" PRESENT_APP_SECRET="$APP_SECRET" \
-  PRESENT_IRIS_URL="$(jq -r .mock_iris_url "$STACK")" PRESENT_CONVERTER_URL="http://127.0.0.1:$CONVERTER_PORT" CONVERTER_SECRET="$CONVERTER_SECRET" \
-  ${TING_URL:+PRESENT_TING_URL="$TING_URL"} RUST_LOG="${RUST_LOG:-info}" RUST_BACKTRACE=1 \
+  PRESENT_BIND="127.0.0.1:$SERVICE_PORT" SILICON_PRESENT_URL="http://127.0.0.1:4320" \
+  PRESENT_DATA_DIR="$DATA/data" PRESENT_APP_SECRET="$APP_SECRET" \
+  SILICON_IRIS_URL="$(jq -r .mock_iris_url "$STACK")" PRESENT_CONVERTER_URL="http://127.0.0.1:$CONVERTER_PORT" CONVERTER_SECRET="$CONVERTER_SECRET" \
+  ${TING_URL:+SILICON_TING_BACKEND_URL="$TING_URL"} RUST_LOG="${RUST_LOG:-info}" RUST_BACKTRACE=1 \
   "$BIN/present-service" >"$LOGS/service.log" 2>&1 &
 PIDS+=($!)
 wait_http "$API/v1/me" 60 || { echo "The service did not start; last log lines:"; tail -30 "$LOGS/service.log"; exit 2; }
@@ -240,7 +238,7 @@ is "device flow sign-in finishes" "$DEV_STATUS" "0"
 run "Carbon login status" K login status --json && is "Carbon signed in" "$(j .id)" "$CARBON_ID"
 run "whoami" A whoami --json && is "whoami id" "$(j .id)" "si:cli-writer"
 denied "config home refuses a file" not_a_directory A config home "$WORK/files/photo.png"
-run "config show" A config show --json && is "config shows the API URL" "$(j .api_url.value)" "$API"
+run "config show" A config show --json && is "config shows the API URL" "$(j .present_backend_url.value)" "$API"
 
 say "Folders and decks"
 run "folder new" A folder new "CLI Folder" --json && FOLDER=$(j .id)
@@ -586,7 +584,7 @@ denied "unknown deck" 404 A read "zzzzzzzzzzzz"
 denied "unknown slide lists what exists" slide_not_found A slide "$DECK" 99
 denied "unknown element lists what exists" element_not_found A set "$DECK" 1 e_nope00 x=1
 denied "bad ops are explained" invalid_ops A edit "$DECK" --ops "$WORK/files/numbers.csv"
-denied "unreachable service" connection_failed A list --api-url http://127.0.0.1:9
+denied "unreachable service" connection_failed A list --present-backend-url http://127.0.0.1:9
 A read zzzzzzzzzzzz 2>&1 >/dev/null | head -3 >"$WORK/out/human-error.txt"
 has "human error has a hint line" "$(cat "$WORK/out/human-error.txt")" "hint:"
 

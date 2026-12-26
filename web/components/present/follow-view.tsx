@@ -3,13 +3,15 @@
 /**
  * Following a presentation live (/p/<id>): the slide being shown, moving whenever the presenter moves, from the
  * service's server-sent events (`GET /v1/presentations/{id}/live`: `state` with the slide and step, `ended`). Works for
- * anonymous viewers of a public deck. EventSource reconnects by itself (the proxy ends a stream after 5 minutes).
+ * anonymous viewers of a public deck. The service ends a stream after 5 minutes; each reconnect needs a new ticket
+ * (lib/client/direct.ts), so this reconnects itself.
  */
 import { useEffect, useRef, useState } from "react";
 import type { DeckJson } from "@silicon-present/deck";
 import { SlideStyles } from "@/components/slides/slide-view";
+import { streamUrl, ticketFor, type Ticket } from "@/lib/client/direct";
 import { getContent } from "@/lib/present/versions";
-import { presentationLiveUrl } from "@/lib/present/presentations";
+import { presentationLivePath } from "@/lib/present/presentations";
 import type { Presentation } from "@/lib/present/types";
 import { Stage } from "./present-mode";
 import type { Move } from "./use-presentation";
@@ -40,22 +42,32 @@ export function FollowView({ presentation, deck: initialDeck, title }: { present
 
   useEffect(() => {
     if (presentation.endedAt) return;
-    const source = new EventSource(presentationLiveUrl(presentation.id));
+    const path = presentationLivePath(presentation.id);
+    let source: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
     let disposed = false;
+    // Ends the connection for good: the presentation is over, or this page is.
+    let over = false;
+    const finish = () => {
+      over = true;
+      clearTimeout(retry);
+      source?.close();
+    };
     const checkEmailRequirement = () => {
       void fetch(`/api/v1/presentations/${encodeURIComponent(presentation.id)}`, { cache: "no-store" })
         .then(async response => {
           if (response.status !== 403) return;
           const body = await response.json().catch(() => null);
-          if (!disposed && body?.error?.code === "email_required") { source.close(); window.location.reload(); }
-        }).catch(() => { /* EventSource retries ordinary network failures. */ });
+          if (!disposed && body?.error?.code === "email_required") { finish(); window.location.reload(); }
+        }).catch(() => { /* Reconnecting covers ordinary network failures. */ });
     };
     const apply = async (raw: string) => {
       const state = readState(raw);
       if (!state) return;
       if (state.ended) {
         setLive("ended");
-        source.close();
+        finish();
         return;
       }
       setLive("live");
@@ -71,22 +83,50 @@ export function FollowView({ presentation, deck: initialDeck, title }: { present
       }
       setMove(current => (current.to.slide === state.slide && current.to.step === state.step ? current : { from: current.to, to: { slide: state.slide!, step: state.step }, animate: state.slide === current.to.slide ? state.step > current.to.step : true, transition: state.slide !== current.to.slide }));
     };
-    source.addEventListener("state", event => void apply((event as MessageEvent<string>).data));
-    source.addEventListener("message", event => void apply((event as MessageEvent<string>).data));
-    source.addEventListener("ended", event => {
-      setLive("ended");
-      source.close();
-      try {
-        const payload = JSON.parse((event as MessageEvent<string>).data);
-        if (payload.role === null) checkEmailRequirement();
-      } catch { /* A normal end needs no further request. */ }
-    });
-    source.onopen = () => setLive(current => (current === "ended" ? current : "live"));
-    source.onerror = () => {
+    const lost = () => {
+      source?.close();
+      source = null;
       setLive(current => (current === "ended" ? current : "waiting"));
       checkEmailRequirement();
+      retry = setTimeout(connect, Math.min(10_000, 500 * 2 ** failures++));
     };
-    return () => { disposed = true; source.close(); };
+    const connect = async () => {
+      let to: Ticket;
+      try {
+        to = await ticketFor("GET", path);
+      } catch (error) {
+        // Refused (made private, deleted) rather than out of reach: asking again changes nothing.
+        const status = (error as { status?: number }).status ?? 0;
+        if (over) return;
+        if ([401, 403, 404, 410].includes(status)) {
+          setLive("waiting");
+          checkEmailRequirement();
+        } else lost();
+        return;
+      }
+      if (over) return;
+      const opened = new EventSource(streamUrl(to, path));
+      source = opened;
+      opened.addEventListener("state", event => void apply((event as MessageEvent<string>).data));
+      opened.addEventListener("message", event => void apply((event as MessageEvent<string>).data));
+      opened.addEventListener("ended", event => {
+        setLive("ended");
+        finish();
+        try {
+          const payload = JSON.parse((event as MessageEvent<string>).data);
+          if (payload.role === null) checkEmailRequirement();
+        } catch { /* A normal end needs no further request. */ }
+      });
+      opened.onopen = () => {
+        failures = 0;
+        setLive(current => (current === "ended" ? current : "live"));
+      };
+      opened.onerror = () => {
+        if (!over && source === opened) lost();
+      };
+    };
+    void connect();
+    return () => { disposed = true; finish(); };
   }, [presentation.id, presentation.deck, presentation.endedAt]);
 
   const index = deck.slides.filter(slide => !slide.skipped).findIndex(slide => slide.id === move.to.slide);

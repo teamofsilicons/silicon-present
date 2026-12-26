@@ -255,6 +255,9 @@ async fn serve_jwks(jwks: Value) -> String {
             async move { axum::Json(j) }
         }),
     );
+    let app = app.route("/.well-known/openid-configuration", axum::routing::get(|| async {
+        axum::Json(json!({"issuer":ISSUER,"authorization_endpoint":format!("{ISSUER}/authorize"),"token_endpoint":format!("{ISSUER}/v1/oauth/token"),"jwks_uri":format!("{ISSUER}/.well-known/jwks.json")}))
+    }));
     let app = app.route("/v1/oauth/introspect", axum::routing::post(|axum::Form(form): axum::Form<HashMap<String, String>>| async move {
         let part = form.get("token").and_then(|token| token.split('.').nth(1)).unwrap_or("");
         let claims: Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(part).unwrap_or_default()).unwrap_or_default();
@@ -329,13 +332,12 @@ impl Stack {
         let url = format!("http://{addr}");
         let env: HashMap<&str, String> = [
             ("PRESENT_DATABASE_URL", database_url.clone()),
-            ("PRESENT_PUBLIC_URL", url.clone()),
-            ("PRESENT_WEB_URL", "http://web.test".to_string()),
+            ("SILICON_PRESENT_BACKEND_URL", url.clone()),
+            ("SILICON_PRESENT_URL", "http://web.test".to_string()),
             ("PRESENT_DATA_DIR", data_dir.display().to_string()),
-            ("ACCOUNTS_URL", ISSUER.to_string()),
-            ("ACCOUNTS_API_URL", accounts_url.clone()),
+            ("SILICON_ACCOUNTS_BACKEND_URL", accounts_url.clone()),
             ("PRESENT_APP_SECRET", "sa_app_test".to_string()),
-            ("PRESENT_IRIS_URL", "http://iris.test".to_string()),
+            ("SILICON_IRIS_URL", "http://iris.test".to_string()),
             ("PRESENT_ACCOUNTS_WEBHOOK_SECRET", "whsec_test".to_string()),
         ]
         .into();
@@ -353,7 +355,7 @@ impl Stack {
         let converter_fake = Arc::new(FakeConverter::default());
         let deps = Deps {
             verifier: Arc::new(present_service::auth::AccountsTokenVerifier::new(
-                client, "present", ISSUER, "sa_app_test",
+                client, "present", Some(ISSUER), "sa_app_test",
             )),
             directory: directory.clone(),
             ting: if ting {

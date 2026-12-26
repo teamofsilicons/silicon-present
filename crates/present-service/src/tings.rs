@@ -2,7 +2,7 @@
 //!
 //! Every ting is queued in `ting_outbox` under a stable idempotency key (so it is sent at most once, even when the
 //! request that caused it is retried) and a worker hands it to Ting, retrying with backoff. With no
-//! `PRESENT_TING_URL` tings stay in the outbox marked `ting_not_configured`.
+//! `SILICON_TING_BACKEND_URL` tings stay in the outbox marked `ting_not_configured`.
 //!
 //! Ting 0.4: schema-validated two-part types, account notifications with verified
 //! actor attribution, and content-free hints addressed to ephemeral receiver sessions.

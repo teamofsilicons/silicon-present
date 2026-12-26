@@ -35,5 +35,18 @@ The values are in root-only files under `/etc/present` and are not in this repos
 
 - **Do not run `install.py` on the shared server.** It was written for a server of Present's own. It starts a second
   Caddy, `present-caddy`, on the same ports as the shared one.
-- The live website has no saved sign-in state. A web build that includes the durable sign-in fix needs
-  `REFRESH_STATE_PATH` and a private folder the `present-web` user can write to. Without them, sign-in fails.
+- **Rename the settings in `api.env`.** `PRESENT_TING_URL` becomes `SILICON_TING_BACKEND_URL`; without it no tings are
+  sent. Remove `ACCOUNTS_URL`, `PRESENT_PUBLIC_URL` and `PRESENT_WEB_URL`: nothing reads them, and the defaults are right.
+- **The website moves to Vercel** ([web/README.md](../../web/README.md), "Deploying"). Use the same `SESSION_SECRET` there
+  and people stay signed in. Once `present.teamofsilicons.com` points at Vercel, take its site out of the Caddyfile and
+  stop `present-web`.
+- **Move saved profile photos.** `accounts.pfp_url` holds full links to photos uploaded to Silicon Accounts. Each is
+  fetched again when it is over an hour old and shown, but the first view would still use the old link. Once
+  `backend.accounts.teamofsilicons.com` answers, run this. It is not a migration, so an earlier release still starts.
+
+  ```sql
+  update accounts
+     set pfp_url = 'https://backend.accounts.teamofsilicons.com/v1/photos/'
+                   || substr(pfp_url, length('https://accounts.teamofsilicons.com/v1/photos/') + 1)
+   where starts_with(pfp_url, 'https://accounts.teamofsilicons.com/v1/photos/');
+  ```

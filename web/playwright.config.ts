@@ -8,7 +8,7 @@
  *   pnpm screens      PNGs of every page at 1440 and 390 wide, into screens/
  *
  * `next dev` starts here (on E2E_PORT, default 4330: the "web pages" lane of docs/architecture.md) unless it already
- * runs. The service (APP_API_URL, default the lane's 4331) and the converter must already run: start them from their
+ * runs. The service (SILICON_PRESENT_BACKEND_URL, default the lane's 4331) and the converter must already run: start them from their
  * own READMEs. Settings come from the environment, then .env.local; APP_SECRET defaults to the present app's secret in
  * ../e2e/stack/test-stack.json (or TEST_STACK_JSON).
  */
@@ -49,18 +49,17 @@ const PORT = Number(process.env.E2E_PORT || 4330);
 const env = {
   APP_ID: pick("APP_ID", "present")!,
   APP_SECRET: appSecret(),
-  ACCOUNTS_URL: pick("ACCOUNTS_URL", "http://localhost:9740")!,
-  ACCOUNTS_API_URL: pick("ACCOUNTS_API_URL", "http://127.0.0.1:9741")!,
-  APP_API_URL: pick("APP_API_URL", "http://127.0.0.1:4331")!,
+  SILICON_ACCOUNTS_BACKEND_URL: pick("SILICON_ACCOUNTS_BACKEND_URL", "http://127.0.0.1:9741")!,
+  SILICON_PRESENT_BACKEND_URL: pick("SILICON_PRESENT_BACKEND_URL", "http://127.0.0.1:4331")!,
   SESSION_SECRET: sessionSecret,
-  PUBLIC_URL: `http://127.0.0.1:${PORT}`,
+  SILICON_PRESENT_URL: `http://127.0.0.1:${PORT}`,
   EXTRA_IMG_ORIGINS: pick("EXTRA_IMG_ORIGINS", "http://127.0.0.1:9745")!,
   REFRESH_STATE_PATH: resolve(pick("REFRESH_STATE_PATH", ".dev/refresh-state.sqlite")!),
 };
 // The tests read these too (e2e/support.ts).
-process.env.E2E_BASE_URL = env.PUBLIC_URL;
-process.env.E2E_ACCOUNTS_URL = env.ACCOUNTS_URL;
-process.env.E2E_API_URL = env.APP_API_URL;
+process.env.E2E_BASE_URL = env.SILICON_PRESENT_URL;
+process.env.E2E_ACCOUNTS_URL ||= "http://localhost:9740";
+process.env.E2E_API_URL = env.SILICON_PRESENT_BACKEND_URL;
 process.env.E2E_REFRESH_STATE_PATH = env.REFRESH_STATE_PATH;
 process.env.E2E_MESSAGING_URL = pick("MOCK_MESSAGING_URL", "http://127.0.0.1:9743");
 
@@ -76,7 +75,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
-  use: { baseURL: env.PUBLIC_URL, headless: true, viewport: { width: 1440, height: 900 }, trace: "retain-on-failure", locale: "en-US", timezoneId: "Asia/Kolkata" },
+  use: { baseURL: env.SILICON_PRESENT_URL, headless: true, viewport: { width: 1440, height: 900 }, trace: "retain-on-failure", locale: "en-US", timezoneId: "Asia/Kolkata" },
   projects: [
     // Two Carbons sign in with an email code once per run; the specs continue as them (e2e/accounts.setup.ts).
     { name: "setup", testMatch: /accounts\.setup\.ts/, use: { browserName: "chromium" } },

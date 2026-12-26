@@ -4,29 +4,36 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use silicon_present_client::endpoints::{self, ACCOUNTS_BACKEND, CONTACTS_BACKEND, Endpoint, IRIS, ORGANIZATIONS_BACKEND, PRESENT, PRESENT_BACKEND, TING_BACKEND};
+
 /// Every setting the service reads, with what it means. Printed by `present-service --help`.
 pub const ENV_HELP: &str = "\
 Silicon Present service. Configuration comes from the environment:
 
 Required
   PRESENT_DATABASE_URL        Postgres URL, e.g. postgres://present@127.0.0.1:5490/present (migrations run at start)
-  PRESENT_PUBLIC_URL          The service's own base URL as the converter reaches it, e.g. http://127.0.0.1:4321
-  PRESENT_WEB_URL             The web editor's base URL, used in links (tings, follow links), e.g. http://127.0.0.1:4320
   PRESENT_DATA_DIR            Directory for asset files (created if missing), e.g. .dev/data
-  ACCOUNTS_URL                Silicon Accounts public URL = the token issuer, e.g. http://localhost:9740
   PRESENT_APP_SECRET          The `present` app's secret at Silicon Accounts (sa_app_...)
+
+Addresses (each defaults to Team of Silicons' own, except Ting)
+  SILICON_PRESENT_BACKEND_URL This service's own address, as clients and the converter reach it, e.g.
+                              http://127.0.0.1:4321
+  SILICON_PRESENT_URL         The website's address, used in links (tings, follow links) and the only site whose pages may
+                              use browser tickets, e.g. http://127.0.0.1:4320
+  SILICON_ACCOUNTS_BACKEND_URL  Silicon Accounts, for keys, lookups and proofs; https, or http on this machine.
+                              For your own Accounts set only this: the issuer that tokens must name comes from its
+                              /.well-known/openid-configuration
+  SILICON_CONTACTS_BACKEND_URL  Silicon Contacts
+  SILICON_ORGANIZATIONS_BACKEND_URL  Silicon Organizations
+  SILICON_TING_BACKEND_URL    Silicon Ting; unset = tings stay in ting_outbox marked ting_not_configured
+  SILICON_IRIS_URL            Where default profile photos come from: {url}/pfp/{carbon|silicon}?id=<uuid>
 
 Optional
   PRESENT_BIND                Address to listen on (default 127.0.0.1:4321)
-  ACCOUNTS_API_URL            Silicon Accounts API for server-to-server calls (default: ACCOUNTS_URL)
   PRESENT_APP_ID              The app id tokens must be issued to (default: present)
-  PRESENT_IRIS_URL            Where default profile photos come from: {url}/pfp/{carbon|silicon}?id=<uuid>
-                              (default https://iris.teamofsilicons.com)
   PRESENT_CONVERTER_URL       The converter sidecar (renderer/), e.g. http://127.0.0.1:4322; unset = imports,
                               exports and renders answer 503 converter_not_configured
   CONVERTER_SECRET            Shared secret sent as X-Converter-Secret (required when PRESENT_CONVERTER_URL is set)
-  PRESENT_TING_URL            Silicon Ting, e.g. https://backend.ting.teamofsilicons.com; unset = tings stay in
-                              ting_outbox marked ting_not_configured
   PRESENT_TING_APP_ID         Ting's app id at Silicon Accounts (default: ting)
   PRESENT_TING_TIMEOUT_SECONDS  Timeout for each Ting call (default 15)
   PRESENT_ACCOUNTS_WEBHOOK_SECRET  The whsec_ secret of the present app's Accounts webhook; set it to accept
@@ -43,11 +50,14 @@ Silicon Present records no telemetry.
 pub struct Config {
     pub database_url: String,
     pub bind: SocketAddr,
+    /// This service's own address.
     pub public_url: String,
+    /// The website's address.
     pub web_url: String,
     pub data_dir: PathBuf,
-    pub accounts_url: String,
-    pub accounts_api_url: String,
+    /// The issuer access tokens must name; `None` = ask the Accounts backend.
+    pub accounts_issuer: Option<String>,
+    pub accounts_backend_url: String,
     pub app_id: String,
     pub app_secret: String,
     pub iris_url: String,
@@ -84,10 +94,7 @@ impl Config {
             }
         };
         let database_url = required("PRESENT_DATABASE_URL", "a Postgres URL, e.g. postgres://present@127.0.0.1:5490/present");
-        let public_url = trim_url(required("PRESENT_PUBLIC_URL", "the service's own base URL, e.g. http://127.0.0.1:4321"));
-        let web_url = trim_url(required("PRESENT_WEB_URL", "the web editor's base URL, e.g. http://127.0.0.1:4320"));
         let data_dir = required("PRESENT_DATA_DIR", "a directory for asset files, e.g. .dev/data");
-        let accounts_url = trim_url(required("ACCOUNTS_URL", "the Silicon Accounts public URL, e.g. http://localhost:9740"));
         let app_secret = required("PRESENT_APP_SECRET", "the present app's secret at Silicon Accounts (sa_app_...)");
         let bind_raw = get("PRESENT_BIND").unwrap_or_else(|| "127.0.0.1:4321".into());
         let bind = match bind_raw.parse::<SocketAddr>() {
@@ -110,43 +117,51 @@ impl Config {
                 Duration::from_secs(15)
             }
         };
-        let mut origin = |key: &str, default: &str| {
-            let value = get(key).unwrap_or_else(|| default.into());
-            let url = reqwest::Url::parse(&value).ok().filter(|u| {
-                let local = matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
-                u.has_host() && (u.scheme() == "https" || (local && u.scheme() == "http")) && u.username().is_empty()
-                    && u.password().is_none() && u.query().is_none() && u.fragment().is_none() && u.path() == "/"
-            });
-            if url.is_none() { problems.push(format!("{key} must be an HTTPS origin (HTTP on loopback).")); }
+        // Sign-ins and proofs go to these, so they are https (http on this machine only).
+        let mut backend = |endpoint: &Endpoint| {
+            let url = endpoints::usable(&endpoint.resolve(&get));
+            if url.is_none() { problems.push(format!("{} must be an HTTPS address (HTTP on loopback).", endpoint.name)); }
             url
         };
-        let contacts_url = origin("PRESENT_CONTACTS_URL","https://contacts.teamofsilicons.com");
-        let organizations_url = origin("PRESENT_ORGANIZATIONS_URL","https://organizations.teamofsilicons.com");
+        let contacts_url = backend(&CONTACTS_BACKEND);
+        let organizations_url = backend(&ORGANIZATIONS_BACKEND);
+        backend(&ACCOUNTS_BACKEND);
+        let accounts_backend_url = ACCOUNTS_BACKEND.resolve(&get);
+        // The issuer is a name of its own: never built from the address Accounts is called at.
+        let accounts_issuer = (accounts_backend_url == ACCOUNTS_BACKEND.address).then(|| endpoints::ACCOUNTS_ISSUER.into());
+        for (url, name) in [(&contacts_url, CONTACTS_BACKEND.name), (&organizations_url, ORGANIZATIONS_BACKEND.name)] {
+            if url.as_ref().is_some_and(|u| u.path() != "/") { problems.push(format!("{name} must be an address without a path.")); }
+        }
         if !problems.is_empty() {
             return Err(problems);
         }
         Ok(Config {
             database_url,
             bind,
-            public_url,
-            web_url,
+            public_url: PRESENT_BACKEND.resolve(&get),
+            web_url: PRESENT.resolve(&get),
             data_dir: PathBuf::from(data_dir),
-            accounts_api_url: get("ACCOUNTS_API_URL").map(trim_url).unwrap_or_else(|| accounts_url.clone()),
-            accounts_url,
+            accounts_issuer,
+            accounts_backend_url,
             app_id: get("PRESENT_APP_ID").unwrap_or_else(|| "present".into()),
             app_secret,
             organizations_url: organizations_url.expect("validated Organizations origin"),
             contacts_url: contacts_url.expect("validated Contacts origin"),
-            iris_url: get("PRESENT_IRIS_URL").map(trim_url).unwrap_or_else(|| "https://iris.teamofsilicons.com".into()),
+            iris_url: IRIS.resolve(&get),
             converter_url,
             converter_secret,
-            ting_url: get("PRESENT_TING_URL").map(trim_url),
+            ting_url: TING_BACKEND.from_settings(&get),
             ting_app_id: get("PRESENT_TING_APP_ID").unwrap_or_else(|| "ting".into()),
             ting_timeout,
             postmark_token: get("PRESENT_POSTMARK_TOKEN"),
             mail_from: get("PRESENT_MAIL_FROM").unwrap_or_else(|| "present@teamofsilicons.com".into()),
             accounts_webhook_secret: get("PRESENT_ACCOUNTS_WEBHOOK_SECRET"),
         })
+    }
+
+    /// The website's origin, exactly as a browser names it in `Origin`.
+    pub fn site_origin(&self) -> String {
+        reqwest::Url::parse(&self.web_url).map(|u| u.origin().ascii_serialization()).unwrap_or_default()
     }
 }
 
@@ -159,27 +174,42 @@ mod tests {
     fn names_every_missing_setting() {
         let err = Config::from_lookup(|_| None).unwrap_err();
         let all = err.join("\n");
-        for k in ["PRESENT_DATABASE_URL", "PRESENT_PUBLIC_URL", "PRESENT_WEB_URL", "PRESENT_DATA_DIR", "ACCOUNTS_URL", "PRESENT_APP_SECRET"] {
+        for k in ["PRESENT_DATABASE_URL", "PRESENT_DATA_DIR", "PRESENT_APP_SECRET"] {
             assert!(all.contains(k), "{all}");
         }
     }
 
+    fn with(extra: &[(&str, &str)]) -> Result<Config, Vec<String>> {
+        let mut env: HashMap<String, String> =
+            [("PRESENT_DATABASE_URL", "postgres://x"), ("PRESENT_DATA_DIR", "/tmp/x"), ("PRESENT_APP_SECRET", "s")].map(|(k, v)| (k.into(), v.into())).into();
+        env.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+        Config::from_lookup(|k| env.get(k).cloned())
+    }
+
     #[test]
-    fn defaults_fill_the_rest() {
-        let env: HashMap<&str, &str> = [
-            ("PRESENT_DATABASE_URL", "postgres://x"),
-            ("PRESENT_PUBLIC_URL", "http://127.0.0.1:4321/"),
-            ("PRESENT_WEB_URL", "http://127.0.0.1:4320"),
-            ("PRESENT_DATA_DIR", "/tmp/x"),
-            ("ACCOUNTS_URL", "http://localhost:9740"),
-            ("PRESENT_APP_SECRET", "s"),
-        ]
-        .into();
-        let c = Config::from_lookup(|k| env.get(k).map(|v| v.to_string())).unwrap();
-        assert_eq!(c.public_url, "http://127.0.0.1:4321");
-        assert_eq!(c.accounts_api_url, "http://localhost:9740");
+    fn addresses_default_to_team_of_silicons_with_a_backend_each() {
+        let c = with(&[]).unwrap();
+        assert_eq!(c.public_url, "https://backend.present.teamofsilicons.com");
+        assert_eq!(c.web_url, "https://present.teamofsilicons.com");
+        assert_eq!(c.site_origin(), "https://present.teamofsilicons.com");
+        assert_eq!(c.accounts_backend_url, "https://backend.accounts.teamofsilicons.com");
+        assert_eq!(c.accounts_issuer.as_deref(), Some("https://accounts.teamofsilicons.com"), "the issuer keeps its name");
+        assert_eq!(c.contacts_url.as_str(), "https://backend.contacts.teamofsilicons.com/");
+        assert_eq!(c.organizations_url.as_str(), "https://backend.organizations.teamofsilicons.com/");
         assert_eq!(c.app_id, "present");
         assert_eq!(c.bind.port(), 4321);
         assert!(c.ting_url.is_none());
+        assert_eq!(c.iris_url, "https://iris.teamofsilicons.com");
+    }
+
+    #[test]
+    fn your_own_accounts_needs_only_its_address() {
+        let c = with(&[("SILICON_ACCOUNTS_BACKEND_URL", "https://backend.accounts.example.com")]).unwrap();
+        assert_eq!(c.accounts_backend_url, "https://backend.accounts.example.com");
+        assert_eq!(c.accounts_issuer, None, "the issuer is read from that Accounts");
+        for bad in ["http://accounts.example.com", "http://localhost.example.com", "https://a:b@accounts.example.com"] {
+            let problems = with(&[("SILICON_ACCOUNTS_BACKEND_URL", bad)]).unwrap_err();
+            assert_eq!(problems, ["SILICON_ACCOUNTS_BACKEND_URL must be an HTTPS address (HTTP on loopback)."], "{bad}");
+        }
     }
 }

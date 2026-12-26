@@ -4,10 +4,12 @@
 > and `install.py` describe its earlier dedicated server. See [Present's part of the live server](live/README.md), and do
 > not run `install.py` there.
 
-The first deployment runs on one Ubuntu 24.04 ARM64 EC2 instance. The Rust service keeps live rooms in memory,
-so run one service process. Caddy terminates HTTPS for `present.teamofsilicons.com` (Next.js) and
-`backend.present.teamofsilicons.com` (the Rust API). PostgreSQL 16, the converter and both application listeners bind
-to loopback. The converter is never public. Only ports 80 and 443 have inbound security-group rules; use SSM for
+The server runs the backend only, `backend.present.teamofsilicons.com`. The website, `present.teamofsilicons.com`, runs on
+Vercel (`web/README.md`, "Deploying"), and pages never pass through this server.
+
+The first deployment runs on one Ubuntu 24.04 ARM64 EC2 instance. The Rust service keeps live rooms and browser tickets
+in memory, so run one service process. Caddy terminates HTTPS for `backend.present.teamofsilicons.com`. PostgreSQL 16, the
+converter and the service bind to loopback. The converter is never public. Only ports 80 and 443 have inbound security-group rules; use SSM for
 administration, with no SSH key or SSH ingress.
 
 ## Infrastructure
@@ -41,10 +43,9 @@ an app release. Check `cloud-init status --wait`, the marker, and SSM online sta
 
 ## Runtime
 
-Build the Rust `present-service` for Linux ARM64, including the patched `vendor/yrs` dependency. Build the web with
-`NEXT_OUTPUT=standalone NEXT_DIST_DIR=.next-production`. The release copies `web/.next-production/standalone`
-to `web/`, preserving its monorepo layout: the entrypoint is `web/web/server.js`, with public files in
-`web/web/public` and static files in `web/web/.next-production/static`. The application uses Node 24 and pnpm 10.33.0.
+Build the Rust `present-service` for Linux ARM64, including the patched `vendor/yrs` dependency. The converter uses
+Node 24 and pnpm 10.33.0. The release holds no website. A server that still ran one (`present-web`) stops it once the new
+release is ready; its files and `/var/lib/present-browser-sessions` stay until somebody removes them.
 
 The converter runs `renderer/src/server.ts` with `tsx` and needs the repository's pnpm workspace packages. Install
 the pinned Playwright Chromium for Linux ARM64 on the deployment host or package that exact architecture's browser.
@@ -59,14 +60,14 @@ the narrow sudo handoff (`NoNewPrivileges=false`); the helper drops privileges i
 
 | Component | Settings |
 | --- | --- |
-| Service | `PRESENT_BIND=127.0.0.1:4321`, `PRESENT_DATABASE_URL`, `PRESENT_DATA_DIR=/var/lib/present/data`, `PRESENT_PUBLIC_URL=https://backend.present.teamofsilicons.com`, `PRESENT_WEB_URL=https://present.teamofsilicons.com` |
-| Service identity | `ACCOUNTS_URL=https://accounts.teamofsilicons.com`, `PRESENT_APP_ID=present`, `PRESENT_APP_SECRET`, `PRESENT_ACCOUNTS_WEBHOOK_SECRET` |
+| Service | `PRESENT_BIND=127.0.0.1:4321`, `PRESENT_DATABASE_URL`, `PRESENT_DATA_DIR=/var/lib/present/data`; its own address and the website's are the defaults (`SILICON_PRESENT_BACKEND_URL`, `SILICON_PRESENT_URL`) |
+| Service identity | `PRESENT_APP_ID=present`, `PRESENT_APP_SECRET`, `PRESENT_ACCOUNTS_WEBHOOK_SECRET` |
 | Converter link | Service: `PRESENT_CONVERTER_URL=http://127.0.0.1:4322`, `CONVERTER_SECRET`; converter: the same secret and `CONVERTER_PORT=4322` |
 | Converter tools | `SOFFICE_PATH=/usr/local/bin/present-soffice`, `PDFTOPPM_PATH=/usr/bin/pdftoppm`, `PDFTOTEXT_PATH=/usr/bin/pdftotext`, `PDFTOCAIRO_PATH=/usr/bin/pdftocairo`, `PDFINFO_PATH=/usr/bin/pdfinfo`, `FFMPEG_PATH=/usr/bin/ffmpeg`, `CONVERTER_TMP=/var/lib/present-converter/tmp`, `PLAYWRIGHT_BROWSERS_PATH=/opt/present/browsers` |
-| Notifications | `PRESENT_TING_URL=https://backend.ting.teamofsilicons.com`, `PRESENT_POSTMARK_TOKEN`, `PRESENT_MAIL_FROM=present@teamofsilicons.com` |
-| Web | `APP_ID=present`, `APP_SECRET`, `SESSION_SECRET`, `ACCOUNTS_URL=https://accounts.teamofsilicons.com`, `APP_API_URL=http://127.0.0.1:4321`, `PUBLIC_URL=https://present.teamofsilicons.com`, `NODE_ENV=production`, `HOSTNAME=127.0.0.1`, `PORT=4320` |
+| Notifications | `SILICON_TING_BACKEND_URL=https://backend.ting.teamofsilicons.com`, `PRESENT_POSTMARK_TOKEN`, `PRESENT_MAIL_FROM=present@teamofsilicons.com` |
+| Website, on Vercel | `APP_SECRET`, `SESSION_SECRET`, `REFRESH_STATE_TABLE`, `REFRESH_STATE_REGION`, `REFRESH_STATE_ROLE_ARN` |
 
-Store secrets in Secrets Manager and root-owned environment files. Keep the web session secret stable across
+Store secrets in Secrets Manager and root-owned environment files; the website's are Vercel environment variables. Keep the web session secret stable across
 releases. The service's public URL is used both in upload responses and signed converter asset URLs, so it must be
 reachable by clients. The converter fetches signed assets through the public backend HTTPS origin; verify DNS and
 Caddy TLS before testing renders or exports containing uploaded assets. `/health` does not depend on those asset
@@ -94,7 +95,7 @@ Do not claim general `.key` compatibility for this host. Verify imports and expo
    The installer restores the previous release, environment files, units and service state if a later install or
    local readiness check fails. It does not rewind the database, so migrations must remain compatible with the
    previous release. A failed first installation leaves the incomplete app stopped.
-5. Point the two DNS names at the stack Elastic IP, preserving unrelated records. Verify Caddy certificates,
+5. Point `backend.present` at the stack Elastic IP and `present` at Vercel, preserving unrelated records. Verify Caddy certificates,
    public HTTPS, API `/health`, and the converter's local `/health`. These checks do not prove authentication or
    editing works.
 6. Complete a real Accounts sign-in and a live deck create/edit/reload, comment, public-link, presentation,

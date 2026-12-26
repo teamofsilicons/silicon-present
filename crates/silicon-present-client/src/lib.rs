@@ -33,6 +33,7 @@ pub mod accounts;
 mod client;
 pub mod deck;
 pub mod diff;
+pub mod endpoints;
 mod error;
 pub mod models;
 pub mod ops;

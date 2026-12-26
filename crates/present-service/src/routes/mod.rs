@@ -45,6 +45,8 @@ async fn idempotency(State(st): State<AppState>, req: Request, next: Next) -> Re
     }
     // Organizations binds retries to its own current permissions and original action.
     if req.uri().path().starts_with("/v1/organizations/") { return next.run(req).await; }
+    // A ticket is never kept, so there is no answer to replay.
+    if req.uri().path() == "/v1/tickets" { return next.run(req).await; }
     let Some(key) = req.headers().get("idempotency-key").and_then(|v| v.to_str().ok()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) else {
         return next.run(req).await;
     };
@@ -175,6 +177,7 @@ pub fn router(st: AppState) -> Router {
         .route("/health", get(search::health))
         .route("/v1/me", get(search::me))
         .route("/v1/library/events", get(crate::ting_sessions::events))
+        .route("/v1/tickets", post(crate::tickets::issue))
         .route("/v1/accounts/resolve", get(search::resolve))
         .route("/v1/accounts/webhook", post(search::accounts_webhook))
         .route("/v1/reports", post(reports::create))
@@ -225,11 +228,15 @@ pub fn router(st: AppState) -> Router {
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn_with_state(st.clone(), idempotency))
         .layer(middleware::from_fn_with_state(st.clone(), crate::viewers::middleware))
+        .layer(middleware::from_fn_with_state(st.clone(), crate::tickets::redeem))
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
+        // Any page may call with a bearer token it holds (docs/interface-api.html); no cookie is ever read or accepted.
+        // Tickets are narrower: tickets.rs takes them from the site's exact origin only.
         .layer(tower_http::cors::CorsLayer::new()
             .allow_origin(tower_http::cors::Any)
+            .max_age(std::time::Duration::from_secs(7200))
             .allow_methods([Method::GET, Method::HEAD, Method::POST, Method::PUT, Method::PATCH, Method::DELETE, Method::OPTIONS])
-            .allow_headers(["authorization","content-type","idempotency-key","x-filename","x-present-viewer-email","accept","range"].map(axum::http::HeaderName::from_static))
+            .allow_headers(["authorization","content-type","idempotency-key","x-filename","x-present-viewer-email",crate::tickets::HEADER,"accept","range"].map(axum::http::HeaderName::from_static))
             .expose_headers(["content-disposition","idempotent-replayed","retry-after","content-range"].map(axum::http::HeaderName::from_static)))
         .with_state(st)
 }

@@ -1,23 +1,24 @@
 /**
  * The deck's live connection: a Yjs provider over the service's own HTTP API (no websockets, docs/architecture.md
- * "Live editing"), so it passes through the web kit's `/api/*` proxy like every other call.
+ * "Live editing"). It connects straight to Present's backend, with a ticket from this site (lib/client/direct.ts).
  *
- *   down:  GET  /api/v1/decks/{id}/live?sv=<state vector>   server-sent events: sync, update, presence, presence_left,
- *                                                           comments, deck, ping
- *   up:    POST /api/v1/decks/{id}/updates   { update, session }      local changes, batched for ~40 ms
- *          POST /api/v1/decks/{id}/presence  { session, slide, selection, cursor }   throttled, 20 s heartbeat
+ *   down:  GET  {backend}/v1/decks/{id}/live?sv=<state vector>   server-sent events: sync, update, presence,
+ *                                                                presence_left, comments, deck, ping
+ *   up:    POST {backend}/v1/decks/{id}/updates   { update, session }      local changes, batched for ~40 ms
+ *          POST {backend}/v1/decks/{id}/presence  { session, slide, selection, cursor }   throttled, 20 s heartbeat
  *
  * Nothing is lost when the connection drops: the doc lives in IndexedDB (y-indexeddb), and every (re)connect opens the
  * stream with this doc's state vector, gets what it lacks in `sync`, and sends back everything the service lacks
- * (`Y.encodeStateAsUpdate(doc, serverSv)`), so changes made offline, or before a reload, merge back in. The kit's proxy
- * ends any stream after 5 minutes; the provider reconnects at once, with the newer state vector.
+ * (`Y.encodeStateAsUpdate(doc, serverSv)`), so changes made offline, or before a reload, merge back in. The service
+ * ends any stream after 5 minutes; the provider reconnects at once, with a new ticket and the newer state vector.
  *
  * Remote changes are applied with a `RemoteOrigin` as the transaction origin, so the editor can tell who made a change
  * (and highlight it with their name) and the undo manager never tracks them.
  */
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
-import { api } from "@/lib/client/api";
+import { api, type DirectTo } from "@/lib/client/api";
+import { streamUrl, ticketEnded, ticketFor, type Ticket } from "@/lib/client/direct";
 import { fromBase64, toBase64 } from "./base64";
 import type { ConnectionStatus, DeckMetaEvent, LiveAccount, LiveCursor, PresenceState, SyncEvent, UpdateEvent } from "./types";
 
@@ -65,8 +66,6 @@ export interface LiveProviderOptions {
   persist?: boolean;
   /** Whose copy this is: each account keeps its own (a shared computer never mixes two people's unsent edits). */
   owner?: string | null;
-  /** Where the service is reached from the browser (the kit's proxy). */
-  base?: string;
 }
 
 const BATCH_MS = 40;
@@ -87,9 +86,13 @@ export class LiveProvider {
 
   private canEdit: boolean;
   private readonly sendPresence: boolean;
-  private readonly base: string;
+  private readonly path: string;
   private readonly idb: IndexeddbPersistence | null;
   private source: EventSource | null = null;
+  /** Counts connections, so a ticket that arrives after its connection was given up is not used. */
+  private connection = 0;
+  /** Where this connection's edits and presence go; null for a reader without a sign-in. */
+  private writes: DirectTo | null = null;
   private destroyed = false;
   private queue: Uint8Array[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -112,7 +115,7 @@ export class LiveProvider {
     this.doc = options.doc;
     this.canEdit = options.canEdit;
     this.sendPresence = options.sendPresence;
-    this.base = options.base ?? "/api";
+    this.path = `/v1/decks/${encodeURIComponent(options.deckId)}`;
     this.session = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
     this.idb = options.persist === false || typeof indexedDB === "undefined" ? null : new IndexeddbPersistence(`silicon-present:${options.deckId}:${options.owner ?? "anonymous"}`, this.doc);
     this.doc.on("update", this.onDocUpdate);
@@ -156,7 +159,7 @@ export class LiveProvider {
     // Load what this browser kept first, so the state vector we connect with covers offline edits from before a reload.
     if (this.idb) await Promise.race([this.idb.whenSynced, new Promise(resolve => setTimeout(resolve, 2_000))]);
     if (this.destroyed) return;
-    this.connect();
+    void this.connect();
     this.watchdog = setInterval(() => {
       if (this.source && this.synced && Date.now() - this.lastHeard > STALE_STREAM_MS) this.reconnectSoon(0);
       this.prunePresence();
@@ -164,11 +167,21 @@ export class LiveProvider {
     if (this.sendPresence) this.heartbeat = setInterval(() => void this.postPresence(), HEARTBEAT_MS);
   }
 
-  private connect() {
+  private async connect() {
     if (this.destroyed) return;
     this.closeSource();
-    const sv = toBase64(Y.encodeStateVector(this.doc));
-    const source = new EventSource(`${this.base}/v1/decks/${encodeURIComponent(this.deckId)}/live?sv=${encodeURIComponent(sv)}${this.sendPresence ? `&session=${encodeURIComponent(this.session)}` : ""}`, { withCredentials: true });
+    const connection = this.connection;
+    const live = `${this.path}/live`;
+    let to: Ticket;
+    try {
+      to = await ticketFor("GET", live);
+    } catch (error) {
+      if (connection === this.connection) this.lost([403, 404, 410].includes((error as { status?: number }).status ?? 0));
+      return;
+    }
+    if (connection !== this.connection) return;
+    this.writes = to.writes && { backend: to.backend, ticket: to.writes.ticket };
+    const source = new EventSource(streamUrl(to, live, { sv: toBase64(Y.encodeStateVector(this.doc)), session: this.sendPresence ? this.session : null }));
     this.source = source;
     this.lastHeard = Date.now();
     const heard = () => {
@@ -201,20 +214,26 @@ export class LiveProvider {
     });
     source.addEventListener("ping", heard);
     source.onerror = () => {
-      // A normal end (the proxy's 5-minute limit) and a real failure look the same here: reconnect with the newer
-      // state vector either way. A deck that can't be reached any more is found out by asking for it.
-      if (this.source !== source) return;
-      this.closeSource();
-      this.synced = false;
-      this.failures++;
-      this.markOfflineSoon();
-      if (this.failures >= 3) void this.checkReachable();
-      this.reconnectSoon(this.failures === 1 ? 150 : this.retryMs);
-      this.retryMs = Math.min(this.retryMs * 2, 10_000);
+      // A normal end (the service's 5-minute limit) and a real failure look the same here: reconnect with the newer
+      // state vector either way.
+      if (this.source === source) this.lost(false);
     };
   }
 
+  /** The connection ended or never opened. A deck that can't be reached any more is found out by asking for it. */
+  private lost(refused: boolean) {
+    this.closeSource();
+    this.synced = false;
+    this.failures++;
+    this.markOfflineSoon();
+    if (refused || this.failures >= 3) void this.checkReachable();
+    this.reconnectSoon(this.failures === 1 ? 150 : this.retryMs);
+    this.retryMs = Math.min(this.retryMs * 2, 10_000);
+  }
+
   private closeSource() {
+    this.connection++;
+    this.writes = null;
     if (this.source) {
       this.source.onerror = null;
       this.source.close();
@@ -235,13 +254,13 @@ export class LiveProvider {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.connect();
+      void this.connect();
     }, ms);
   }
 
   private async checkReachable() {
     try {
-      const response = await fetch(`${this.base}/v1/decks/${encodeURIComponent(this.deckId)}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      const response = await fetch(`/api${this.path}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
       if (response.status === 403 || response.status === 404 || response.status === 410) {
         const body = await response.json().catch(() => null);
         if (body?.error?.code === "email_required" && typeof window !== "undefined") {
@@ -316,16 +335,17 @@ export class LiveProvider {
 
   /** Sends what is queued (one merged update). While the stream is down, the next sync sends it instead. */
   private async flush() {
-    if (this.inflight || !this.synced || !this.queue.length || this.destroyed) return;
+    if (this.inflight || !this.synced || !this.writes || !this.queue.length || this.destroyed) return;
+    const connection = this.connection;
     const batch = this.queue.splice(0);
     const update = batch.length === 1 ? batch[0]! : Y.mergeUpdates(batch);
     this.inflight = true;
     try {
-      await api.post(`/v1/decks/${encodeURIComponent(this.deckId)}/updates`, { update: toBase64(update), session: this.session });
+      await api.post(`${this.path}/updates`, { update: toBase64(update), session: this.session }, { direct: this.writes });
       this.retryMs = 500;
     } catch (error) {
       const status = (error as { status?: number }).status ?? 0;
-      if (status === 403) {
+      if (status === 403 && !ticketEnded(error)) {
         this.canEdit = false;
         this.queue = [];
         this.emit("denied");
@@ -333,6 +353,11 @@ export class LiveProvider {
         // Keep it; it goes again (merged with anything newer) after a short wait, or with the next sync.
         this.queue.unshift(update);
         this.inflight = false;
+        if ((status === 401 || ticketEnded(error)) && connection === this.connection) {
+          // This connection's ticket or sign-in ended. A new connection gets another, and its first sync sends this.
+          this.lost(false);
+          return;
+        }
         if (status === 0) this.markOfflineSoon();
         setTimeout(() => this.scheduleFlush(0), Math.min((this.retryMs *= 2), 10_000));
         return;
@@ -373,10 +398,10 @@ export class LiveProvider {
   }
 
   private async postPresence() {
-    if (this.destroyed || !this.synced) return;
+    if (this.destroyed || !this.synced || !this.writes) return;
     this.lastPresenceSent = Date.now();
     try {
-      await api.post(`/v1/decks/${encodeURIComponent(this.deckId)}/presence`, { session: this.session, ...this.local });
+      await api.post(`${this.path}/presence`, { session: this.session, ...this.local }, { direct: this.writes });
     } catch {
       // Presence is best effort; the heartbeat sends it again.
     }

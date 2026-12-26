@@ -8,7 +8,8 @@
  * - Sends `/` to the workspace (appConfig.home) when signed in, and a workspace address to the hosted sign-in when not.
  * - A fresh CSP nonce per request and the security headers: script-src 'self' 'nonce-…' 'strict-dynamic' (Next adds the
  *   nonce to its own scripts, the root layout to the theme boot script), img-src for Silicon Accounts and Iris profile
- *   photos (plus EXTRA_IMG_ORIGINS), connect-src 'self' (the browser talks to this site only), frame-ancestors 'none'.
+ *   photos (plus EXTRA_IMG_ORIGINS), connect-src this site and Present's
+ *   backend (live streams and uploads, lib/client/direct.ts), frame-ancestors 'none'.
  *   X-Frame-Options DENY, nosniff, a strict referrer policy, HSTS in production over https.
  */
 import { NextResponse, type NextRequest } from "next/server";
@@ -21,18 +22,18 @@ const isDev = process.env.NODE_ENV === "development";
 
 /**
  * Slides show pictures, video, audio and fonts from anywhere a deck points (an image by URL, a Google font), so those
- * load from any origin; scripts stay nonce-only and the browser still talks to this site only (connect-src). HTML
+ * load from any origin; scripts stay nonce-only and talk only to this site and its backend (connect-src). HTML
  * elements never run in this page: they run in /sandbox/html frames (app/sandbox/html/route.ts), sandboxed to an
  * opaque origin with their own policy.
  */
-function contentSecurityPolicy(nonce: string): string {
+function contentSecurityPolicy(nonce: string, backendUrl: string): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src * data: blob:",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self'",
+    `connect-src 'self' ${new URL(backendUrl).origin}`,
     "media-src * data: blob:",
     "frame-src 'self'",
     "object-src 'none'",
@@ -81,7 +82,7 @@ export async function proxy(request: NextRequest) {
     response = NextResponse.redirect(new URL(`/auth/sign-in?return_to=${encodeURIComponent(here)}`, request.url), 307);
   } else {
     const nonce = btoa(crypto.randomUUID());
-    const csp = contentSecurityPolicy(nonce);
+    const csp = contentSecurityPolicy(nonce, env.backendUrl);
     // The render sees the refreshed (or cleared) session as if the browser had sent it.
     if (state.kind === "fresh" && state.rotated) request.cookies.set(sessionCookieName(), sealSession(state.session));
     if (state.kind === "signed_out" && state.clear) request.cookies.delete(sessionCookieName());
@@ -106,9 +107,9 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Route handlers (the BFF under /api and /auth, the agent files, the icons and the social image) and static files
-      // set their own headers.
-      source: "/((?!api/|auth/|sandbox/|_next/static|_next/image|fonts/|favicon\\.ico|icon|apple-icon|og\\.png|robots\\.txt|sitemap\\.xml|llms\\.txt|manifest\\.webmanifest).*)",
+      // Route handlers (the BFF under /api and /auth, the API's reference pages, the agent files, the icons and the
+      // social image) and static files set their own headers.
+      source: "/((?!api/|auth/|interface-api|openapi\\.json|sandbox/|_next/static|_next/image|fonts/|favicon\\.ico|icon|apple-icon|og\\.png|robots\\.txt|sitemap\\.xml|llms\\.txt|manifest\\.webmanifest).*)",
     },
   ],
 };

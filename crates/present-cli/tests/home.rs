@@ -7,8 +7,8 @@ fn run(profile: &Path, home: Option<&Path>, silicon_home: Option<&Path>, args: &
     command
         .env_remove("SILICON_HOME")
         .env_remove("HOME")
-        .env_remove("PRESENT_API_URL")
-        .env_remove("ACCOUNTS_URL")
+        .env_remove("SILICON_PRESENT_BACKEND_URL")
+        .env_remove("SILICON_ACCOUNTS_BACKEND_URL")
         .env("USERPROFILE", profile);
     if let Some(home) = home {
         command.env("HOME", home);
@@ -65,10 +65,10 @@ fn native_state_can_be_replaced_repeatedly_in_profile_home() {
             profile.path(),
             None,
             None,
-            &["config", "api-url", url, "--json"],
+            &["config", "present-backend-url", url, "--json"],
         );
         let info = run(profile.path(), None, None, &["config", "show", "--json"]);
-        assert_eq!(info["api_url"]["value"], url);
+        assert_eq!(info["present_backend_url"]["value"], url);
     }
     let state = profile.path().join(".present").join("state.json");
     let saved: Value = serde_json::from_slice(&std::fs::read(state).unwrap()).unwrap();

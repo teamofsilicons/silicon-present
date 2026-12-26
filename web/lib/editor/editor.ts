@@ -41,6 +41,7 @@ import {
   type Theme,
 } from "@silicon-present/deck";
 import { api } from "@/lib/client/api";
+import { ticketFor } from "@/lib/client/direct";
 import { ApiError } from "@/lib/errors";
 import { notify, notifyError } from "@/lib/notify";
 import { LiveProvider, LOCAL_ORIGIN } from "@/lib/live/provider";
@@ -804,7 +805,10 @@ export class Editor {
 
   async upload(file: File): Promise<{ id: string; url?: string; contentType?: string } | null> {
     try {
-      const answer = await api.post<{ id: string; url?: string; contentType?: string }>(`/v1/decks/${encodeURIComponent(this.deckId)}/assets`, undefined, {
+      // Straight to the backend (lib/client/direct.ts): a video is larger than this site's server takes.
+      const path = `/v1/decks/${encodeURIComponent(this.deckId)}/assets`;
+      const answer = await api.post<{ id: string; url?: string; contentType?: string }>(path, undefined, {
+        direct: await ticketFor("POST", path),
         raw: file,
         contentType: file.type || "application/octet-stream",
         // The service reads the name from X-Filename; the query copy is for a proxy that does not forward it.

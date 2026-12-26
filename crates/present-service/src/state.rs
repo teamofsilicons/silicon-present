@@ -43,6 +43,7 @@ pub struct Inner {
     pub refreshing: Mutex<HashSet<Uuid>>,
     pub enrolling: Mutex<HashSet<Uuid>>,
     pub ting_notify: Notify,
+    pub tickets: crate::tickets::Tickets,
     /// Key for signed asset URLs handed to the converter.
     pub asset_key: Vec<u8>,
 }
@@ -79,6 +80,7 @@ impl AppState {
             refreshing: Mutex::new(HashSet::new()),
             enrolling: Mutex::new(HashSet::new()),
             ting_notify: Notify::new(),
+            tickets: Default::default(),
             asset_key,
         }))
     }

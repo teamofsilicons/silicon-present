@@ -13,7 +13,7 @@ import type { Account } from "@/lib/present/types";
 import { RecipientPicker, PersonChip, useDelayedText } from "./recipient-picker";
 import styles from "./people.module.css";
 
-export function Contacts() {
+export function Contacts({ tingUrl }: { tingUrl: string }) {
   const cache = useQueryClient();
   const [search, setSearch] = useState("");
   const q = useDelayedText(search);
@@ -193,8 +193,8 @@ export function Contacts() {
         <div className={styles.box}>
           <p>Shares, comments, mentions and ownership transfers arrive in your Ting inbox. You can also register a local webhook in Ting.</p>
           <div className={styles.actions}>
-            <ButtonLink variant="secondary" href="https://ting.teamofsilicons.com/#inbox">Open Ting inbox</ButtonLink>
-            <ButtonLink variant="ghost" href="https://ting.teamofsilicons.com/#connections">Manage optional webhook</ButtonLink>
+            <ButtonLink variant="secondary" href={`${tingUrl}/#inbox`}>Open Ting inbox</ButtonLink>
+            <ButtonLink variant="ghost" href={`${tingUrl}/#connections`}>Manage optional webhook</ButtonLink>
           </div>
         </div>
       </section>

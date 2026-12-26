@@ -16,8 +16,8 @@ use silicon_accounts_client::{AccountsClient, DevicePoll, TokenResponse};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use url::Url;
 
-/// Production Silicon Accounts.
-pub const DEFAULT_ACCOUNTS_URL: &str = "https://accounts.teamofsilicons.com";
+/// Team of Silicons' own Silicon Accounts (its backend).
+pub const DEFAULT_ACCOUNTS_URL: &str = crate::endpoints::ACCOUNTS_BACKEND.address;
 /// Present's app id at Silicon Accounts; also its public `client_id`.
 pub const APP_ID: &str = "present";
 /// How a Silicon gets a short-lived token for Present.
@@ -141,8 +141,8 @@ pub struct SignIn {
 }
 
 impl SignIn {
-    /// Signs in to `app_id` (normally [`APP_ID`]) at `accounts_url` (https, or http on this
-    /// machine). No network call.
+    /// Signs in to `app_id` (normally [`APP_ID`]) at `accounts_url`, an Accounts backend (https, or
+    /// http on this machine). No network call.
     pub fn new(accounts_url: &str, app_id: &str) -> Result<Self> {
         let base = crate::client::parse_base(accounts_url).map_err(|_| {
             Error::invalid(
@@ -169,7 +169,7 @@ impl SignIn {
         })
     }
 
-    /// The Silicon Accounts origin, without a trailing slash.
+    /// The Silicon Accounts backend, without a trailing slash.
     pub fn accounts_url(&self) -> &str {
         self.base.as_str().trim_end_matches('/')
     }
@@ -310,7 +310,7 @@ impl SignIn {
             status: None,
             code: "connection_failed".into(),
             message: format!("Could not reach Silicon Accounts at {}: {e}.", self.accounts_url()),
-            hint: Some("Check the network and ACCOUNTS_URL, then retry.".into()),
+            hint: Some("Check the network and SILICON_ACCOUNTS_BACKEND_URL, then retry.".into()),
         })?;
         let status = resp.status().as_u16();
         if (200..300).contains(&status) {

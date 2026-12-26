@@ -51,13 +51,14 @@ test("a restarted server keeps the browser signed in when it still sends the coo
   assert.ok(address && typeof address !== "string");
   const cookie: StoredSession = {
     v: 1, at: "old", rt: "sar_before_restart", ae: Date.now() - 1, re: Date.now() + 86_400_000, scope: "profile",
+    ab: `http://127.0.0.1:${address.port}`,
     acct: { uuid: "nln", kind: "carbon", id: "c:ada", display_name: "Ada", pfp_url: null, custodian: null },
   };
   const serverProcess = () => new Promise<{ ok: boolean; error?: string; session?: StoredSession }>((resolve, reject) => {
     const script = `import { refreshSession } from './lib/server/tokens.ts'; console.log(JSON.stringify(await refreshSession(${JSON.stringify(cookie)}, {})));`;
     const child = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
       cwd: process.cwd(),
-      env: { ...process.env, ...TEST_ENV, ACCOUNTS_API_URL: `http://127.0.0.1:${address.port}`, REFRESH_STATE_TABLE: "", REFRESH_STATE_PATH: join(dir, "state.sqlite") },
+      env: { ...process.env, ...TEST_ENV, SILICON_ACCOUNTS_BACKEND_URL: `http://127.0.0.1:${address.port}`, REFRESH_STATE_TABLE: "", REFRESH_STATE_PATH: join(dir, "state.sqlite") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let output = "";

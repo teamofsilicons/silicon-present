@@ -22,6 +22,7 @@ pub mod store;
 pub mod tings;
 pub mod ting_sessions;
 pub mod views;
+pub mod tickets;
 pub mod viewers;
 
 use std::sync::Arc;
@@ -56,16 +57,13 @@ pub async fn connect(database_url: &str) -> anyhow::Result<sqlx::PgPool> {
 }
 
 fn accounts_client(cfg: &Config) -> anyhow::Result<AccountsClient> {
-    let loopback = |u: &str| u.contains("://localhost") || u.contains("://127.0.0.1") || u.contains("://[::1]");
-    let insecure = std::env::var("ACCOUNTS_ALLOW_INSECURE_HTTP").map(|v| v == "1" || v == "true").unwrap_or(false) || loopback(&cfg.accounts_api_url);
     AccountsClient::builder()
-        .base_url(cfg.accounts_api_url.clone())
+        .base_url(cfg.accounts_backend_url.clone())
         .timeout(Duration::from_secs(15))
         .user_agent(format!("silicon-present/{}", env!("CARGO_PKG_VERSION")))
-        .allow_insecure_http(insecure)
         .max_retries(1)
         .build()
-        .map_err(|e| anyhow::anyhow!("ACCOUNTS_API_URL `{}` can't be used: {}", cfg.accounts_api_url, e))
+        .map_err(|e| anyhow::anyhow!("The Silicon Accounts address `{}` can't be used: {}", cfg.accounts_backend_url, e))
 }
 
 /// The real adapters: Silicon Accounts, Silicon Ting (when configured) and the converter (when configured).
@@ -75,7 +73,7 @@ pub fn real_deps(cfg: &Config) -> anyhow::Result<Deps> {
     if let Some(url) = &cfg.ting_url { ting_client::api_origin(url)?; }
     let http = reqwest::Client::builder().timeout(cfg.ting_timeout).redirect(reqwest::redirect::Policy::none()).build()?;
     Ok(Deps {
-        verifier: Arc::new(auth::AccountsTokenVerifier::new(client.clone(), &cfg.app_id, &cfg.accounts_url, &cfg.app_secret)),
+        verifier: Arc::new(auth::AccountsTokenVerifier::new(client.clone(), &cfg.app_id, cfg.accounts_issuer.as_deref(), &cfg.app_secret)),
         directory: Arc::new(accounts::AccountsAppDirectory { client: client.clone(), app_id: cfg.app_id.clone(), app_secret: cfg.app_secret.clone() }),
         ting: cfg.ting_url.clone().map(|url| {
             Arc::new(tings::HttpTingSender::new(http.clone(), url, client.clone(), cfg.app_id.clone(), cfg.app_secret.clone(), cfg.ting_app_id.clone()))

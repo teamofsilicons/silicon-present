@@ -14,7 +14,7 @@ Postgres on 5490 (`.dev/pg`, database `present_pages`) and the Silicon Accounts 
 (cd renderer && CONVERTER_PORT=4332 CONVERTER_SECRET=<any secret> ./node_modules/.bin/tsx src/server.ts)
 
 # The Ting stand-in on 4333 (records every ting; the editor's comment tests read it)
-TING_PORT=4333 ACCOUNTS_API_URL=http://127.0.0.1:9741 TING_APP_ID=ting TING_APP_SECRET=<ting's secret> \
+TING_PORT=4333 SILICON_ACCOUNTS_BACKEND_URL=http://127.0.0.1:9741 TING_APP_ID=ting TING_APP_SECRET=<ting's secret> \
   node tools/ting-standin/server.mjs
 
 # The service on 4331. Run a copy of the binary: macOS kills a process whose executable is rewritten, and the
@@ -23,15 +23,16 @@ CARGO_TARGET_DIR=$PWD/target CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 cargo build 
 mkdir -p .dev/pages/bin && cp target/debug/present-service .dev/pages/bin/present-service.new \
   && mv .dev/pages/bin/present-service.new .dev/pages/bin/present-service
 PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5490/present_pages PRESENT_BIND=127.0.0.1:4331 \
-PRESENT_PUBLIC_URL=http://127.0.0.1:4331 PRESENT_WEB_URL=http://127.0.0.1:4330 PRESENT_DATA_DIR=$PWD/.dev/pages \
-ACCOUNTS_URL=http://localhost:9740 ACCOUNTS_API_URL=http://127.0.0.1:9741 PRESENT_APP_SECRET=<present's secret> \
-PRESENT_IRIS_URL=http://127.0.0.1:9745 PRESENT_CONVERTER_URL=http://127.0.0.1:4332 CONVERTER_SECRET=<same secret> \
-PRESENT_TING_URL=http://127.0.0.1:4333 .dev/pages/bin/present-service
+SILICON_PRESENT_BACKEND_URL=http://127.0.0.1:4331 SILICON_PRESENT_URL=http://127.0.0.1:4330 PRESENT_DATA_DIR=$PWD/.dev/pages \
+SILICON_ACCOUNTS_BACKEND_URL=http://127.0.0.1:9741 PRESENT_APP_SECRET=<present's secret> \
+SILICON_IRIS_URL=http://127.0.0.1:9745 PRESENT_CONVERTER_URL=http://127.0.0.1:4332 CONVERTER_SECRET=<same secret> \
+SILICON_TING_BACKEND_URL=http://127.0.0.1:4333 .dev/pages/bin/present-service
 
 # The web on 4330
 cd web
-cp .env.example .env.local   # APP_SECRET from e2e/stack/test-stack.json; APP_API_URL=http://127.0.0.1:4331;
-                             # PUBLIC_URL=http://127.0.0.1:4330; SESSION_SECRET=$(openssl rand -base64 48)
+cp .env.example .env.local   # APP_SECRET from e2e/stack/test-stack.json;
+                             # SILICON_PRESENT_BACKEND_URL=http://127.0.0.1:4331;
+                             # SILICON_PRESENT_URL=http://127.0.0.1:4330; SESSION_SECRET=$(openssl rand -base64 48)
 PORT=4330 pnpm dev
 E2E_PORT=4330 E2E_TING_URL=http://127.0.0.1:4333 pnpm test:e2e   # the kit's, the pages' and the editor's specs
 E2E_PORT=4330 pnpm screens   # PNGs of every page at 1440 and 390 into screens/ (and screens/top/ for the first screen)
@@ -54,7 +55,8 @@ results folder, the signed-in Carbons (`test-results/.auth-<port>`) and the `nex
 | `/decks/[id]/history` | versions, events between them, open read-only, compare, restore whole/slide/element, undo one account, name, new deck from a version |
 | `/decks/[id]/present` | present mode (public decks open signed out) |
 | `/decks/[id]/presenter` | presenter view: notes, current and next slide, timer, follow link; in step with present mode over a BroadcastChannel |
-| `/p/[presentation]` | follow a presentation live (SSE through the proxy; public decks signed out) |
+| `/p/[presentation]` | follow a presentation live (streamed from the backend; public decks signed out) |
+| `/interface-api`, `/openapi.json` | the API's guide for other frontends |
 | `/sandbox/html` | the page every HTML element of a slide runs in (see below) |
 | `/sandbox/html-edit` | the page an HTML element is edited inside in the editor: its html/css without its JS (see below) |
 
@@ -115,7 +117,7 @@ The template every Silicon app's web frontend is built from. Copy it into an app
 - **Sign-in with Silicon Accounts as a BFF**: the hosted sign-in with PKCE, the code exchanged with the app secret on
   the server, the session sealed in one httpOnly cookie, single-flight refresh, sign-out that revokes. The browser never
   holds a token.
-- **A proxy to the app's own service**: `/api/*` reaches `APP_API_URL` with `Authorization: Bearer`, and Server
+- **A proxy to the app's own service**: `/api/*` reaches the backend with `Authorization: Bearer`, and Server
   Components call it with `apiFetch()`.
 - **Public pages**: a server-rendered landing page, `robots.txt`, `sitemap.xml`, the manifest, `llms.txt`, icons and an
   Open Graph image, all built from the config.
@@ -168,35 +170,39 @@ route answers the same words until it is fixed. Secrets are never echoed.
 | --- | --- | --- |
 | `APP_ID` | no (defaults to `appConfig.appId`) | The app's Silicon Accounts `app_id`. |
 | `APP_SECRET` | yes | The app secret (`sa_app_…`). Server only: the code exchange, refresh and revoke send it with HTTP Basic. |
-| `ACCOUNTS_URL` | yes | The public origin of Silicon Accounts (`https://accounts.teamofsilicons.com`; a local stack `http://localhost:9590`): the hosted sign-in, and the issuer of every token. |
-| `ACCOUNTS_API_URL` | no (defaults to `ACCOUNTS_URL`) | Where this server reaches the Accounts API (a private address next to it, or the local stack's `http://127.0.0.1:9589`). |
-| `APP_API_URL` | yes | The app's own service. `/api/*` and `apiFetch()` call it with the bearer token. May carry a path prefix. |
 | `SESSION_SECRET` | yes | At least 32 bytes of randomness (`openssl rand -base64 48`). Seals the cookies; changing it signs everyone out. |
-| `PUBLIC_URL` | yes | This site's origin. The redirect URI registered at Silicon Accounts is exactly `{PUBLIC_URL}/auth/callback`. |
+| `SILICON_PRESENT_URL` | no | This site's origin. The redirect URI registered at Silicon Accounts is exactly `{this}/auth/callback`. |
+| `SILICON_PRESENT_BACKEND_URL` | no | The backend. This server calls it with the bearer token, and pages open live streams and upload files there with a ticket, so the browser must reach it too. |
+| `SILICON_ACCOUNTS_BACKEND_URL` | no | Silicon Accounts, server to server. For your own Accounts set only this one: its sign-in page and issuer come from its `/.well-known/openid-configuration`. |
+| `SILICON_ACCOUNTS_URL` | no | The hosted sign-in's origin, if your Accounts should not name it itself. |
+| `SILICON_TING_URL`, `SILICON_ORGANIZATIONS_URL`, `SILICON_APPS_URL` | no | Other apps' pages this site links to. |
 | `EXTRA_IMG_ORIGINS` | no | More origins images may load from (the local stack's mock Iris, `http://127.0.0.1:9594`). |
 | `EXTRA_ORIGINS` | no | More origins allowed to send state-changing requests (another domain of this same site). |
 
-Production (`NODE_ENV=production`) requires https for `ACCOUNTS_URL` and `PUBLIC_URL` outside `localhost` and
-`127.0.0.1`; over https the cookies are `Secure` and `__Host-` prefixed.
+An address that isn't set is Team of Silicons' own (`lib/endpoints.ts`, the one file that spells them out). Backends must
+be https, except on this machine; over https the cookies are `Secure` and `__Host-` prefixed.
 
 ## How it works
 
 ```
-browser ──── same origin only ────▶ this Next server ──── Basic app_id:app_secret ────▶ Silicon Accounts
+browser ──── cookie: same origin ──▶ this Next server ──── Basic app_id:app_secret ────▶ Silicon Accounts
    │  sealed httpOnly cookie          │  /auth/*: PKCE, exchange, refresh, revoke          (token, revoke)
    │  (never a token)                 │
-   │                                  └── Authorization: Bearer <access token> ─────────▶ the app's service
-   └── /auth/sign-in ──▶ {ACCOUNTS_URL}/authorize (the hosted pages) ──▶ /auth/callback       (APP_API_URL)
+   │                                  └── Authorization: Bearer <access token> ─────────▶ the backend
+   │                                                                                             ▲
+   ├── live streams, live edits, uploads: a short-lived ticket, no cookie, no token ─────────────┘
+   └── /auth/sign-in ──▶ the hosted sign-in's /authorize ──▶ /auth/callback
 ```
 
 | Path | What it does |
 | --- | --- |
-| `/auth/sign-in?return_to=/x` | A fresh `state` and PKCE verifier are sealed into a 10-minute cookie (`<app_id>_signin`, up to three at once, for three tabs) and the browser goes to `{ACCOUNTS_URL}/authorize?app_id&redirect_uri&response_type=code&scope&state&code_challenge&code_challenge_method=S256`. A request on another host than `PUBLIC_URL`'s goes there first, so the cookie lives where the callback lands. `prompt=login\|select_account` and `intent=signup` pass through. |
-| `/auth/callback` | The `state` must be one this browser started. The code is exchanged at `POST {ACCOUNTS_API_URL}/v1/oauth/token` with the verifier and the app's credentials; the tokens and the account go into the session cookie; a sign-in it replaces is revoked. Failures land on `/sign-in?error=<code>` with fixed words (never the address's `error_description`); `access_denied` gets a friendly page. |
+| `/auth/sign-in?return_to=/x` | A fresh `state` and PKCE verifier are sealed into a 10-minute cookie (`<app_id>_signin`, up to three at once, for three tabs) and the browser goes to the hosted sign-in's `/authorize?app_id&redirect_uri&response_type=code&scope&state&code_challenge&code_challenge_method=S256`. A request on another host than `SILICON_PRESENT_URL`'s goes there first, so the cookie lives where the callback lands. `prompt=login\|select_account` and `intent=signup` pass through. |
+| `/auth/callback` | The `state` must be one this browser started. The code is exchanged at `POST {Accounts backend}/v1/oauth/token` with the verifier and the app's credentials; the tokens and the account go into the session cookie; a sign-in it replaces is revoked. Failures land on `/sign-in?error=<code>` with fixed words (never the address's `error_description`); `access_denied` gets a friendly page. |
 | `/auth/sign-out` (POST) | Revokes the refresh token (`POST /v1/oauth/revoke`) and clears the cookie. A fetch gets 204; a form post goes to `/sign-in?signed_out=1`. |
 | `/auth/session` | `{signed_in, account, expires_at}` from the cookie alone: no call to Accounts, never a token. |
 | `/auth/refresh` | POST: the browser's session keeper refreshes when under 5 minutes are left (and only then). GET `?return_to=`: for a Server Component that found the token expired. |
-| `/api/*` | The proxy to `APP_API_URL` (below). |
+| `/api/*` | The proxy to the backend (below). |
+| `/api/ticket` (POST) | A ticket for one live stream or upload to the backend (below). |
 | everything else | the pages; `proxy.ts` runs first |
 
 **The session** (`<app_id>_session`, `__Host-<app_id>_session` over https): httpOnly, SameSite=Lax, sealed with
@@ -219,7 +225,7 @@ Several server instances share no memory: on Vercel and behind load balancers th
 refreshes from happening. A browser that sleeps through the refresh window refreshes on its first request back.
 
 **The API proxy** (`app/api/[...path]/route.ts`, `lib/server/forward.ts`): `/api/v1/items?q=x` reaches
-`{APP_API_URL}/v1/items?q=x` with the method, the query and the body streamed as sent. Request headers passed on:
+`{backend}/v1/items?q=x` with the method, the query and the body streamed as sent. Request headers passed on:
 `accept`, `accept-language`, `content-type`, `content-length`, `if-match`, `if-none-match`, `if-modified-since`,
 `if-unmodified-since`, `range`, `idempotency-key`, `x-request-id`, the client's address (`X-Forwarded-For`) and user
 agent, plus `appConfig.api.forwardHeaders`; never cookies or the browser's own `Authorization`. Answers come back
@@ -229,12 +235,18 @@ streamed with `content-type`, `content-disposition`, `content-language`, `conten
 `invalid_path`. A 401 from the service clears the session and answers 401, and the browser sends the Carbon to
 `/sign-in?reason=session_ended`.
 
+**Straight to the backend** (`lib/client/direct.ts`, `app/api/ticket/route.ts`): live streams, live edits, presence and
+uploads skip this server, so no function stays open for a stream and no upload meets its size limit. The page asks
+`POST /api/ticket {method, path}`; this server asks the backend with the access token and returns the ticket and the
+backend's address. Each stream or upload uses a new ticket, and a stream that ends asks for another. The access token
+never reaches the page. `docs/architecture.md` ("Browser tickets") has the backend's side.
+
 **Same-origin guard (CSRF).** Every state-changing request to `/api/*`, `/auth/sign-out` and `/auth/refresh` must carry
-an `Origin` of this site (`PUBLIC_URL`, `EXTRA_ORIGINS`, and in development its `localhost`/`127.0.0.1` twin) and, when
+an `Origin` of this site (`SILICON_PRESENT_URL`, `EXTRA_ORIGINS`, and in development its `localhost`/`127.0.0.1` twin) and, when
 the browser sends it, `Sec-Fetch-Site: same-origin`; otherwise 403 `cross_site_request`.
 
-**Pages' headers** (`proxy.ts`): a nonce CSP (`script-src 'self' 'nonce-…' 'strict-dynamic'`, `img-src 'self' data: blob:`
-plus `ACCOUNTS_URL`, `https://iris.teamofsilicons.com` and `EXTRA_IMG_ORIGINS` for profile photos, `connect-src 'self'`,
+**Pages' headers** (`proxy.ts`): a nonce CSP (`script-src 'self' 'nonce-…' 'strict-dynamic'`, `img-src * data: blob:`, since
+slides and profile photos come from anywhere, `connect-src 'self'` plus the backend,
 `frame-ancestors 'none'`, `form-action 'self'`, `base-uri 'none'`), `X-Frame-Options: DENY`, nosniff, a strict referrer
 policy, a Permissions-Policy, and HSTS in production over https. The root layout gives the theme boot script the nonce.
 `/` sends a signed-in browser to `appConfig.home`, and a workspace address sends a signed-out one to the hosted sign-in.
@@ -306,8 +318,12 @@ settings with switches and sharing.
 
 ## Deploying
 
-- **Vercel**: import `web/` as the project root, set the environment variables for Production (and Preview, with a
-  `PUBLIC_URL` whose `/auth/callback` is registered), deploy. Nothing else is needed.
+- **Vercel** (production): root directory `web`, with "Include files outside the root directory" on (the build reads
+  `packages/` and `docs/`), Node 24. Set `APP_SECRET`, `SESSION_SECRET`, `REFRESH_STATE_TABLE`, `REFRESH_STATE_REGION` and
+  `REFRESH_STATE_ROLE_ARN` (*Durable browser sessions*); the addresses need nothing for `present.teamofsilicons.com`. A
+  preview needs a `SILICON_PRESENT_URL` whose `/auth/callback` is registered, and a backend whose own
+  `SILICON_PRESENT_URL` is that same address: tickets work only from there. Functions run up to 300 s. `/api/*`
+  takes bodies up to 4.5 MB there, which is why uploads go straight to the backend.
 - **Self-hosted**: `NEXT_OUTPUT=standalone pnpm build`, then run `.next/standalone/server.js` with `.next/static` and
   `public/` beside it, behind a TLS proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto`.
 - Every route renders per request (the nonce CSP needs it), except the icons and the Open Graph image, which are drawn

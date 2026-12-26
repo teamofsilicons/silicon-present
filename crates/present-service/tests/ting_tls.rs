@@ -8,10 +8,9 @@ async fn real_adapters_initialize_websocket_tls() {
     let cfg = Config::from_lookup(|key| {
         Some(match key {
             "PRESENT_DATABASE_URL" => "postgres://localhost/present",
-            "PRESENT_PUBLIC_URL" => "http://127.0.0.1:4321",
-            "PRESENT_WEB_URL" => "http://127.0.0.1:4320",
+            "SILICON_PRESENT_BACKEND_URL" => "http://127.0.0.1:4321",
+            "SILICON_PRESENT_URL" => "http://127.0.0.1:4320",
             "PRESENT_DATA_DIR" => "/tmp/present-ting-tls",
-            "ACCOUNTS_URL" => "https://accounts.teamofsilicons.com",
             "PRESENT_APP_SECRET" => "sa_app_test_unused",
             _ => return None,
         }.to_owned())

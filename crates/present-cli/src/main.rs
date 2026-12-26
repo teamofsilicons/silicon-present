@@ -38,7 +38,7 @@ use silicon_present_client::RenderOptions;
 async fn main() {
     let cli = Cli::parse();
     let json = cli.json;
-    let result = match Ctx::new(cli.json, cli.api_url.clone(), cli.accounts_url.clone()) {
+    let result = match Ctx::new(cli.json, cli.present_backend_url.clone(), cli.accounts_backend_url.clone()) {
         Ok(mut ctx) => {
             ctx.dangerously_use_em_dash = cli.dangerously_use_em_dash;
             ctx.dangerously_add_long_text = cli.dangerously_add_long_text;

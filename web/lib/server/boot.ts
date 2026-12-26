@@ -5,10 +5,20 @@
  */
 import { EnvError, readEnv } from "./env";
 
+/** On Vercel no file outlives a request, so sign-ins need the shared table (lib/server/refresh-store.ts). */
+export function storageProblems(source: Record<string, string | undefined> = process.env): string[] {
+  if (!source.VERCEL) return [];
+  return ["REFRESH_STATE_TABLE", "REFRESH_STATE_REGION"]
+    .filter(name => !source[name]?.trim())
+    .map(name => `${name} is not set. On Vercel, sign-ins are kept in a DynamoDB table: set REFRESH_STATE_TABLE, REFRESH_STATE_REGION and REFRESH_STATE_ROLE_ARN.`);
+}
+
 export function checkAtBoot(): void {
   try {
     const env = readEnv();
-    console.log(`${env.appId}: ${env.publicUrl} signs Carbons in on ${env.accountsUrl} and calls its service at ${env.appApiUrl}`);
+    const storage = storageProblems();
+    if (storage.length) throw new EnvError(storage);
+    console.log(`${env.appId}: ${env.publicUrl} signs Carbons in with ${env.accountsBackendUrl} and calls its service at ${env.backendUrl}`);
   } catch (error) {
     if (!(error instanceof EnvError)) throw error;
     console.error(`\n${error.message}\n`);

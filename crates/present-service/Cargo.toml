@@ -10,6 +10,7 @@ publish = false
 present-deck.workspace = true
 yrs.workspace = true
 silicon-accounts-client.workspace = true
+silicon-present-client = { path = "../silicon-present-client" }
 silicon-ting-client = "0.4.0"
 async-stream = "0.3.6"
 axum.workspace = true

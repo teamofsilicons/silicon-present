@@ -9,7 +9,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
-import { allowedOrigins, secureCookies, serverEnv } from "./env";
+import { accountsMark, allowedOrigins, secureCookies, serverEnv } from "./env";
 import type { SessionAccount } from "../account";
 import { seal, unseal } from "./seal";
 
@@ -24,6 +24,8 @@ export interface StoredSession {
   v: 1;
   /** Durable server session identity; absent on cookies issued before recovery support. */
   sid?: string;
+  /** The Accounts backend that made this sign-in; absent for Team of Silicons' own (lib/server/env.ts accountsMark). */
+  ab?: string;
   /** Access token (an EdDSA JWT, aud = this app, 30 minutes). */
   at: string;
   /** Refresh token (sar_…, rotates on every use). */
@@ -84,6 +86,8 @@ export function sessionFromCookie(cookie: string | undefined | null, now = Date.
   if (!value || value.v !== 1 || typeof value.at !== "string" || typeof value.rt !== "string" || typeof value.ae !== "number") return null;
   if (typeof value.re !== "number" || value.re <= now) return null;
   if (!value.acct || typeof value.acct.uuid !== "string") return null;
+  // Made by another Accounts (the address changed since): sign in again; its tokens never go to this one.
+  if (value.ab !== accountsMark()) return null;
   return value;
 }
 

@@ -30,13 +30,12 @@ async fn real_accounts_tokens_lookups_and_ting_delivery() {
     }
     let stack: Value = serde_json::from_str(&std::fs::read_to_string(repo().join("e2e/stack/test-stack.json")).unwrap()).unwrap();
     let api = stack["accounts_api_url"].as_str().unwrap().to_string();
-    let issuer = stack["accounts_public_url"].as_str().unwrap().to_string();
     // Ting stand-in on the service-tests lane, checking proofs with the seeded ting app.
     let _ting = Kill(
         Command::new("node")
             .arg(repo().join("tools/ting-standin/server.mjs"))
             .env("TING_PORT", "4363")
-            .env("ACCOUNTS_API_URL", &api)
+            .env("SILICON_ACCOUNTS_BACKEND_URL", &api)
             .env("TING_APP_SECRET", stack["apps"]["ting"]["app_secret"].as_str().unwrap())
             .stdout(Stdio::null())
             .spawn()
@@ -71,14 +70,13 @@ async fn real_accounts_tokens_lookups_and_ting_delivery() {
     let url = format!("http://{}", listener.local_addr().unwrap());
     let env: HashMap<&str, String> = [
         ("PRESENT_DATABASE_URL", format!("postgres://present@127.0.0.1:5490/{db}")),
-        ("PRESENT_PUBLIC_URL", url.clone()),
-        ("PRESENT_WEB_URL", "http://127.0.0.1:4320".into()),
+        ("SILICON_PRESENT_BACKEND_URL", url.clone()),
+        ("SILICON_PRESENT_URL", "http://127.0.0.1:4320".into()),
         ("PRESENT_DATA_DIR", data.display().to_string()),
-        ("ACCOUNTS_URL", issuer),
-        ("ACCOUNTS_API_URL", api),
+        ("SILICON_ACCOUNTS_BACKEND_URL", api),
         ("PRESENT_APP_SECRET", stack["apps"]["present"]["app_secret"].as_str().unwrap().into()),
-        ("PRESENT_TING_URL", "http://127.0.0.1:4363".into()),
-        ("PRESENT_IRIS_URL", stack["mock_iris_url"].as_str().unwrap().into()),
+        ("SILICON_TING_BACKEND_URL", "http://127.0.0.1:4363".into()),
+        ("SILICON_IRIS_URL", stack["mock_iris_url"].as_str().unwrap().into()),
     ]
     .into();
     let cfg = present_service::Config::from_lookup(|k| env.get(k).cloned()).unwrap();

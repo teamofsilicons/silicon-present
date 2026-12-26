@@ -142,7 +142,7 @@ export function GroupSharing({ kind, id, editable }: { kind: ResourceKind; id: s
   );
 }
 
-export function OrganizationSettings() {
+export function OrganizationSettings({ organizationsUrl }: { organizationsUrl: string }) {
   const ctx = useOrganizations();
   const [selected, setSelected] = useState("");
   const org = ctx.data?.organizations.find((o) => o.org_id === selected) ?? ctx.data?.organizations[0];
@@ -173,7 +173,7 @@ export function OrganizationSettings() {
       <OrganizationDetail key={org.org_id} org={org} />
       <div className={styles.actions}>
         {chooseAccount}
-        <ButtonLink variant="ghost" href="https://organizations.teamofsilicons.com/">Open Silicon Organizations</ButtonLink>
+        <ButtonLink variant="ghost" href={organizationsUrl}>Open Silicon Organizations</ButtonLink>
       </div>
     </>
   );

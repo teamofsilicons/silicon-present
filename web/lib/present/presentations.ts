@@ -23,7 +23,7 @@ export async function stopPresentation(id: string): Promise<void> {
 }
 
 /** The server-sent events a follower reads (`state`, `ended`), through the proxy. */
-export const presentationLiveUrl = (id: string) => `/api/v1/presentations/${encodeURIComponent(id)}/live`;
+export const presentationLivePath = (id: string) => `/v1/presentations/${encodeURIComponent(id)}/live`;
 
 /** The follow link on this site (the service's followUrl may point at its own origin). */
 export const followPath = (id: string) => `/p/${encodeURIComponent(id)}`;

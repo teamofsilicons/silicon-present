@@ -9,7 +9,7 @@
 //                            with the first id; the same key with different content → 409 idempotency_conflict.
 //                            Unknown fields → 400; over 256 KiB → 413.
 //
-// Proofs are checked with POST {ACCOUNTS_API_URL}/v1/proofs/verify using the `ting` app's credentials
+// Proofs are checked with POST {SILICON_ACCOUNTS_BACKEND_URL}/v1/proofs/verify using the `ting` app's credentials
 // (TING_APP_ID / TING_APP_SECRET). With TING_VERIFY=off proofs are accepted without checking (unit tests).
 //
 // For tests:
@@ -19,7 +19,7 @@
 //   POST   /_fail { "count": N, "status": 503 } the next N calls to /v1/tings fail with that status
 //   GET    /health
 //
-// Env: TING_PORT (default 4323), TING_HOST (127.0.0.1), ACCOUNTS_API_URL, TING_APP_ID (ting), TING_APP_SECRET,
+// Env: TING_PORT (default 4323), TING_HOST (127.0.0.1), SILICON_ACCOUNTS_BACKEND_URL, TING_APP_ID (ting), TING_APP_SECRET,
 // TING_VERIFY (on). Run pnpm install, then node tools/ting-standin/server.mjs.
 
 import http from "node:http";
@@ -29,7 +29,7 @@ import Ajv from "ajv";
 
 const PORT = Number(process.env.TING_PORT ?? 4323);
 const HOST = process.env.TING_HOST ?? "127.0.0.1";
-const ACCOUNTS = (process.env.ACCOUNTS_API_URL ?? "http://127.0.0.1:9741").replace(/\/$/, "");
+const ACCOUNTS = (process.env.SILICON_ACCOUNTS_BACKEND_URL ?? "http://127.0.0.1:9741").replace(/\/$/, "");
 const APP_ID = process.env.TING_APP_ID ?? "ting";
 const APP_SECRET = process.env.TING_APP_SECRET ?? "";
 const VERIFY = (process.env.TING_VERIFY ?? "on") !== "off";

@@ -46,12 +46,12 @@ function AccountRow({ account, accountsUrl, place, onSignOut, signingOut }: { ac
 
 export interface AppShellProps {
   account: SessionAccount;
-  /** Silicon Accounts' public origin: "Your account" opens it. */
-  accountsUrl: string;
+  /** Where the shell's links go (lib/server/site.ts): "Your account" opens Silicon Accounts. */
+  links: { accounts: string; docs: string; store: string };
   children: ReactNode;
 }
 
-export function AppShell({ account, accountsUrl, children }: AppShellProps) {
+export function AppShell({ account, links, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { signOut, pending } = useSignOut();
@@ -68,11 +68,11 @@ export function AppShell({ account, accountsUrl, children }: AppShellProps) {
     const open = (url: string) => () => void window.open(url, "_blank", "noopener");
     return [
       ...appConfig.nav.map(item => ({ id: `go.${item.href}`, label: item.label, group: "Go to", icon: <item.icon {...icon} />, keywords: item.keywords, run: () => router.push(item.href) })),
-      { id: "go.docs", label: `${appConfig.name} docs`, description: "Opens in a new tab", group: "Go to", icon: <BookOpen {...icon} />, keywords: ["docs", "help", "guide"], run: open(appConfig.links.docs) },
-      { id: "go.account", label: "Your account", description: "Silicon Accounts, in a new tab", group: "Go to", icon: <CircleUserRound {...icon} />, keywords: ["account", "profile", "photo"], run: open(accountsUrl) },
+      { id: "go.docs", label: `${appConfig.name} docs`, description: "Opens in a new tab", group: "Go to", icon: <BookOpen {...icon} />, keywords: ["docs", "help", "guide"], run: open(links.docs) },
+      { id: "go.account", label: "Your account", description: "Silicon Accounts, in a new tab", group: "Go to", icon: <CircleUserRound {...icon} />, keywords: ["account", "profile", "photo"], run: open(links.accounts) },
       { id: "account.signout", label: "Sign out", description: `Sign this browser out of ${appConfig.name}`, group: "Account", icon: <LogOut {...icon} />, keywords: ["logout", "log out", "sign out"], run: () => void signOut().catch(failure => notifyError(failure, "Could not sign out")) },
     ];
-  }, [router, accountsUrl, signOut]);
+  }, [router, links.docs, links.accounts, signOut]);
   const commands = [...pageCommands, ...shellCommands];
 
   return (
@@ -89,11 +89,11 @@ export function AppShell({ account, accountsUrl, children }: AppShellProps) {
         </NavList>
       }
       account={place => (
-        <AccountRow account={account} accountsUrl={accountsUrl} place={place} signingOut={pending} onSignOut={() => void signOut().catch(failure => notifyError(failure, "Could not sign out"))} />
+        <AccountRow account={account} accountsUrl={links.accounts} place={place} signingOut={pending} onSignOut={() => void signOut().catch(failure => notifyError(failure, "Could not sign out"))} />
       )}
       links={<>
-        <ButtonLink href={appConfig.links.docs} variant="soft" size="xs" target="_blank" rel="noopener">Docs</ButtonLink>
-        <ButtonLink href={appConfig.links.store} variant="soft" size="xs" target="_blank" rel="noopener">Silicon Apps</ButtonLink>
+        <ButtonLink href={links.docs} variant="soft" size="xs" target="_blank" rel="noopener">Docs</ButtonLink>
+        <ButtonLink href={links.store} variant="soft" size="xs" target="_blank" rel="noopener">Silicon Apps</ButtonLink>
       </>}
       commands={commands}
       onCommand={item => commands.find(entry => entry.id === item.id)?.run()}

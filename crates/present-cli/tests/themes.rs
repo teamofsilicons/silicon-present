@@ -19,7 +19,7 @@ async fn cli(home: &Path, args: &[&str]) -> (bool, Value) {
     let home = home.to_owned();
     let args: Vec<_> = args.iter().map(|a| a.to_string()).collect();
     let out = tokio::task::spawn_blocking(move || {
-        Command::new(env!("CARGO_BIN_EXE_present")).env("SILICON_HOME", home).env_remove("PRESENT_API_URL").env_remove("ACCOUNTS_URL").arg("--json").args(args).output().unwrap()
+        Command::new(env!("CARGO_BIN_EXE_present")).env("SILICON_HOME", home).env_remove("SILICON_PRESENT_BACKEND_URL").env_remove("SILICON_ACCOUNTS_BACKEND_URL").arg("--json").args(args).output().unwrap()
     })
     .await
     .unwrap();
