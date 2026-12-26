@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use sqlx::PgPool;
 use tokio::sync::{Mutex, Notify, broadcast};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::accounts::AccountsDirectory;
@@ -46,6 +47,9 @@ pub struct Inner {
     pub tickets: crate::tickets::Tickets,
     /// Key for signed asset URLs handed to the converter.
     pub asset_key: Vec<u8>,
+    /// Cancelled once, when this copy is told to stop (SIGTERM). Event streams end, workers finish their current item
+    /// and take nothing new, and /readyz answers 503.
+    pub stopping: CancellationToken,
 }
 
 #[derive(Clone)]
@@ -82,6 +86,7 @@ impl AppState {
             ting_notify: Notify::new(),
             tickets: Default::default(),
             asset_key,
+            stopping: CancellationToken::new(),
         }))
     }
 
