@@ -45,10 +45,11 @@ mentions, such as those of deleted decks, are only counted.
 ## Trying two copies on your own computer
 
 ```sh
-deploy/pods/two-copies.sh
+deploy/pods/test.sh          # builds the image and tests it
+deploy/pods/test.sh IMAGE    # tests an image that is there already
 ```
 
-It needs only Docker. It builds the image, starts Postgres, an S3 server and small stand-ins for Accounts and Postmark, and then two copies with a
+It needs only Docker. It starts Postgres 18, an S3 server and small stand-ins for Accounts and Postmark, and then two copies with a
 read-only disk, no rights and 256 MB of memory. It checks all five points of the two copies test, a 512 MB file, and `move-data`. How
 merged typing survives a copy that dies in the middle is a Rust test: `crates/present-service/tests/two_copies.rs`.
 

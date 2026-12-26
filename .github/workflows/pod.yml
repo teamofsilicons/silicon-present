@@ -13,6 +13,11 @@ concurrency:
   group: pod-${{ github.ref }}
   cancel-in-progress: true
 
+# With "bash" a failure in front of `| tee` counts too.
+defaults:
+  run:
+    shell: bash
+
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
@@ -26,7 +31,7 @@ jobs:
     services:
       # The tests expect the development database of scripts/dev-db.sh: port 5490, role `present`, no password.
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: present
           POSTGRES_HOST_AUTH_METHOD: trust
@@ -41,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.101.0"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -52,20 +57,32 @@ jobs:
           npm install --global pnpm@10.33.0
           pnpm install --frozen-lockfile --ignore-scripts
       - name: Backend tests
-        run: cargo test -p present-service --locked --no-fail-fast
+        run: cargo test -p present-service --locked --no-fail-fast 2>&1 | tee /tmp/log
       - name: Reconnecting in the website
         if: ${{ !cancelled() }}
-        run: pnpm --filter @silicon-present/web exec tsx --test tests/reconnect-pause.test.ts tests/library-events.test.ts
+        run: pnpm --filter @silicon-present/web exec tsx --test tests/reconnect-pause.test.ts tests/library-events.test.ts 2>&1 | tee -a /tmp/log
+      # GitHub shows this next to the job, so nobody has to open its log.
+      - name: Say why it failed
+        if: ${{ failure() }}
+        run: |
+          why=$({ grep -aE -A4 'panicked at|^error|FAILED' /tmp/log | tail -n 40; echo ...; tail -n 12 /tmp/log; } | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
+          echo "::error::$why"
 
   image:
-    name: Two copies of the image
+    name: The image, as two copies
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: deploy/pods/two-copies.sh
+      - run: deploy/pods/test.sh 2>&1 | tee /tmp/log
+      # GitHub shows this next to the job, so nobody has to open its log.
+      - name: Say why it failed
+        if: ${{ failure() }}
+        run: |
+          why=$({ grep -aE -A4 'panicked at|^error|FAILED' /tmp/log | tail -n 40; echo ...; tail -n 12 /tmp/log; } | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
+          echo "::error::$why"
 
   # After the backend tests, so that this repository never uses more than two machines at once.
   converter:
@@ -78,4 +95,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: deploy/converter/check.sh
+      - run: deploy/converter/check.sh 2>&1 | tee /tmp/log
+      # GitHub shows this next to the job, so nobody has to open its log.
+      - name: Say why it failed
+        if: ${{ failure() }}
+        run: |
+          why=$({ grep -aE -A4 'panicked at|^error|FAILED' /tmp/log | tail -n 40; echo ...; tail -n 12 /tmp/log; } | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
+          echo "::error::$why"

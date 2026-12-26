@@ -4,10 +4,11 @@
 # after a failure; nothing gets a port on this computer. See deploy/pods/README.md.
 #
 #   deploy/pods/two-copies.sh           build the image and test it
-#   IMAGE=name deploy/pods/two-copies.sh  test an image that is there already
+#   deploy/pods/two-copies.sh IMAGE     test an image that is there already
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 P=present-pods
+IMAGE=${1:-${IMAGE:-}}
 ALL=("$P-one" "$P-two" "$P-old" "$P-job" "$P-s3" "$P-pg" "$P-net")
 
 cleanup() {
@@ -26,10 +27,10 @@ trap 'exit 130' INT TERM
 docker rm -fv "${ALL[@]}" >/dev/null 2>&1 || true
 docker volume rm "$P-old" >/dev/null 2>&1 || true
 
-if [ -z "${IMAGE:-}" ]; then
+if [ -z "$IMAGE" ]; then
   IMAGE=$P-image
   echo "== build"
-  docker build -q -t "$IMAGE" . >/dev/null
+  built=$(docker build --progress=plain -t "$IMAGE" . 2>&1) || { tail -n 25 <<<"$built"; exit 1; }
 fi
 
 echo "== start"
@@ -40,7 +41,7 @@ docker cp deploy/pods/two-copies "$P-net:/test" >/dev/null 2>&1
 docker start "$P-net" >/dev/null
 net=(--network "container:$P-net")
 check() { docker exec "$P-net" node /test/checks.mjs "$@"; }
-docker run -d --name "$P-pg" "${net[@]}" -e POSTGRES_USER=present -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine >/dev/null
+docker run -d --name "$P-pg" "${net[@]}" -e POSTGRES_USER=present -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine >/dev/null
 docker run -d --name "$P-s3" "${net[@]}" adobe/s3mock:latest >/dev/null
 for _ in $(seq 60); do docker exec "$P-pg" pg_isready -q -h 127.0.0.1 -U present && break; sleep 1; done
 docker exec "$P-pg" createdb -h 127.0.0.1 -U present old

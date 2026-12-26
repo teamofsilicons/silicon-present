@@ -2,7 +2,7 @@
 # the repository: docker build -f deploy/converter/Dockerfile .
 # LibreOffice is missing on purpose until it can run in a box of its own here: bubblewrap, which today's server uses, is refused
 # in a normal container. Without it the converter answers 501 for .ppt, .odp and .key, and never opens them unprotected.
-FROM node:24-bookworm-slim
+FROM node:24-trixie-slim
 WORKDIR /app
 ENV PLAYWRIGHT_BROWSERS_PATH=/browsers
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

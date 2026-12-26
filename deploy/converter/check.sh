@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 P=present-converter-check
+IMAGE=${1:-${IMAGE:-}}
 cleanup() {
   status=$?
   trap - EXIT
@@ -14,10 +15,10 @@ cleanup() {
 }
 trap cleanup EXIT
 docker rm -fv "$P" "$P-client" >/dev/null 2>&1 || true
-if [ -z "${IMAGE:-}" ]; then
+if [ -z "$IMAGE" ]; then
   IMAGE=$P-image
   echo "== build"
-  docker build -q -f deploy/converter/Dockerfile -t "$IMAGE" . >/dev/null
+  built=$(docker build --progress=plain -f deploy/converter/Dockerfile -t "$IMAGE" . 2>&1) || { tail -n 25 <<<"$built"; exit 1; }
 fi
 docker run -d --name "$P" --read-only --tmpfs /tmp:size=1g,mode=1777 --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges \
   --memory 2g --memory-swap 2g -e CONVERTER_SECRET=test "$IMAGE" >/dev/null
