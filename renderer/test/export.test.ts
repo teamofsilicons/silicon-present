@@ -11,7 +11,7 @@ import JSZip from "jszip";
 import { chromium, type Browser } from "playwright";
 import { normalizeDeck } from "@silicon-present/deck";
 import type { ChartElement, DeckJson, ShapeElement, TableElement, TextElement } from "@silicon-present/deck";
-import { HAVE } from "../src/config";
+import { HAVE, PDFINFO, PDFTOTEXT } from "../src/config";
 import { type Converter, ASSET_FILES, deckText, exportDeck, fixture, importThrough, jpgSize, plain, pngSize, startAssetServer, startConverter } from "./helpers";
 
 let c: Converter;
@@ -115,10 +115,10 @@ test("pdf: one page per slide that isn't skipped, at the deck's size, with real 
   assert.equal(r.type, "application/pdf");
   const file = join(tmp, "deck.pdf");
   writeFileSync(file, r.data);
-  const info = execFileSync("/opt/homebrew/bin/pdfinfo", [file]).toString();
+  const info = execFileSync(PDFINFO, [file]).toString();
   assert.match(info, /Pages:\s+4/);
   assert.match(info, /Page size:\s+1440 x 810 pts/);
-  const text = execFileSync("/opt/homebrew/bin/pdftotext", [file, "-"]).toString();
+  const text = execFileSync(PDFTOTEXT, [file, "-"]).toString();
   for (const t of ["Every inline attribute", "Right aligned heading 3", "An indented bullet", "Silicon Present"]) assert.ok(text.includes(t), t);
   assert.ok(!text.includes("Region"), "the skipped slide (table) is left out");
 });

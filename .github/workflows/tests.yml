@@ -1,0 +1,168 @@
+# Every test that needs no Silicon Accounts server, on the system the live server uses (Ubuntu 24.04).
+# Not here: the browser journeys (web/e2e) and the command line journey (e2e/cli), which sign in through a local Accounts.
+# Nothing is deployed or published, and no secret is used.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  rust:
+    name: Service, command line and Rust client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      # The tests expect the development database of scripts/dev-db.sh: port 5490, role `present`, no password.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: present
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+        ports: ["5490:5432"]
+        options: >-
+          --health-cmd "pg_isready -U present"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: "1.98.1"
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Test
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  shared:
+    name: Deck format and slide renderer, in TypeScript and against Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: "1.98.1"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install packages and Chromium
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm install --frozen-lockfile
+          pnpm --filter @silicon-present/render exec playwright install --with-deps chromium
+      # Every check runs even when one before it failed, so one run shows all that is wrong.
+      - name: Deck types
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/deck typecheck
+      - name: Deck tests
+        if: ${{ !cancelled() }}
+        run: pnpm test:deck
+      - name: Renderer types
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/render typecheck
+      - name: Renderer tests
+        if: ${{ !cancelled() }}
+        run: pnpm test:render
+      - name: TypeScript and Rust agree on the deck format
+        if: ${{ !cancelled() }}
+        run: pnpm test:contract
+      - name: TypeScript and Rust agree on unusual input
+        if: ${{ !cancelled() }}
+        run: pnpm test:contract:probe
+
+  converter:
+    name: Converter, with LibreOffice
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOFFICE_PATH: /usr/bin/soffice
+      PDFTOPPM_PATH: /usr/bin/pdftoppm
+      PDFTOTEXT_PATH: /usr/bin/pdftotext
+      PDFTOCAIRO_PATH: /usr/bin/pdftocairo
+      PDFINFO_PATH: /usr/bin/pdfinfo
+      FFMPEG_PATH: /usr/bin/ffmpeg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the live server's converter tools (deploy/bootstrap.sh)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libreoffice-impress-nogui libreoffice-draw-nogui \
+            poppler-utils ffmpeg fonts-dejavu-core fonts-liberation fonts-noto-core fonts-noto-color-emoji
+      - name: Install packages and Chromium
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm install --frozen-lockfile
+          pnpm --filter @silicon-present/renderer exec playwright install --with-deps chromium
+      - name: Types
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/renderer typecheck
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: pnpm test:renderer
+
+  web:
+    name: Website, deploy and release scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install packages
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm install --frozen-lockfile
+      - name: Website types
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/web typecheck
+      - name: Website lint
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/web lint
+      - name: Website unit tests
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/web test
+      - name: Website production build
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/web build
+      # These read the scripts and check their rules. Nothing is installed, packaged or released.
+      - name: Installer tests
+        if: ${{ !cancelled() }}
+        run: python3 deploy/install.test.py -v
+      - name: LibreOffice sandbox tests
+        if: ${{ !cancelled() }}
+        run: python3 deploy/soffice-sandbox.test.py -v
+      - name: Command line release tests
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
