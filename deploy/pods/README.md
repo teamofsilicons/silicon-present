@@ -3,7 +3,7 @@
 Last updated: 2026-12-26
 
 A pod is one running copy of the backend in its own small box. Any copy can stop at any moment and nothing is lost: records are in
-Postgres, uploaded files in one private S3 bucket. The website is not part of this; it is on Vercel. What the pod needs is in
+Postgres, uploaded files in one private S3 bucket. The website is not part of this: it belongs on Vercel. What the pod needs is in
 [`../pod.yaml`](../pod.yaml), every setting in [`../../.env.example`](../../.env.example). Nothing here is live yet: today's server is
 described in [`../README.md`](../README.md).
 
