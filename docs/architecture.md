@@ -564,6 +564,8 @@ nothing that another copy can't read in Postgres (`rooms.rs`, `bus.rs`).
   its author, summary and `session`. Comments, deck settings, deletions and presentations go the same way.
 - **A lost notice does no harm.** Before every read, a copy compares its number with the stored one. Every 5 seconds, and
   after a new connection, it does so for all decks and presentations that someone has open there, with one query for all.
+- **A caller who hangs up** changes nothing: every request that may change something runs to its end in a task of its own
+  (`run_to_the_end` in `routes/mod.rs`). A room's memory changes only after the commit.
 - **Who is here** is in `live_presence`, a table that Postgres may lose in a crash. A copy writes what it received at most
   ten times a second per deck. Entries end after 30 seconds, so nobody stays in a deck whose copy stopped.
 - **When a copy stops**, its streams end. Clients connect to another copy after a short random pause, and the state vectors

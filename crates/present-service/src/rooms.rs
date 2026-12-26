@@ -197,18 +197,34 @@ struct Stored {
 }
 
 /// What a room took over from the log and still has to tell its listeners.
-#[derive(Default)]
-struct TakenOver {
+struct TakenOver<'a> {
+    room: &'a Room,
     changes: Vec<(Uuid, Value)>,
     /// Too much, or not readable change by change: listeners come back for the whole of it.
     reconnect: bool,
 }
 
+impl<'a> TakenOver<'a> {
+    fn new(room: &'a Room) -> Self {
+        Self { room, changes: vec![], reconnect: false }
+    }
+}
+
+/// The room has these changes already, so nobody would tell its listeners later. Whatever stops in between, such as a
+/// reader who hangs up, they come back for the whole deck.
+impl Drop for TakenOver<'_> {
+    fn drop(&mut self) {
+        if self.reconnect || !self.changes.is_empty() {
+            self.room.send(RECONNECT, Value::Null);
+        }
+    }
+}
+
 /// Brings `s` up to version `to` with what other copies stored.
-async fn take_over(conn: &mut PgConnection, deck: &str, s: &mut RoomState, to: i64) -> ApiResult<TakenOver> {
-    let mut taken = TakenOver::default();
+async fn take_over(conn: &mut PgConnection, s: &mut RoomState, taken: &mut TakenOver<'_>, to: i64) -> ApiResult<()> {
+    let deck = taken.room.deck.as_str();
     if s.seq >= to {
-        return Ok(taken);
+        return Ok(());
     }
     let rows: Vec<Stored> = sqlx::query_as(
         "select seq, data, author, origin, summary, touched, session from deck_updates
@@ -221,17 +237,17 @@ async fn take_over(conn: &mut PgConnection, deck: &str, s: &mut RoomState, to: i
     .fetch_all(&mut *conn)
     .await?;
     let whole = rows.len() <= MOST_AT_ONCE && rows.last().is_some_and(|r| r.seq == to) && rows.len() as i64 == to - s.seq;
-    if !whole || !apply_all(s, rows, &mut taken) {
+    if !whole || !apply_all(s, rows, taken) {
+        taken.reconnect = true;
         s.doc = crate::store::doc_at_on(conn, deck, to).await?;
         s.json = present_deck::doc_to_json(&s.doc);
         s.seq = to;
-        taken = TakenOver { changes: vec![], reconnect: true };
     }
-    Ok(taken)
+    Ok(())
 }
 
 /// Applies stored changes in order. False when one doesn't fit, and then the document has to be read again.
-fn apply_all(s: &mut RoomState, rows: Vec<Stored>, taken: &mut TakenOver) -> bool {
+fn apply_all(s: &mut RoomState, rows: Vec<Stored>, taken: &mut TakenOver<'_>) -> bool {
     for r in rows {
         let applied = Update::decode_v1(&r.data).is_ok_and(|update| s.doc.transact_mut().apply_update(update).is_ok());
         if !applied || has_pending(&s.doc) {
@@ -258,23 +274,20 @@ fn apply_all(s: &mut RoomState, rows: Vec<Stored>, taken: &mut TakenOver) -> boo
 
 /// Tells this copy's listeners what the room took over. Call it with the room's lock still held (so that changes keep
 /// their order) and without a database connection.
-async fn announce(st: &AppState, room: &Room, taken: TakenOver) {
-    if !room.is_watched() {
+async fn announce(st: &AppState, mut taken: TakenOver<'_>) {
+    if !taken.room.is_watched() {
+        taken.changes.clear();
         return;
     }
-    if taken.reconnect {
-        room.send(RECONNECT, Value::Null);
-        return;
-    }
-    if taken.changes.is_empty() {
+    if taken.reconnect || taken.changes.is_empty() {
         return;
     }
     let authors: Vec<Uuid> = taken.changes.iter().map(|c| c.0).collect();
     // A name that Accounts is slow to give must not hold up the deck.
     let shown = tokio::time::timeout(Duration::from_secs(2), crate::accounts::accounts_json(st, &authors)).await.unwrap_or_default();
-    for (author, mut data) in taken.changes {
+    for (author, mut data) in std::mem::take(&mut taken.changes) {
         data["author"] = shown.get(&author).cloned().unwrap_or_else(|| crate::accounts::unknown_json(st, author));
-        room.send("update", data);
+        taken.room.send("update", data);
     }
 }
 
@@ -284,11 +297,12 @@ pub async fn catch_up(st: &AppState, room: &Room, to: i64) -> ApiResult<()> {
     if s.seq >= to {
         return Ok(());
     }
-    let taken = {
+    let mut taken = TakenOver::new(room);
+    {
         let mut conn = st.pool.acquire().await?;
-        take_over(&mut conn, &room.deck, &mut s, to).await?
-    };
-    announce(st, room, taken).await;
+        take_over(&mut conn, &mut s, &mut taken, to).await?;
+    }
+    announce(st, taken).await;
     Ok(())
 }
 
@@ -358,10 +372,10 @@ pub async fn commit_with<T>(
     let author_json = crate::accounts::account_json(st, info.author).await;
     let room = st.rooms.get(st, deck).await?;
     let mut s = room.state.lock().await;
-    let mut taken = TakenOver::default();
+    let mut taken = TakenOver::new(&room);
     let result = {
         let mut tx = st.pool.begin().await?;
-        match prepare(&mut tx, deck, &mut s, &mut taken, &info, f).await {
+        match prepare(&mut tx, &mut s, &mut taken, &info, f).await {
             Ok((Some(next), commit, extra)) => match tx.commit().await {
                 Ok(()) => Ok((Some(next), commit, extra)),
                 Err(e) => Err(not_saved(e)),
@@ -374,7 +388,7 @@ pub async fn commit_with<T>(
         }
     };
     // What other copies stored came first, whatever happened to this change.
-    announce(st, &room, taken).await;
+    announce(st, taken).await;
     let (next, commit, extra) = result?;
     // Publish only durable state. Existing waiters and live streams keep the same Room, even on refusal or I/O failure.
     if let Some(Next { doc, json, update }) = next {
@@ -412,12 +426,12 @@ fn not_saved(e: sqlx::Error) -> ApiError {
 /// Everything of a change that happens while the deck's row is locked, on one connection. Nothing is committed here.
 async fn prepare<T>(
     conn: &mut PgConnection,
-    deck: &str,
     s: &mut RoomState,
-    taken: &mut TakenOver,
+    taken: &mut TakenOver<'_>,
     info: &CommitInfo<'_>,
     f: impl FnOnce(&Doc) -> ApiResult<(Vec<u8>, T)>,
 ) -> ApiResult<(Option<Next>, Commit, T)> {
+    let deck = taken.room.deck.as_str();
     // Copies change a deck one after the other. This lock doesn't hold up comments, files and others that only point to
     // the deck. A copy that hangs with the lock loses it after 15 seconds (`pool` in lib.rs).
     let stored: i64 = sqlx::query_scalar("select seq from decks where id = $1 for no key update")
@@ -425,7 +439,7 @@ async fn prepare<T>(
         .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(|| crate::store::deck_not_found(deck))?;
-    *taken = take_over(conn, deck, s, stored).await?;
+    take_over(conn, s, taken, stored).await?;
     let (update, extra) = f(&s.doc)?;
     let decoded = Update::decode_v1(&update).map_err(|e| {
         ApiError::bad_request(
