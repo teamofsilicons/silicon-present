@@ -49,9 +49,12 @@ deploy/pods/test.sh          # builds the image and tests it
 deploy/pods/test.sh IMAGE    # tests an image that is there already
 ```
 
-It needs only Docker. It starts Postgres 18 with encrypted connections, an S3 server and small stand-ins for Accounts and Postmark, and then two copies with a
-read-only disk, no rights and 256 MB of memory. It checks all five points of the two copies test, a 512 MB file, and `move-data`. How
-merged typing survives a copy that dies in the middle is a Rust test: `crates/present-service/tests/two_copies.rs`.
+It needs only Docker. It starts Postgres 18 with encrypted connections, an S3 server and small stand-ins for Accounts, Postmark and the
+other neighbours, and then two copies with a read-only disk, no rights and 256 MB of memory. It checks all five points of the two copies
+test, a 512 MB file, every call of the API, and `move-data`. **A new route needs a check in `two-copies/calls.mjs`,** or the test fails.
+How merged typing survives a copy that dies in the middle is a Rust test: `crates/present-service/tests/two_copies.rs`.
+
+GitHub runs it for every pull request and every push to `main` that changes the backend (`.github/workflows/pod.yml`).
 
 ## What surprises people
 
@@ -68,7 +71,8 @@ merged typing survives a copy that dies in the middle is a Rust test: `crates/pr
 - **Emails from before this version are never sent.** The worker takes only emails that have a `next_attempt_at`, and older rows have none.
 - **An email can arrive twice** when a copy dies between sending it and writing that down. Postmark can't recognise a repeated request.
 - **The converter is a second program with its own image** (`renderer/`, `deploy/converter/`): Node with a headless browser. Try it with
-  `deploy/converter/check.sh`. It has no database and keeps nothing.
+  `deploy/converter/check.sh`. It has no database and keeps nothing. Present also runs without it: leave `PRESENT_CONVERTER_URL` empty, and
+  opening files, exports and pictures of slides say that they are not available yet.
 - **`.ppt`, `.odp` and `.key` don't work in the pod yet.** They need LibreOffice, which must run in a box of its own because it opens files from
   strangers. Today's server uses bubblewrap for that, which a normal container refuses. The new box is being built in Silicon Write
   (Landlock and seccomp). Until then the converter answers 501 for these formats and never opens them unprotected.
