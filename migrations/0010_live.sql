@@ -27,8 +27,9 @@ create unlogged table browser_tickets (
     path     text,
     deck     text,                               -- or: edits and presence in this deck
     sealed   bytea not null,
+    made_at  timestamptz not null default clock_timestamp(),
     ends_at  timestamptz not null,
     check ((method is not null and path is not null and deck is null) or (method is null and path is null and deck is not null))
 );
-create index browser_tickets_account on browser_tickets (account, ends_at);
+create index browser_tickets_account on browser_tickets (account, made_at);
 create index browser_tickets_ends on browser_tickets (ends_at);

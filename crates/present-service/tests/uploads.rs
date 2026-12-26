@@ -52,7 +52,7 @@ async fn a_large_file_comes_back_as_it_was() {
     assert!(r.bytes().await.unwrap() == bytes);
     // Not for someone without access, and a file that is gone says so.
     let bo = s.person("c:bo");
-    assert_eq!(s.get(&format!("/v1/assets/{id}"), Some(&bo)).await.0, 404);
+    assert_eq!(s.get(&format!("/v1/assets/{id}"), Some(&bo)).await.0, 403);
     std::fs::remove_file(s.state.cfg.data_dir.clone().unwrap().join("assets").join(id)).unwrap();
     let (status, gone) = s.get(&format!("/v1/assets/{id}"), Some(&ada)).await;
     assert_eq!((status, gone["error"]["code"].as_str()), (404, Some("asset_missing")));

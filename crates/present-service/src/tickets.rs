@@ -118,9 +118,9 @@ async fn add(st: &AppState, account: Option<Uuid>, opens: &Opens, holder: &Holde
     // Two queries, because `account = null` finds nothing and `is not distinct from` uses no index.
     match account {
         Some(account) => sqlx::query("delete from browser_tickets where hash in
-            (select hash from browser_tickets where account = $1 order by ends_at desc offset $2)").bind(account).bind(MOST_PER_ACCOUNT),
+            (select hash from browser_tickets where account = $1 order by made_at desc offset $2)").bind(account).bind(MOST_PER_ACCOUNT),
         None => sqlx::query("delete from browser_tickets where hash in
-            (select hash from browser_tickets where account is null order by ends_at desc offset $1)").bind(MOST_ANONYMOUS),
+            (select hash from browser_tickets where account is null order by made_at desc offset $1)").bind(MOST_ANONYMOUS),
     }.execute(&st.pool).await?;
     Ok(secret)
 }
