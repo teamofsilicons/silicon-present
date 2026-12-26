@@ -36,7 +36,7 @@ test("library observers reconcile, reconnect, suspend and release their session"
   assert.equal(refreshes, 1, "bursts coalesce into one authorized refetch");
   first.onerror?.();
   assert.equal(first.closed, true);
-  t.mock.timers.tick(1201);
+  t.mock.timers.tick(2_001);
   await settle();
   assert.equal(Source.opened.length, 2);
   const replacement = Source.opened[1]!;

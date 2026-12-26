@@ -1,4 +1,5 @@
 import { streamUrl, ticketFor, type Ticket } from "../client/direct";
+import { reconnectPause } from "../live/pause";
 
 const EVENTS = "/v1/library/events";
 
@@ -26,8 +27,7 @@ export function watchLibrary(refresh: () => void): () => void {
   const lost = () => {
     disconnect();
     if (readyAt && Date.now() - readyAt >= 60_000) failures = 0;
-    const delay = Math.min(30_000, 1_000 * 2 ** Math.min(failures++, 5) * (1 + Math.random() * 0.2));
-    retry = setTimeout(connect, delay);
+    retry = setTimeout(connect, reconnectPause(++failures, 30_000));
   };
   const connect = async () => {
     if (stopped || document.hidden || source) return;

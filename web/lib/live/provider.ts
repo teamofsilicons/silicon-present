@@ -10,7 +10,8 @@
  * Nothing is lost when the connection drops: the doc lives in IndexedDB (y-indexeddb), and every (re)connect opens the
  * stream with this doc's state vector, gets what it lacks in `sync`, and sends back everything the service lacks
  * (`Y.encodeStateAsUpdate(doc, serverSv)`), so changes made offline, or before a reload, merge back in. The service
- * ends any stream after 5 minutes; the provider reconnects at once, with a new ticket and the newer state vector.
+ * ends any stream after 5 minutes, or when a copy of it stops; the provider reconnects after a short random pause
+ * (pause.ts), with a new ticket and the newer state vector. When the browser comes back online it doesn't wait.
  *
  * Remote changes are applied with a `RemoteOrigin` as the transaction origin, so the editor can tell who made a change
  * (and highlight it with their name) and the undo manager never tracks them.
@@ -20,6 +21,7 @@ import { IndexeddbPersistence } from "y-indexeddb";
 import { api, type DirectTo } from "@/lib/client/api";
 import { streamUrl, ticketEnded, ticketFor, type Ticket } from "@/lib/client/direct";
 import { fromBase64, toBase64 } from "./base64";
+import { reconnectPause } from "./pause";
 import type { ConnectionStatus, DeckMetaEvent, LiveAccount, LiveCursor, PresenceState, SyncEvent, UpdateEvent } from "./types";
 
 /** The origin of every change that came from the service. */
@@ -73,7 +75,8 @@ const PRESENCE_THROTTLE_MS = 90;
 const HEARTBEAT_MS = 20_000;
 const PRESENCE_EXPIRY_MS = 35_000;
 const STALE_STREAM_MS = 50_000;
-const OFFLINE_GRACE_MS = 1_500;
+/** Longer than the first pause before a reconnect, so a normal reconnect never shows as offline. */
+const OFFLINE_GRACE_MS = 3_500;
 
 export class LiveProvider {
   readonly session: string;
@@ -227,8 +230,7 @@ export class LiveProvider {
     this.failures++;
     this.markOfflineSoon();
     if (refused || this.failures >= 3) void this.checkReachable();
-    this.reconnectSoon(this.failures === 1 ? 150 : this.retryMs);
-    this.retryMs = Math.min(this.retryMs * 2, 10_000);
+    this.reconnectSoon(reconnectPause(this.failures));
   }
 
   private closeSource() {
@@ -429,6 +431,7 @@ export class LiveProvider {
 
   private onOnline = () => {
     this.retryMs = 500;
+    this.failures = 0;
     this.reconnectSoon(0);
   };
 

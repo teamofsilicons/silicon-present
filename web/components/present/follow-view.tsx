@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DeckJson } from "@silicon-present/deck";
 import { SlideStyles } from "@/components/slides/slide-view";
 import { streamUrl, ticketFor, type Ticket } from "@/lib/client/direct";
+import { reconnectPause } from "@/lib/live/pause";
 import { getContent } from "@/lib/present/versions";
 import { presentationLivePath } from "@/lib/present/presentations";
 import type { Presentation } from "@/lib/present/types";
@@ -88,7 +89,7 @@ export function FollowView({ presentation, deck: initialDeck, title }: { present
       source = null;
       setLive(current => (current === "ended" ? current : "waiting"));
       checkEmailRequirement();
-      retry = setTimeout(connect, Math.min(10_000, 500 * 2 ** failures++));
+      retry = setTimeout(connect, reconnectPause(++failures));
     };
     const connect = async () => {
       let to: Ticket;
