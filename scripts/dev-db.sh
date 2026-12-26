@@ -29,7 +29,7 @@ case "${1:-start}" in
       "$PGBIN/pg_ctl" -D "$DATA" -l "$LOG" -o "-p $PORT -k /tmp -c listen_addresses=127.0.0.1" -w start >/dev/null
       echo "Postgres started on 127.0.0.1:$PORT ($DATA)."
     fi
-    "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U present -d postgres -tAc "select 1 from pg_database where datname='present'" | grep -q 1 \
+    "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U present -d postgres -tAc "select 1 from pg_database where datname='present'" | grep 1 >/dev/null \
       || "$PGBIN/createdb" -h 127.0.0.1 -p "$PORT" -U present present
     echo "postgres://present@127.0.0.1:$PORT/present"
     ;;
@@ -44,7 +44,7 @@ case "${1:-start}" in
     ;;
   create)
     name="${2:?usage: scripts/dev-db.sh create <database>}"
-    "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U present -d postgres -tAc "select 1 from pg_database where datname='$name'" | grep -q 1 \
+    "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U present -d postgres -tAc "select 1 from pg_database where datname='$name'" | grep 1 >/dev/null \
       || "$PGBIN/createdb" -h 127.0.0.1 -p "$PORT" -U present "$name"
     echo "postgres://present@127.0.0.1:$PORT/$name"
     ;;

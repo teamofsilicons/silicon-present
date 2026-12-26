@@ -26,7 +26,7 @@ docker create --name "$P-client" --network "container:$P" node:24-alpine node /t
 docker cp renderer/test/fixtures "$P-client:/test" >/dev/null 2>&1
 docker cp deploy/converter/check.mjs "$P-client:/test/check.mjs" >/dev/null 2>&1
 docker start -a "$P-client" & client=$!
-until docker logs "$P-client" 2>&1 | grep -q 'stop me now' || ! kill -0 "$client" 2>/dev/null; do sleep 0.2; done
+until docker logs "$P-client" 2>&1 | grep 'stop me now' >/dev/null || ! kill -0 "$client" 2>/dev/null; do sleep 0.2; done
 echo "  image: $(docker image inspect -f '{{.Size}}' "$IMAGE" | awk '{printf "%.0f MB", $1/1000000}'), memory: $(docker stats --no-stream --format '{{.MemUsage}}' "$P")"
 from=$(date +%s)
 docker kill -s TERM "$P" >/dev/null
