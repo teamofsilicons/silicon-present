@@ -69,17 +69,27 @@ async fn idempotency(State(st): State<AppState>, req: Request, next: Next) -> Re
     let method = parts.method.to_string();
     let path = parts.uri.path_and_query().map(|p| p.to_string()).unwrap_or_default();
     let limit = request_body_limit(parts.uri.path());
-    let bytes = match axum::body::to_bytes(body, limit).await {
-        Ok(bytes) => bytes,
-        Err(_) => return ApiError::new(axum::http::StatusCode::PAYLOAD_TOO_LARGE, "body_too_large",
-            "The request body is too large.", "Send a smaller request.").into_response(),
-    };
+    let too_large = || ApiError::new(axum::http::StatusCode::PAYLOAD_TOO_LARGE, "body_too_large",
+        "The request body is too large.", "Send a smaller request.").into_response();
     let mut hash = Sha256::new();
     for h in ["content-type", "x-filename"] {
         hash.update(parts.headers.get(h).map(|h| h.as_bytes()).unwrap_or_default());
         hash.update([0]);
     }
-    hash.update(&bytes);
+    // The whole body has to be known before the key is claimed. An asset goes to storage meanwhile, never into memory.
+    let mut waiting = None;
+    let bytes = if let ["v1", "decks", deck, "assets"] = parts.uri.path().trim_matches('/').split('/').collect::<Vec<_>>().as_slice() {
+        match files::Arrived::take(&st, deck, caller.uuid, body, &mut hash).await {
+            Ok(w) => waiting = Some(w),
+            Err(e @ crate::storage::StorageError::Unavailable(_)) => return files::storage_down(e).into_response(),
+            Err(_) => return too_large(),
+        }
+        axum::body::Bytes::new()
+    } else {
+        let Ok(bytes) = axum::body::to_bytes(body, limit).await else { return too_large() };
+        hash.update(&bytes);
+        bytes
+    };
     let fingerprint = format!("{:x}", hash.finalize());
     // A durable claim prevents concurrent requests (and process restarts) from executing the same key twice.
     // A crash after a mutation but before its response is stored leaves a pending claim, never a replayed mutation.
@@ -117,8 +127,11 @@ async fn idempotency(State(st): State<AppState>, req: Request, next: Next) -> Re
         resp.headers_mut().insert("idempotent-replayed", HeaderValue::from_static("true"));
         return resp;
     }
+    let arrived = waiting.as_mut().and_then(files::Waiting::run);
+    if let Some(arrived) = &arrived { parts.extensions.insert(arrived.clone()); }
     let resp = next.run(Request::from_parts(parts, Body::from(bytes))).await;
     if resp.status().is_client_error() {
+        if let Some(arrived) = &arrived { files::discard(&st, arrived).await; }
         if let Err(e) = sqlx::query("delete from idempotency_keys where account=$1 and key=$2 and status=0")
             .bind(caller.uuid).bind(&key).execute(&st.pool).await { return ApiError::internal(e).into_response(); }
         return resp;

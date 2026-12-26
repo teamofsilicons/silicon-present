@@ -19,6 +19,7 @@ pub mod mail;
 pub mod rooms;
 pub mod routes;
 pub mod state;
+pub mod storage;
 pub mod store;
 pub mod tings;
 pub mod ting_sessions;
@@ -146,8 +147,9 @@ async fn told_to_stop() {
 
 /// `present-service serve`: adapters, workers, listen, and a clean stop.
 pub async fn run(cfg: Config) -> anyhow::Result<()> {
-    std::fs::create_dir_all(cfg.data_dir.join("assets"))
-        .with_context(|| format!("PRESENT_DATA_DIR `{}` can't be created", cfg.data_dir.display()))?;
+    if let (None, Some(dir)) = (&cfg.files_bucket, &cfg.data_dir) {
+        std::fs::create_dir_all(dir.join("assets")).with_context(|| format!("PRESENT_DATA_DIR `{}` can't be created", dir.display()))?;
+    }
     let pool = pool(&cfg.database_url, cfg.database_connections)?;
     let deps = real_deps(&cfg)?;
     let bind = cfg.bind;

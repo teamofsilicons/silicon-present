@@ -255,7 +255,9 @@ pub async fn permanently_delete_deck(st: &AppState, id: &str) -> ApiResult<()> {
     sqlx::query("delete from transfers where resource_kind = 'deck' and resource_id = $1").bind(id).execute(&st.pool).await?;
     sqlx::query("delete from decks where id = $1").bind(id).execute(&st.pool).await?;
     for a in assets {
-        let _ = tokio::fs::remove_file(crate::routes::files::asset_path(st, &a)).await;
+        if let Ok(key) = crate::storage::Key::asset(&a) && let Err(e) = st.storage.delete(&key).await {
+            tracing::warn!("the file of deleted asset {a} stays in storage: {e}");
+        }
     }
     st.rooms.evict(id).await;
     Ok(())

@@ -17,8 +17,11 @@ Configuration comes from the environment:
 
 Required
   PRESENT_DATABASE_URL        Postgres URL, e.g. postgres://present@127.0.0.1:5490/present
-  PRESENT_DATA_DIR            Directory for asset files (created if missing), e.g. .dev/data
   PRESENT_APP_SECRET          The `present` app's secret at Silicon Accounts (sa_app_...)
+  PRESENT_FILES_BUCKET        The private S3 bucket for uploaded files. Sign-in is the usual AWS way (a role, or the
+                              AWS_... variables)
+  or PRESENT_DATA_DIR         A folder for them instead, for local development, e.g. .dev/data. Not used when a bucket
+                              is set
 
 Addresses (each defaults to Team of Silicons' own, except Ting)
   SILICON_PRESENT_BACKEND_URL This service's own address, as clients and the converter reach it, e.g.
@@ -34,6 +37,7 @@ Addresses (each defaults to Team of Silicons' own, except Ting)
   SILICON_IRIS_URL            Where default profile photos come from: {url}/pfp/{carbon|silicon}?id=<uuid>
 
 Optional
+  PRESENT_FILES_ENDPOINT      Address of an S3-compatible server to use instead of S3 itself (tests)
   PRESENT_BIND                Address to listen on (default 127.0.0.1:4321; the image sets 0.0.0.0:8080)
   PRESENT_DATABASE_CONNECTIONS  Most connections to Postgres that one copy holds (default 5)
   PRESENT_STOP_WAIT_SECONDS   How long a copy that is told to stop still takes requests, until everyone has noticed
@@ -65,7 +69,10 @@ pub struct Config {
     pub public_url: String,
     /// The website's address.
     pub web_url: String,
-    pub data_dir: PathBuf,
+    /// The bucket for uploaded files; without one they are in `data_dir`.
+    pub files_bucket: Option<String>,
+    pub files_endpoint: Option<String>,
+    pub data_dir: Option<PathBuf>,
     /// The issuer access tokens must name; `None` = ask the Accounts backend.
     pub accounts_issuer: Option<String>,
     pub accounts_backend_url: String,
@@ -121,8 +128,11 @@ impl Config {
             }
         };
         let database_url = required(DATABASE_URL.0, DATABASE_URL.1);
-        let data_dir = required("PRESENT_DATA_DIR", "a directory for asset files, e.g. .dev/data");
         let app_secret = required("PRESENT_APP_SECRET", "the present app's secret at Silicon Accounts (sa_app_...)");
+        let (files_bucket, data_dir) = (get("PRESENT_FILES_BUCKET"), get("PRESENT_DATA_DIR").map(PathBuf::from));
+        if files_bucket.is_none() && data_dir.is_none() {
+            problems.push("PRESENT_FILES_BUCKET is not set: set it to the S3 bucket for uploaded files, or PRESENT_DATA_DIR to a folder for them, e.g. .dev/data.".into());
+        }
         let bind_raw = get("PRESENT_BIND").unwrap_or_else(|| "127.0.0.1:4321".into());
         let bind = match bind_raw.parse::<SocketAddr>() {
             Ok(b) => b,
@@ -183,7 +193,9 @@ impl Config {
             stop_wait,
             public_url: PRESENT_BACKEND.resolve(&get),
             web_url: PRESENT.resolve(&get),
-            data_dir: PathBuf::from(data_dir),
+            files_bucket,
+            files_endpoint: get("PRESENT_FILES_ENDPOINT"),
+            data_dir,
             accounts_issuer,
             accounts_backend_url,
             app_id: get("PRESENT_APP_ID").unwrap_or_else(|| "present".into()),
@@ -218,7 +230,7 @@ mod tests {
     fn names_every_missing_setting() {
         let err = Config::from_lookup(|_| None).unwrap_err();
         let all = err.join("\n");
-        for k in ["PRESENT_DATABASE_URL", "PRESENT_DATA_DIR", "PRESENT_APP_SECRET"] {
+        for k in ["PRESENT_DATABASE_URL", "PRESENT_FILES_BUCKET", "PRESENT_DATA_DIR", "PRESENT_APP_SECRET"] {
             assert!(all.contains(k), "{all}");
         }
     }

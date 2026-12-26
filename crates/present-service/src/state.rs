@@ -47,6 +47,7 @@ pub struct Inner {
     pub tickets: crate::tickets::Tickets,
     /// Key for signed asset URLs handed to the converter.
     pub asset_key: Vec<u8>,
+    pub storage: crate::storage::Storage,
     /// Cancelled once, when this copy is told to stop (SIGTERM). Event streams end, workers finish their current item
     /// and take nothing new, and /readyz answers 503.
     pub stopping: CancellationToken,
@@ -70,6 +71,7 @@ impl AppState {
         let asset_key = mac.finalize().into_bytes().to_vec();
         AppState(Arc::new(Inner {
             accounts_client: crate::accounts_client(&cfg).expect("validated Accounts configuration"),
+            storage: crate::storage::Storage::new(&cfg),
             cfg,
             pool,
             http: reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(std::time::Duration::from_secs(120)).build().expect("http client"),

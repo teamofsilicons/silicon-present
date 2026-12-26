@@ -37,6 +37,8 @@ sha2.workspace = true
 hex.workspace = true
 bs58.workspace = true
 bytes.workspace = true
+aws-config.workspace = true
+aws-sdk-s3.workspace = true
 async-trait = "0.1.89"
 tower = { version = "0.5.2", features = ["util"] }
 

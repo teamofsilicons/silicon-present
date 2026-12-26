@@ -39,6 +39,8 @@ sha2 = "0.10.9"
 hex = "0.4.3"
 bs58 = "0.5.1"
 bytes = "1.11.0"
+aws-config = { version = "1.15.0", default-features = false, features = ["default-https-client", "rt-tokio"] }
+aws-sdk-s3 = { version = "1.167.0", default-features = false, features = ["default-https-client", "rt-tokio", "sigv4a"] }
 ed25519-dalek = { version = "3.0.0", features = ["pkcs8", "pem", "rand_core"] }
 jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
 
