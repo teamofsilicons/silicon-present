@@ -25,7 +25,15 @@ use yrs::updates::decoder::Decode;
 use yrs::updates::encoder::Encode;
 use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
 
-pub const ADMIN_URL: &str = "postgres://present@127.0.0.1:5490/postgres";
+/// A database of the test server: the dev cluster on 5490, or the server in PRESENT_TEST_POSTGRES
+/// (`postgres://role@host:port`).
+pub fn database(name: &str) -> String {
+    let server = std::env::var("PRESENT_TEST_POSTGRES").unwrap_or_else(|_| "postgres://present@127.0.0.1:5490".into());
+    format!("{server}/{name}")
+}
+pub fn admin_url() -> String {
+    database("postgres")
+}
 pub const ISSUER: &str = "http://accounts.test";
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -247,6 +255,28 @@ pub struct Stack {
     server: tokio::task::JoinHandle<()>,
 }
 
+/// Another copy of the service, on the same database.
+pub struct Copy {
+    pub url: String,
+    pub state: AppState,
+    server: tokio::task::JoinHandle<()>,
+}
+
+impl Copy {
+    /// Stops at once, as a server that loses power does: nothing is finished and nobody is told.
+    pub async fn vanish(&self) {
+        self.server.abort();
+        self.state.stopping.cancel();
+        self.state.pool.close().await;
+    }
+}
+
+impl Drop for Copy {
+    fn drop(&mut self) {
+        self.server.abort();
+    }
+}
+
 async fn serve_jwks(jwks: Value) -> String {
     let app = axum::Router::new().route(
         "/.well-known/jwks.json",
@@ -311,7 +341,7 @@ impl Stack {
             n,
             rand::random::<u32>()
         );
-        let admin = sqlx::PgPool::connect(ADMIN_URL)
+        let admin = sqlx::PgPool::connect(&admin_url())
             .await
             .expect("the dev cluster on 5490 must be running (scripts/dev-db.sh start)");
         if n == 0 {
@@ -322,7 +352,7 @@ impl Stack {
             .await
             .unwrap();
         admin.close().await;
-        let database_url = format!("postgres://present@127.0.0.1:5490/{db_name}");
+        let database_url = database(&db_name);
         present_service::migrate(&database_url).await.unwrap();
         let pool = present_service::connect(&database_url, 5).await.unwrap();
         let keys = Arc::new(keys());
@@ -536,6 +566,24 @@ impl Stack {
         panic!("timed out waiting for {what}");
     }
 
+    /// Starts another copy with its own memory and connections, as a second pod is.
+    pub async fn another_copy(&self) -> Copy {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let pool = present_service::connect(&database(&self.db_name), 5).await.unwrap();
+        let deps = Deps {
+            verifier: self.state.verifier.clone(),
+            directory: self.directory.clone(),
+            ting: self.state.ting.clone(),
+            converter: self.state.converter.clone(),
+        };
+        let state = AppState::new(self.state.cfg.clone(), pool, deps);
+        present_service::spawn_workers(&state);
+        let st = state.clone();
+        let server = tokio::spawn(async move { present_service::serve(listener, st).await.unwrap() });
+        Copy { url, state, server }
+    }
+
     pub async fn stop(self) {
         self.server.abort();
         self.pool.close().await;
@@ -551,7 +599,7 @@ fn drop_database(name: String) {
             .build()
             .unwrap();
         rt.block_on(async {
-            if let Ok(admin) = sqlx::PgPool::connect(ADMIN_URL).await {
+            if let Ok(admin) = sqlx::PgPool::connect(&admin_url()).await {
                 let _ = sqlx::query(sqlx::AssertSqlSafe(format!(
                     "drop database if exists {name} with (force)"
                 )))
@@ -673,6 +721,19 @@ impl Sse {
         }
     }
 
+    /// The next event with this name for which `wanted` holds, within 5 s.
+    pub async fn next_where(&mut self, event: &str, wanted: impl Fn(&Value) -> bool) -> Ev {
+        let look = async {
+            loop {
+                let ev = self.next(event).await;
+                if wanted(&ev.data) {
+                    return ev;
+                }
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), look).await.unwrap_or_else(|_| panic!("no matching `{event}` event within 5 s"))
+    }
+
     pub fn close(self) {
         self.task.abort();
     }
@@ -700,11 +761,16 @@ impl LiveClient {
     }
 
     pub async fn connect_with_doc(stack: &Stack, deck: &str, who: &Person, doc: Doc) -> LiveClient {
+        Self::connect_at(&stack.url, deck, who, doc).await
+    }
+
+    /// Connects to the copy of the service at `base`.
+    pub async fn connect_at(base: &str, deck: &str, who: &Person, doc: Doc) -> LiveClient {
         let session = Uuid::new_v4().to_string();
         let sv = doc.transact().state_vector().encode_v1();
         let url = format!(
             "{}/v1/decks/{deck}/live?sv={}&session={session}",
-            stack.url,
+            base,
             urlencode(&b64(&sv))
         );
         let mut sse = Sse::connect(&url, Some(&who.token)).await;
@@ -720,7 +786,7 @@ impl LiveClient {
             doc,
             sse,
             session,
-            base: stack.url.clone(),
+            base: base.to_string(),
             deck: deck.to_string(),
             token: who.token.clone(),
         };

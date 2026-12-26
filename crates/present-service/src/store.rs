@@ -98,18 +98,23 @@ pub async fn folder_chain(st: &AppState, folder: Option<&str>) -> ApiResult<Vec<
 
 /// The document as it was at version `seq`: the nearest snapshot plus the updates after it.
 pub async fn doc_at(st: &AppState, deck: &str, seq: i64) -> ApiResult<Doc> {
+    doc_at_on(&mut *st.pool.acquire().await?, deck, seq).await
+}
+
+/// [`doc_at`] on a connection the caller already has.
+pub async fn doc_at_on(conn: &mut sqlx::PgConnection, deck: &str, seq: i64) -> ApiResult<Doc> {
     let snapshot: Option<(i64, Vec<u8>)> =
         sqlx::query_as("select seq, data from deck_snapshots where deck = $1 and seq <= $2 order by seq desc limit 1")
             .bind(deck)
             .bind(seq)
-            .fetch_optional(&st.pool)
+            .fetch_optional(&mut *conn)
             .await?;
     let from = snapshot.as_ref().map(|s| s.0).unwrap_or(0);
     let updates: Vec<(Vec<u8>,)> = sqlx::query_as("select data from deck_updates where deck = $1 and seq > $2 and seq <= $3 order by seq")
         .bind(deck)
         .bind(from)
         .bind(seq)
-        .fetch_all(&st.pool)
+        .fetch_all(&mut *conn)
         .await?;
     let mut all: Vec<&[u8]> = Vec::with_capacity(updates.len() + 1);
     if let Some((_, data)) = &snapshot {

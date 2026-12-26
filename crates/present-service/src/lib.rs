@@ -9,6 +9,7 @@ macro_rules! sql {
 pub mod access;
 pub mod accounts;
 pub mod auth;
+pub mod bus;
 pub mod config;
 pub mod converter;
 pub mod error;
@@ -33,7 +34,7 @@ use std::time::Duration;
 
 use anyhow::Context;
 use silicon_accounts_client::AccountsClient;
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 pub use config::Config;
 pub use state::{AppState, Deps};
@@ -50,11 +51,12 @@ fn configure_tls() {
 /// and the copy works as soon as it answers.
 fn pool(database_url: &str, max_connections: u32) -> anyhow::Result<sqlx::PgPool> {
     configure_tls();
-    PgPoolOptions::new()
-        .max_connections(max_connections)
-        .acquire_timeout(Duration::from_secs(10))
-        .connect_lazy(database_url)
-        .map_err(|_| anyhow::anyhow!("PRESENT_DATABASE_URL isn't a Postgres URL, e.g. postgres://present@127.0.0.1:5490/present"))
+    let options: PgConnectOptions = database_url
+        .parse()
+        .map_err(|_| anyhow::anyhow!("PRESENT_DATABASE_URL isn't a Postgres URL, e.g. postgres://present@127.0.0.1:5490/present"))?;
+    // Copies wait for each other's row locks (rooms.rs). One that hangs in the middle of a change must not block a deck.
+    let options = options.options([("lock_timeout", "10s"), ("idle_in_transaction_session_timeout", "15s")]);
+    Ok(PgPoolOptions::new().max_connections(max_connections).acquire_timeout(Duration::from_secs(10)).connect_lazy_with(options))
 }
 
 /// Connects to Postgres. Never changes the database: `present-service migrate` does that.
@@ -70,6 +72,8 @@ pub async fn connect(database_url: &str, max_connections: u32) -> anyhow::Result
 /// nothing, and two at the same time wait for each other.
 pub async fn migrate(database_url: &str) -> anyhow::Result<()> {
     let pool = connect(database_url, 1).await?;
+    // A migration may wait for another one and may take long. This is the pool's only connection.
+    sqlx::raw_sql("set lock_timeout = 0; set idle_in_transaction_session_timeout = 0").execute(&pool).await?;
     MIGRATOR.run(&pool).await.context("running the database migrations failed")?;
     tracing::info!("the database has all {} migrations", MIGRATOR.iter().count());
     pool.close().await;
@@ -110,10 +114,12 @@ pub fn real_deps(cfg: &Config) -> anyhow::Result<Deps> {
     })
 }
 
-/// Starts the background workers (Ting and email outbox, presence expiry, idle rooms). Returns the ones that finish their current
+/// Starts the background workers (Ting and email outbox, the other copies, presence expiry, idle rooms). Returns the ones that finish their current
 /// item and end when this copy is told to stop, so that stopping can wait for them.
 pub fn spawn_workers(st: &AppState) -> Vec<tokio::task::JoinHandle<()>> {
     tokio::spawn(rooms::run_upkeep(st.clone()));
+    tokio::spawn(bus::run_sender(st.clone()));
+    tokio::spawn(bus::run_listener(st.clone()));
     vec![tokio::spawn(tings::run_worker(st.clone())), tokio::spawn(mail::run_worker(st.clone()))]
 }
 

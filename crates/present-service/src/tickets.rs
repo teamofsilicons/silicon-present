@@ -5,21 +5,24 @@
 //! once, within a minute. The ticket for a deck's stream comes with a second one for the page's own edits and presence in
 //! that deck, which lasts as long as a stream can.
 //!
-//! Tickets work only from the site's exact origin. This service keeps the token behind a ticket in memory and puts it on
-//! the request itself, so every check that a token goes through (Accounts, access, organizations, viewer emails) runs as
-//! usual. One process serves Present (rooms are in memory too); a restart ends its tickets and pages ask for new ones.
+//! Tickets work only from the site's exact origin. This service keeps the token behind a ticket and puts it on the
+//! request itself, so every check that a token goes through (Accounts, access, organizations, viewer emails) runs as
+//! usual.
+//!
+//! A ticket may come back to another copy of the service than the one that gave it, so tickets are in Postgres. The token
+//! is encrypted there with a key made from the ticket's own secret, which only the page has: the table keeps just a hash
+//! of it. Whoever reads the database can neither use a ticket nor see a token.
 
-use std::collections::HashMap;
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use aws_lc_rs::{aead, hkdf};
 use axum::extract::{Request, State};
 use axum::http::uri::PathAndQuery;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use silicon_accounts_client::Secret;
@@ -40,8 +43,8 @@ const LIFE: Duration = Duration::from_secs(60);
 /// Edits and presence: a stream's five minutes, plus the minute its own ticket may wait.
 const WRITES_LIFE: Duration = Duration::from_secs(360);
 /// Unused tickets kept per account, and for everyone reading without one. Past that the oldest goes.
-const MOST_PER_ACCOUNT: usize = 200;
-const MOST_ANONYMOUS: usize = 5_000;
+const MOST_PER_ACCOUNT: i64 = 200;
+const MOST_ANONYMOUS: i64 = 5_000;
 
 enum Opens {
     /// This request, once.
@@ -50,58 +53,118 @@ enum Opens {
     Writes { deck: String },
 }
 
-struct Ticket {
-    opens: Opens,
+/// Whom a ticket stands for.
+struct Holder {
     token: Option<Secret>,
-    account: Option<Uuid>,
     /// The address an anonymous viewer entered on the site.
     email: Option<String>,
-    ends: Instant,
 }
 
-/// The tickets handed out and not used up, by the hash of their secret.
-#[derive(Default)]
-pub struct Tickets(Mutex<HashMap<[u8; 32], Ticket>>);
-
-fn hash(secret: &str) -> [u8; 32] {
-    Sha256::digest(secret.as_bytes()).into()
+/// A holder on the way into and out of encryption.
+#[derive(Serialize, Deserialize)]
+struct Sealed {
+    token: Option<String>,
+    email: Option<String>,
 }
 
-impl Tickets {
-    fn add(&self, ticket: Ticket) -> String {
-        let mut all = self.0.lock().expect("tickets lock");
-        let now = Instant::now();
-        all.retain(|_, t| t.ends > now);
-        let mine: Vec<_> = all.iter().filter(|(_, t)| t.account == ticket.account).map(|(key, t)| (t.ends, *key)).collect();
-        let most = if ticket.account.is_some() { MOST_PER_ACCOUNT } else { MOST_ANONYMOUS };
-        if mine.len() >= most && let Some((_, oldest)) = mine.into_iter().min() {
-            all.remove(&oldest);
-        }
-        let secret = hex::encode(rand::random::<[u8; 32]>());
-        all.insert(hash(&secret), ticket);
-        secret
-    }
+fn hash(secret: &str) -> Vec<u8> {
+    Sha256::digest(secret.as_bytes()).to_vec()
+}
 
-    /// The token and email behind a ticket that opens this request. A ticket for one request is used up by any try.
-    fn redeem(&self, secret: &str, method: &Method, path: &str) -> ApiResult<(Option<Secret>, Option<String>)> {
-        let ended = || ApiError::unauthorized("ticket_invalid", "This ticket has ended or was already used.", "Ask the site for a new one.");
-        let key = hash(secret);
-        let mut all = self.0.lock().expect("tickets lock");
-        let ticket = all.get(&key).ok_or_else(ended)?;
-        let alive = ticket.ends > Instant::now();
-        let fits = match &ticket.opens {
-            Opens::One { method: m, path: p } => m == method && p == path,
-            Opens::Writes { deck } => method == Method::POST
-                && matches!(path.split('/').collect::<Vec<_>>().as_slice(), ["", "v1", "decks", id, "updates" | "presence"] if id == deck),
-        };
-        let found = (ticket.token.clone(), ticket.email.clone());
-        if !alive || matches!(ticket.opens, Opens::One { .. }) { all.remove(&key); }
-        if !alive { return Err(ended()); }
-        if !fits {
-            return Err(ApiError::forbidden("ticket_wrong_request", "This ticket is for a different request.", "Ask the site for a ticket to this one."));
-        }
-        Ok(found)
+/// The key that opens one ticket. Its secret is 32 random bytes, and nothing else is ever encrypted with it.
+fn key(secret: &str) -> aead::LessSafeKey {
+    let from = hkdf::Salt::new(hkdf::HKDF_SHA256, b"silicon-present browser ticket").extract(secret.as_bytes());
+    let made = from.expand(&[b"sealed sign-in"], &aead::AES_256_GCM).expect("one key is never too long");
+    aead::LessSafeKey::new(aead::UnboundKey::from(made))
+}
+
+/// What a ticket opens is sealed in too: a row whose request was changed no longer opens.
+fn named(opens: &Opens) -> aead::Aad<Vec<u8>> {
+    aead::Aad::from(match opens {
+        Opens::One { method, path } => format!("one\n{method}\n{path}"),
+        Opens::Writes { deck } => format!("writes\n{deck}"),
+    }.into_bytes())
+}
+
+fn seal(secret: &str, opens: &Opens, holder: &Holder) -> ApiResult<Vec<u8>> {
+    let failed = |_| ApiError::internal("a ticket could not be encrypted");
+    let plain = Sealed { token: holder.token.as_ref().map(|t| t.expose().to_string()), email: holder.email.clone() };
+    let mut data = serde_json::to_vec(&plain).map_err(ApiError::internal)?;
+    let nonce: [u8; aead::NONCE_LEN] = rand::random();
+    key(secret).seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(nonce), named(opens), &mut data).map_err(failed)?;
+    Ok([nonce.as_slice(), &data].concat())
+}
+
+fn unseal(secret: &str, opens: &Opens, sealed: &[u8]) -> Option<Holder> {
+    let (nonce, data) = sealed.split_at_checked(aead::NONCE_LEN)?;
+    let mut data = data.to_vec();
+    let nonce = aead::Nonce::try_assume_unique_for_key(nonce).ok()?;
+    let plain = key(secret).open_in_place(nonce, named(opens), &mut data).ok()?;
+    let plain: Sealed = serde_json::from_slice(plain).ok()?;
+    Some(Holder { token: plain.token.map(Secret::new), email: plain.email })
+}
+
+/// Hands out a ticket.
+async fn add(st: &AppState, account: Option<Uuid>, opens: &Opens, holder: &Holder, life: Duration) -> ApiResult<String> {
+    let secret = hex::encode(rand::random::<[u8; 32]>());
+    let (method, path, deck) = match opens {
+        Opens::One { method, path } => (Some(method.as_str()), Some(path.as_str()), None),
+        Opens::Writes { deck } => (None, None, Some(deck.as_str())),
+    };
+    sqlx::query("insert into browser_tickets (hash, account, method, path, deck, sealed, ends_at)
+        values ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7))")
+        .bind(hash(&secret)).bind(account).bind(method).bind(path).bind(deck).bind(seal(&secret, opens, holder)?).bind(life.as_secs_f64())
+        .execute(&st.pool).await?;
+    // Two queries, because `account = null` finds nothing and `is not distinct from` uses no index.
+    match account {
+        Some(account) => sqlx::query("delete from browser_tickets where hash in
+            (select hash from browser_tickets where account = $1 order by ends_at desc offset $2)").bind(account).bind(MOST_PER_ACCOUNT),
+        None => sqlx::query("delete from browser_tickets where hash in
+            (select hash from browser_tickets where account is null order by ends_at desc offset $1)").bind(MOST_ANONYMOUS),
+    }.execute(&st.pool).await?;
+    Ok(secret)
+}
+
+#[derive(sqlx::FromRow)]
+struct Row {
+    method: Option<String>,
+    path: Option<String>,
+    deck: Option<String>,
+    sealed: Vec<u8>,
+    alive: bool,
+}
+
+fn fits(opens: &Opens, method: &Method, path: &str) -> bool {
+    match opens {
+        Opens::One { method: m, path: p } => m == method && p == path,
+        Opens::Writes { deck } => method == Method::POST
+            && matches!(path.split('/').collect::<Vec<_>>().as_slice(), ["", "v1", "decks", id, "updates" | "presence"] if id == deck),
     }
+}
+
+/// The holder of a ticket that opens this request. A ticket for one request is used up by any try.
+async fn take(st: &AppState, secret: &str, method: &Method, path: &str) -> ApiResult<Holder> {
+    let ended = || ApiError::unauthorized("ticket_invalid", "This ticket has ended or was already used.", "Ask the site for a new one.");
+    const FOUND: &str = "method, path, deck, sealed, ends_at > now() as alive";
+    // Edits and presence come many times a second, so their ticket is only read. Of several requests with the same ticket
+    // for one request, on whichever copies, Postgres lets exactly one delete it.
+    let writes: Option<Row> = sqlx::query_as(sql!("select {FOUND} from browser_tickets where hash = $1 and deck is not null"))
+        .bind(hash(secret)).fetch_optional(&st.pool).await?;
+    let row = match writes {
+        Some(row) => row,
+        None => sqlx::query_as(sql!("delete from browser_tickets where hash = $1 returning {FOUND}"))
+            .bind(hash(secret)).fetch_optional(&st.pool).await?.ok_or_else(ended)?,
+    };
+    if !row.alive { return Err(ended()); }
+    let opens = match (row.method, row.path, row.deck) {
+        (Some(m), Some(path), None) => Opens::One { method: m.parse().map_err(|_| ended())?, path },
+        (None, None, Some(deck)) => Opens::Writes { deck },
+        _ => return Err(ended()),
+    };
+    if !fits(&opens, method, path) {
+        return Err(ApiError::forbidden("ticket_wrong_request", "This ticket is for a different request.", "Ask the site for a ticket to this one."));
+    }
+    unseal(secret, &opens, &row.sealed).ok_or_else(ended)
 }
 
 #[derive(Deserialize)]
@@ -140,9 +203,14 @@ pub async fn issue(State(st): State<AppState>, caller: MaybeCaller, Extension(vi
     };
     let token = caller.0.map(|c| c.token);
     let email = (viewer.source == Some("entered")).then_some(viewer.email).flatten();
-    let ticket = |opens, life| Ticket { opens, token: token.clone(), account, email: email.clone(), ends: Instant::now() + life };
-    let one = (account.is_some() || email.is_some()).then(|| st.tickets.add(ticket(Opens::One { method, path: body.path }, LIFE)));
-    let writes = writes.map(|deck| json!({ "ticket": st.tickets.add(ticket(Opens::Writes { deck }, WRITES_LIFE)), "expiresIn": WRITES_LIFE.as_secs() }));
+    let holder = Holder { token, email };
+    let one = if account.is_some() || holder.email.is_some() {
+        Some(add(&st, account, &Opens::One { method, path: body.path }, &holder, LIFE).await?)
+    } else { None };
+    let writes = match writes {
+        Some(deck) => Some(json!({ "ticket": add(&st, account, &Opens::Writes { deck }, &holder, WRITES_LIFE).await?, "expiresIn": WRITES_LIFE.as_secs() })),
+        None => None,
+    };
     let answer = Json(json!({ "ticket": one, "expiresIn": LIFE.as_secs(), "writes": writes }));
     Ok((StatusCode::CREATED, [(header::CACHE_CONTROL, "private, no-store")], answer).into_response())
 }
@@ -176,7 +244,8 @@ pub async fn redeem(State(st): State<AppState>, mut req: Request, next: Next) ->
     if origin.is_empty() || origin != st.cfg.site_origin() {
         return ApiError::forbidden("ticket_wrong_site", "Tickets work only on Silicon Present's own site.", "Open Silicon Present and try again there.").into_response();
     }
-    let (token, email) = match st.tickets.redeem(&secret, req.method(), req.uri().path()) {
+    let (method, path) = (req.method().clone(), req.uri().path().to_string());
+    let Holder { token, email } = match take(&st, &secret, &method, &path).await {
         Ok(found) => found,
         Err(error) => return error.into_response(),
     };
@@ -204,45 +273,28 @@ mod tests {
         assert!(take_query(&"/v1/search?q=ticket".parse().unwrap()).is_none());
     }
 
-    fn ticket(opens: Opens, account: Option<Uuid>, life: Duration) -> Ticket {
-        Ticket { opens, token: None, account, email: None, ends: Instant::now() + life }
-    }
-
     #[test]
-    fn tickets_open_what_they_name_and_nothing_else() {
-        let t = Tickets::default();
-        let live = "/v1/decks/d1/live";
-        let one = || t.add(ticket(Opens::One { method: Method::GET, path: live.into() }, None, LIFE));
-        let secret = one();
-        assert!(t.redeem(&secret, &Method::GET, live).is_ok());
-        assert_eq!(t.redeem(&secret, &Method::GET, live).unwrap_err().code, "ticket_invalid", "once only");
-        let secret = one();
-        assert_eq!(t.redeem(&secret, &Method::GET, "/v1/decks/d2/live").unwrap_err().code, "ticket_wrong_request");
-        assert_eq!(t.redeem(&secret, &Method::GET, live).unwrap_err().code, "ticket_invalid", "a wrong try uses it up");
-
-        let writes = t.add(ticket(Opens::Writes { deck: "d1".into() }, Some(Uuid::new_v4()), LIFE));
-        for path in ["/v1/decks/d1/updates", "/v1/decks/d1/presence", "/v1/decks/d1/updates"] {
-            assert!(t.redeem(&writes, &Method::POST, path).is_ok(), "{path}");
+    fn a_ticket_opens_what_it_names_and_only_with_its_secret() {
+        let one = Opens::One { method: Method::GET, path: "/v1/decks/d1/live".into() };
+        assert!(fits(&one, &Method::GET, "/v1/decks/d1/live"));
+        assert!(!fits(&one, &Method::GET, "/v1/decks/d2/live"));
+        let writes = Opens::Writes { deck: "d1".into() };
+        for path in ["/v1/decks/d1/updates", "/v1/decks/d1/presence"] {
+            assert!(fits(&writes, &Method::POST, path), "{path}");
+            assert!(!fits(&writes, &Method::GET, path), "{path}");
         }
         for path in ["/v1/decks/d2/updates", "/v1/decks/d1/edits", "/v1/decks/d1", "/v1/decks/d1/updates/x"] {
-            assert_eq!(t.redeem(&writes, &Method::POST, path).unwrap_err().code, "ticket_wrong_request", "{path}");
+            assert!(!fits(&writes, &Method::POST, path), "{path}");
         }
-        assert!(t.redeem(&writes, &Method::GET, "/v1/decks/d1/updates").is_err());
 
-        let late = t.add(ticket(Opens::Writes { deck: "d1".into() }, None, Duration::ZERO));
-        assert_eq!(t.redeem(&late, &Method::POST, "/v1/decks/d1/updates").unwrap_err().code, "ticket_invalid");
-    }
-
-    #[test]
-    fn one_account_never_pushes_out_anothers_tickets() {
-        let t = Tickets::default();
-        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
-        let writes = |account| ticket(Opens::Writes { deck: "d1".into() }, Some(account), LIFE);
-        let theirs = t.add(writes(b));
-        let first = t.add(writes(a));
-        for _ in 0..MOST_PER_ACCOUNT { t.add(writes(a)); }
-        assert!(t.redeem(&first, &Method::POST, "/v1/decks/d1/updates").is_err());
-        assert!(t.redeem(&theirs, &Method::POST, "/v1/decks/d1/updates").is_ok());
-        assert_eq!(t.0.lock().unwrap().len(), MOST_PER_ACCOUNT + 1);
+        let holder = Holder { token: Some(Secret::new("the-sign-in".to_string())), email: Some("guest@example.com".into()) };
+        let sealed = seal("secret", &one, &holder).unwrap();
+        assert!(!sealed.windows(11).any(|w| w == b"the-sign-in") && !sealed.windows(5).any(|w| w == b"guest"));
+        let opened = unseal("secret", &one, &sealed).unwrap();
+        assert_eq!((opened.token.unwrap().expose(), opened.email.as_deref()), ("the-sign-in", Some("guest@example.com")));
+        assert!(unseal("another", &one, &sealed).is_none());
+        assert!(unseal("secret", &writes, &sealed).is_none(), "not for another request");
+        assert!(unseal("secret", &one, &sealed[..8]).is_none());
+        assert_ne!(sealed, seal("secret", &one, &holder).unwrap());
     }
 }

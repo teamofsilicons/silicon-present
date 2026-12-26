@@ -340,10 +340,8 @@ pub async fn set_public(State(st): State<AppState>, caller: Caller, Path((plural
     let (d, f) = if kind == "deck" { (Some(id.as_str()), None) } else { (None, Some(id.as_str())) };
     store::event(&st, d, f, caller.uuid, "public_changed", json!({ "from": res.public_mode, "to": body.mode,
         "requireEmailFrom": res.require_email, "requireEmail": require_email })).await?;
-    if kind == "deck"
-        && let Some(room) = st.rooms.loaded(&id).await
-    {
-        room.send("deck", json!({ "publicMode": body.mode, "requireEmail": require_email }));
+    if kind == "deck" {
+        crate::bus::deck_changed(&st, &id, json!({ "publicMode": body.mode, "requireEmail": require_email })).await;
     }
     Ok(Json(json!({ "publicMode": body.mode, "requireEmail": require_email, "link": res.link(&st) })))
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use sqlx::PgPool;
-use tokio::sync::{Mutex, Notify, broadcast};
+use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -14,7 +14,7 @@ use crate::accounts::AccountsDirectory;
 use crate::auth::TokenVerifier;
 use crate::config::Config;
 use crate::converter::Converter;
-use crate::rooms::{LiveMsg, Rooms};
+use crate::rooms::Rooms;
 use crate::tings::TingSender;
 
 /// The adapters the service talks to the outside world through (fakes in tests).
@@ -36,7 +36,9 @@ pub struct Inner {
     pub converter: Option<Arc<dyn Converter>>,
     pub rooms: Rooms,
     /// Live followers of each running presentation.
-    pub presentations: Mutex<HashMap<String, broadcast::Sender<LiveMsg>>>,
+    pub presentations: crate::routes::presentations::Followers,
+    /// What this copy tells the other copies of the service.
+    pub bus: crate::bus::Bus,
     /// Automatic version summaries, by (deck, first seq, last seq).
     pub summaries: Mutex<HashMap<(String, i64, i64), String>>,
     /// When each account's token was last seen (to refresh the cache at most once a minute).
@@ -44,7 +46,6 @@ pub struct Inner {
     pub refreshing: Mutex<HashSet<Uuid>>,
     pub enrolling: Mutex<HashSet<Uuid>>,
     pub ting_notify: Notify,
-    pub tickets: crate::tickets::Tickets,
     /// Key for signed asset URLs handed to the converter.
     pub asset_key: Vec<u8>,
     pub storage: crate::storage::Storage,
@@ -80,13 +81,13 @@ impl AppState {
             ting: deps.ting,
             converter: deps.converter,
             rooms: Rooms::default(),
-            presentations: Mutex::new(HashMap::new()),
+            presentations: Default::default(),
+            bus: Default::default(),
             summaries: Mutex::new(HashMap::new()),
             seen: Mutex::new(HashMap::new()),
             refreshing: Mutex::new(HashSet::new()),
             enrolling: Mutex::new(HashSet::new()),
             ting_notify: Notify::new(),
-            tickets: Default::default(),
             asset_key,
             stopping: CancellationToken::new(),
         }))

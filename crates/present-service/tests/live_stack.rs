@@ -63,13 +63,13 @@ async fn real_accounts_tokens_lookups_and_ting_delivery() {
     // The service with the real adapters, in process.
     let n = rand::random::<u32>();
     let db = format!("present_t_{}_live_{n}", std::process::id());
-    let admin = sqlx::PgPool::connect(common::ADMIN_URL).await.unwrap();
+    let admin = sqlx::PgPool::connect(&common::admin_url()).await.unwrap();
     sqlx::query(sqlx::AssertSqlSafe(format!("create database {db}"))).execute(&admin).await.unwrap();
     let data = std::env::temp_dir().join(&db);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let env: HashMap<&str, String> = [
-        ("PRESENT_DATABASE_URL", format!("postgres://present@127.0.0.1:5490/{db}")),
+        ("PRESENT_DATABASE_URL", common::database(&db)),
         ("SILICON_PRESENT_BACKEND_URL", url.clone()),
         ("SILICON_PRESENT_URL", "http://127.0.0.1:4320".into()),
         ("PRESENT_DATA_DIR", data.display().to_string()),

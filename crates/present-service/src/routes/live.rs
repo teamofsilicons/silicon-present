@@ -1,9 +1,10 @@
 //! Live editing over server-sent events + POST (no websockets): `GET /live` streams `sync`, `update`, `presence`,
 //! `presence_left`, `comments`, `deck` and a `ping` every 2 s; `POST /updates` applies a client's Yjs update;
-//! `POST /presence` is the heartbeat (expires after 30 s).
+//! `POST /presence` is the heartbeat (expires after 30 s). A stream and its posts may reach different copies of the
+//! service (rooms.rs, bus.rs). A stream may end at any time: the client comes back with its state vector.
 
 use std::convert::Infallible;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::extract::{Path, State};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -12,6 +13,7 @@ use futures::stream::{self, Stream, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_stream::wrappers::{BroadcastStream, IntervalStream};
+use tokio::sync::broadcast;
 use yrs::updates::decoder::Decode;
 use yrs::{ReadTxn, StateVector, Transact};
 use yrs::updates::encoder::Encode;
@@ -20,7 +22,7 @@ use crate::access::{self, Need, Role};
 use crate::auth::{Caller, MaybeCaller};
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{JsonBody, Q};
-use crate::rooms::{self, CommitInfo, LiveMsg, Presence, b64, unb64};
+use crate::rooms::{self, CommitInfo, LiveMsg, b64, unb64};
 use crate::state::AppState;
 
 #[derive(Deserialize)]
@@ -39,26 +41,34 @@ struct PresenceGuard {
 
 impl Drop for PresenceGuard {
     fn drop(&mut self) {
-        let Some(session) = self.session.take() else { return };
+        let (Some(session), Some(account)) = (self.session.take(), self.account) else { return };
         let st = self.st.clone();
         let deck = std::mem::take(&mut self.deck);
-        let account = self.account;
-        tokio::spawn(async move {
-            if let Some(room) = st.rooms.loaded(&deck).await {
-                let mut state = room.state.lock().await;
-                let removed = state.presence.get(&session).is_some_and(|p| Some(p.account) == account);
-                if removed { state.presence.remove(&session); }
-                drop(state);
-                if removed {
-                    room.send("presence_left", json!({ "session": session }));
-                }
-            }
-        });
+        tokio::spawn(async move { rooms::leave(&st, &deck, &session, account).await });
     }
 }
 
 fn event(msg: &LiveMsg) -> Event {
     Event::default().event(msg.event).data(msg.data.to_string())
+}
+
+/// Everything a client with this state vector lacks.
+fn sync(s: &rooms::RoomState, client: &StateVector) -> LiveMsg {
+    let txn = s.doc.transact();
+    let (update, sv) = (txn.encode_state_as_update_v1(client), txn.state_vector().encode_v1());
+    LiveMsg { event: "sync", data: json!({ "update": b64(&update), "sv": b64(&sv), "version": s.seq }) }
+}
+
+/// What a room or presentation sends, with a ping every 2 s. Ends when the listener is too slow to get everything and
+/// when the room asks for it: the client then connects again, to any copy. (viewers.rs ends all streams of a copy that
+/// stops.)
+pub(crate) fn listen(rx: broadcast::Receiver<LiveMsg>) -> impl Stream<Item = LiveMsg> + Send {
+    let pings = IntervalStream::new(tokio::time::interval_at(tokio::time::Instant::now() + Duration::from_secs(2), Duration::from_secs(2)))
+        .map(|_| Some(LiveMsg { event: "ping", data: json!({}) }));
+    let sent = BroadcastStream::new(rx).map(|m| m.ok().filter(|m| m.event != rooms::RECONNECT));
+    stream::select(sent, pings)
+        .take_while(|m| futures::future::ready(m.is_some()))
+        .filter_map(futures::future::ready)
 }
 
 pub async fn live(
@@ -75,15 +85,12 @@ pub async fn live(
         })?,
         None => StateVector::default(),
     };
-    let room = st.rooms.get(&st, &id).await?;
+    let room = rooms::current(&st, &id).await?;
+    rooms::refresh_presence(&st, &room).await?;
     let (first, rx) = {
         let s = room.state.lock().await;
-        let txn = s.doc.transact();
-        let update = txn.encode_state_as_update_v1(&client_sv);
-        let sv = txn.state_vector().encode_v1();
-        drop(txn);
-        let mut first = vec![LiveMsg { event: "sync", data: json!({ "update": b64(&update), "sv": b64(&sv), "version": s.seq }) }];
-        for (session, p) in &s.presence {
+        let mut first = vec![sync(&s, &client_sv)];
+        for (session, p) in room.presence.lock().await.iter() {
             if p.seen.elapsed() <= rooms::PRESENCE_TTL {
                 let mut data = p.data.clone();
                 data["session"] = json!(session);
@@ -93,14 +100,9 @@ pub async fn live(
         (first, room.tx.subscribe())
     };
     let guard = PresenceGuard { st: st.clone(), deck: id.clone(), session: q.session.clone(), account: caller.uuid() };
-    let updates = BroadcastStream::new(rx)
-        .take_while(|m| futures::future::ready(m.is_ok())) // a lagging client reconnects with its state vector
-        .filter_map(|m| futures::future::ready(m.ok()));
     // Recheck even an idle stream, and before every content-bearing event (including initial sync).
     // This covers direct and inherited sharing, moves, trash, transfers and permanent deletion.
-    let pings = IntervalStream::new(tokio::time::interval_at(tokio::time::Instant::now() + Duration::from_secs(2), Duration::from_secs(2)))
-        .map(|_| LiveMsg { event: "ping", data: json!({}) });
-    let source = stream::iter(first).chain(stream::select(updates, pings)).boxed();
+    let source = stream::iter(first).chain(listen(rx)).boxed();
     let account = caller.uuid();
     let state = (source, initial_access.role, None::<LiveMsg>, false, guard);
     let stream = stream::unfold(state, move |(mut source, mut role, mut pending, closed, guard)| {
@@ -166,7 +168,6 @@ pub async fn presence(State(st): State<AppState>, caller: Caller, Path(id): Path
     access::deck_for(&st, &id, Some(caller.uuid), Need::View).await?;
     validate_presence(&body)?;
     let account = crate::accounts::account_json(&st, caller.uuid).await;
-    let room = st.rooms.get(&st, &id).await?;
     let data = json!({
         "session": body.session,
         "account": account,
@@ -175,18 +176,6 @@ pub async fn presence(State(st): State<AppState>, caller: Caller, Path(id): Path
         "cursor": body.cursor,
         "color": rooms::presence_color(caller.uuid),
     });
-    {
-        let mut s = room.state.lock().await;
-        if let Some(existing) = s.presence.get(&body.session)
-            && existing.account != caller.uuid
-        {
-            return Err(ApiError::forbidden("session_taken", "That presence session belongs to someone else.", "Use your own random session id."));
-        }
-        if !s.presence.contains_key(&body.session) && (s.presence.len() >= 256 || s.presence.values().filter(|p| p.account == caller.uuid).count() >= 8) {
-            return Err(ApiError::new(axum::http::StatusCode::TOO_MANY_REQUESTS, "presence_limit", "There are too many active presence sessions.", "Reuse your tab's session id, or wait for old sessions to expire."));
-        }
-        s.presence.insert(body.session.clone(), Presence { account: caller.uuid, data: data.clone(), seen: Instant::now() });
-    }
-    room.send("presence", data);
+    rooms::put_presence(&st, &id, &body.session, caller.uuid, data).await?;
     Ok(Json(json!({ "ok": true, "expiresIn": rooms::PRESENCE_TTL.as_secs() })))
 }

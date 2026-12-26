@@ -127,7 +127,7 @@ fn row_json(state: &AppState, r: &Row) -> Value {
 }
 
 /// How an unknown account is shown when Accounts can't be reached.
-fn unknown_json(state: &AppState, uuid: Uuid) -> Value {
+pub(crate) fn unknown_json(state: &AppState, uuid: Uuid) -> Value {
     json!({ "uuid": uuid, "id": "", "kind": "carbon", "displayName": "", "pfp": default_pfp(state, "carbon", uuid) })
 }
 

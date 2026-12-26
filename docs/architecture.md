@@ -551,14 +551,36 @@ presentation of it) works without a token.
 Content updates are applied and validated on a trial document, persisted, and only then installed in the live room
 and broadcast. A database failure leaves the existing room, document and subscribers intact.
 
+### Several copies of the service
+
+Any number of copies can run on one database, and people in one deck may be connected to different ones. A copy keeps
+nothing that another copy can't read in Postgres (`rooms.rs`, `bus.rs`).
+
+- **Postgres decides the order.** A change locks the deck's row, takes over the changes that other copies stored, is
+  checked against those, gets the next number in `deck_updates` and commits, all on one connection. So a number is never
+  used twice, and the list has no gap.
+- **The other copies hear of it.** After the commit the copy sends a `NOTIFY` on the channel `present_live`: which deck and
+  which number, never content. A copy with listeners in that deck reads the change from the list and passes it on, with
+  its author, summary and `session`. Comments, deck settings, deletions and presentations go the same way.
+- **A lost notice does no harm.** Before every read, a copy compares its number with the stored one. Every 5 seconds, and
+  after a new connection, it does so for all decks and presentations that someone has open there, with one query for all.
+- **Who is here** is in `live_presence`, a table that Postgres may lose in a crash. A copy writes what it received at most
+  ten times a second per deck. Entries end after 30 seconds, so nobody stays in a deck whose copy stopped.
+- **When a copy stops**, its streams end. Clients connect to another copy after a short random pause, and the state vectors
+  bring what either side lacks.
+
+`LISTEN` needs a direct connection to Postgres: a pooler that shares connections (PgBouncer, RDS Proxy) loses the notices,
+and changes would arrive up to 5 seconds late. A service from before migration 10 must not run next to these copies: it
+doesn't take the lock and doesn't notice their changes, so its own edits would fail.
+
 ### Live editing over HTTP and server-sent events
 
 - `GET /v1/decks/{id}/live?sv=<base64 state vector>` is a server-sent event stream. First event `sync`:
   `{ update: base64 (everything the client lacks), sv: base64 (the server's state vector), version }`. Then `update`:
   `{ update, author: Account, version, origin, summary?, touched: [slideId] }`, `presence`: `{ session, account,
   slide, selection: [elementId], cursor: {x,y} | null, color }`, `presence_left`: `{ session }`, `comments`:
-  `{ thread }` when threads change, `deck` (below), and a `ping` every 2 s. The service ends a deck stream after 5 minutes;
-  clients reconnect with their state vector.
+  `{ thread }` when threads change (`thread: null`: read them all again), `deck` (below), and a `ping` every 2 s. The service ends a deck stream after 5 minutes,
+  or earlier when it stops or a client is too slow; clients reconnect with their state vector.
 - `deck` carries deck fields that changed. `title`, `folder` and `publicMode` go to every stream of the deck. `role`
   goes to each stream whose caller's effective role changed, with the new role (`owner`, `editor`, `commenter` or
   `viewer`), after anything that changes who can open the deck: sharing it or a folder it is in (with everything
@@ -596,7 +618,9 @@ itself, that server calls `POST /v1/tickets { method, path }` with the token and
 - The service puts the token (or the email a visitor entered) back on the request, so the request goes through every
   check above. Losing access or signing out stops a ticket too.
 - `ticket` is null for a reader with neither sign-in nor email: a public deck's streams need none.
-- Tickets are kept in memory, hashed, by the one service process. A restart ends them and pages ask again.
+- Tickets are in Postgres (`browser_tickets`), so any copy of the service takes them, once. The token or email in there is
+  encrypted (AES-256-GCM) with a key made from the ticket's own secret, and only the secret's hash is stored: the
+  database alone opens nothing. An account has at most 200 at a time; past that its oldest end.
 
 Other frontends don't use tickets. They call the API with the access token they hold.
 

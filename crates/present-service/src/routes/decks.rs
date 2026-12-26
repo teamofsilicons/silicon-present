@@ -201,9 +201,7 @@ pub async fn patch(State(st): State<AppState>, caller: Caller, Path(id): Path<St
         }
     }
     let deck = store::get_deck(&st, &id).await?;
-    if let Some(room) = st.rooms.loaded(&id).await {
-        room.send("deck", json!({ "title": deck.title, "folder": deck.folder, "publicMode": deck.public_mode }));
-    }
+    crate::bus::deck_changed(&st, &id, json!({ "title": deck.title, "folder": deck.folder, "publicMode": deck.public_mode })).await;
     Ok(Json(views::deck_one(&st, &deck, a.role).await))
 }
 
@@ -260,6 +258,7 @@ pub async fn permanently_delete_deck(st: &AppState, id: &str) -> ApiResult<()> {
         }
     }
     st.rooms.evict(id).await;
+    st.bus.tell(crate::bus::Notice::Deleted { deck: id.to_string() });
     Ok(())
 }
 
