@@ -5,6 +5,8 @@ name: Tests
 
 # Started by hand for now, for one part or for all of them:
 #   gh workflow run tests.yml --ref <branch> -f part=rust
+# or for a few Rust tests, without Clippy:
+#   gh workflow run tests.yml --ref <branch> -f part=rust -f tests='token session sign_in'
 # To run on every pull request and on main, add these two under `on:`
 #   pull_request:
 #   push: { branches: [main] }
@@ -16,6 +18,10 @@ on:
         type: choice
         options: [all, rust, shared, converter, web]
         default: all
+      tests:
+        description: "For rust: run only the tests whose name contains one of these words, and no Clippy. Empty runs everything"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -58,9 +64,13 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
-        run: cargo test --workspace --locked --no-fail-fast
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          read -ra words <<< "$TESTS"
+          cargo test --workspace --locked --no-fail-fast -- "${words[@]}"
       - name: Clippy
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.tests == '' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   shared:
