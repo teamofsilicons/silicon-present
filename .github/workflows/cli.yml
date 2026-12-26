@@ -23,6 +23,10 @@ jobs:
           - { target: windows-x86_64, os: windows-2022, rust: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      # The same version as in rust-toolchain.toml, but without its rustfmt and Clippy, which a build doesn't need and which
+      # couldn't be added on GitHub's ARM machine.
+      RUSTUP_TOOLCHAIN: "1.101.0"
     steps:
       # The fingerprint of the source must be the same everywhere, so Windows must not change the ends of lines.
       - run: git config --global core.autocrlf false
