@@ -132,7 +132,7 @@ export function GroupSharing({ kind, id, editable }: { kind: ResourceKind; id: s
             </span>
             {!g.inherited && editable && (
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void grant(g.principal, null)}>
-                Remove {g.name}
+                {`Remove ${g.name}`}
               </Button>
             )}
           </li>
@@ -281,7 +281,7 @@ function OrganizationDetail({ org }: { org: Org }) {
                       loading={busy}
                       onClick={() => void act({ action: "team_member_remove", team: active.id, member: a.uuid }, "Member removed.")}
                     >
-                      Remove {a.id}
+                      {`Remove ${a.id}`}
                     </Button>
                   )}
                 </li>
