@@ -87,7 +87,7 @@ The command has its own version in `crates/present-cli/Cargo.toml`. A push to a 
 tries it on GitHub for all four systems (`.github/workflows/cli.yml`) and publishes nothing. Download the four artifacts
 into one folder with a subfolder for each target, then run
 `python3 scripts/package-cli-release.py --binaries-dir FOLDER --output-dir PACKAGES`. What people should know goes to
-`docs/releases/cli-VERSION.md`. To build on a Mac instead: `python3 scripts/build-cli-release.py --build`.
+`deploy/releases/cli-VERSION.md`. To build on a Mac instead: `python3 scripts/build-cli-release.py --build`.
 
 ## Provisioning and release checks
 
