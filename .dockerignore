@@ -1,0 +1,14 @@
+# Only what the server program is built from. Everything else, secrets and local data included, stays out.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!migrations
+!vendor
+!deploy/ting-types.json
+!docs/openapi.json
+**/target
+**/node_modules
+**/.git
+**/.env*
+**/*.log

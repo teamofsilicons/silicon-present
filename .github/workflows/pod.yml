@@ -1,0 +1,64 @@
+# Compiles the backend, runs its tests and the two copies test on the kind of computer our pods run on.
+# Only for the branch next/pods. Nothing is uploaded or deployed, and no secret is used.
+name: Pod
+
+on:
+  push:
+    branches: [next/pods]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pod-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  pod:
+    name: Backend and two copies
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    services:
+      # The tests expect the development database of scripts/dev-db.sh: port 5490, role `present`, no password.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: present
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+        ports: ["5490:5432"]
+        options: >-
+          --health-cmd "pg_isready -U present"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: "1.98.1"
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The live session tests start tools/ting-standin, which needs the package `ws`.
+      - name: Install packages
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Clippy
+        run: cargo clippy -p present-service --all-targets --locked -- -D warnings
+      - name: Backend tests
+        run: cargo test -p present-service --locked --no-fail-fast
+      - name: Reconnecting in the website
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/web exec tsx --test tests/reconnect-pause.test.ts tests/library-events.test.ts
+      - name: Two copies
+        if: ${{ !cancelled() }}
+        run: deploy/pods/two-copies.sh
