@@ -39,11 +39,11 @@ async fn method_not_allowed() -> ApiError {
 
 /// A change runs to its end even when the caller hangs up. Otherwise it would stop at any `.await`: shared but the invited
 /// person never told, or with an `Idempotency-Key` that stays pending for ever, so that no retry gets its answer.
-async fn run_to_the_end(req: Request, next: Next) -> Response {
+async fn run_to_the_end(State(st): State<AppState>, req: Request, next: Next) -> Response {
     if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
         return next.run(req).await;
     }
-    tokio::spawn(next.run(req)).await.unwrap_or_else(|e| ApiError::internal(e).into_response())
+    st.changes.spawn(next.run(req)).await.unwrap_or_else(|e| ApiError::internal(e).into_response())
 }
 
 /// Requests with an `Idempotency-Key` (and a signed-in caller) act once: a retry gets the first answer back with
@@ -253,7 +253,7 @@ pub fn router(st: AppState) -> Router {
         .layer(middleware::from_fn_with_state(st.clone(), idempotency))
         .layer(middleware::from_fn_with_state(st.clone(), crate::viewers::middleware))
         .layer(middleware::from_fn_with_state(st.clone(), crate::tickets::redeem))
-        .layer(middleware::from_fn(run_to_the_end))
+        .layer(middleware::from_fn_with_state(st.clone(), run_to_the_end))
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         // Any page may call with a bearer token it holds (docs/interface-api.html); no cookie is ever read or accepted.
         // Tickets are narrower: tickets.rs takes them from the site's exact origin only.

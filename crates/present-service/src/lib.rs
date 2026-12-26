@@ -127,13 +127,17 @@ pub fn spawn_workers(st: &AppState) -> Vec<tokio::task::JoinHandle<()>> {
 /// whoever sends requests here needs a moment to notice, and finishes the running requests.
 pub async fn serve(listener: tokio::net::TcpListener, st: AppState) -> std::io::Result<()> {
     let (stopping, wait) = (st.stopping.clone(), st.cfg.stop_wait);
-    let svc = routes::service(st);
+    let svc = routes::service(st.clone());
     axum::serve(listener, axum::ServiceExt::<axum::extract::Request>::into_make_service(svc))
         .with_graceful_shutdown(async move {
             stopping.cancelled().await;
             tokio::time::sleep(wait).await;
         })
-        .await
+        .await?;
+    // Changes whose caller hung up have no connection that the server would have waited for.
+    st.changes.close();
+    st.changes.wait().await;
+    Ok(())
 }
 
 /// The longest a copy takes to stop, counted from the signal. What still runs then is cut off.

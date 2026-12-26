@@ -8,6 +8,7 @@ use std::time::Instant;
 use sqlx::PgPool;
 use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 
 use crate::accounts::AccountsDirectory;
@@ -52,6 +53,8 @@ pub struct Inner {
     /// Cancelled once, when this copy is told to stop (SIGTERM). Event streams end, workers finish their current item
     /// and take nothing new, and /readyz answers 503.
     pub stopping: CancellationToken,
+    /// The changes that are being made. A copy that stops waits for them, also when nobody waits for their answer.
+    pub changes: TaskTracker,
 }
 
 #[derive(Clone)]
@@ -90,6 +93,7 @@ impl AppState {
             ting_notify: Notify::new(),
             asset_key,
             stopping: CancellationToken::new(),
+            changes: TaskTracker::new(),
         }))
     }
 

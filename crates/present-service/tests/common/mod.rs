@@ -34,7 +34,7 @@ pub fn database(name: &str) -> String {
 pub fn admin_url() -> String {
     database("postgres")
 }
-pub const ISSUER: &str = "http://accounts.test";
+pub const ISSUER: &str = "https://accounts.test";
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 

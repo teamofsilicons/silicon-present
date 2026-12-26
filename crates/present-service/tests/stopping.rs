@@ -79,3 +79,26 @@ async fn a_stopping_copy_ends_every_stream_and_finishes_its_requests() {
     // The other copy carries on.
     assert_eq!(get(&format!("{}/readyz", s.url)).await.0, 200);
 }
+
+#[tokio::test]
+async fn a_stopping_copy_waits_for_a_change_whose_caller_hung_up() {
+    let s = Stack::start().await;
+    let ada = s.person("c:ada");
+    let deck = s.deck(&ada, "Left alone").await;
+    let base = s.content(&deck, &ada).await["version"].as_i64().unwrap();
+    let (url, st, server) = copy(&s, s.pool.clone(), Duration::ZERO).await;
+    // The change waits for the deck when its caller gives up, and then the copy is told to stop.
+    let mut held = s.pool.begin().await.unwrap();
+    sqlx::query("select 1 from decks where id = $1 for update").bind(&deck).execute(&mut *held).await.unwrap();
+    let left = s.http.post(format!("{url}/v1/decks/{deck}/edits")).bearer_auth(&ada.token).header("idempotency-key", "left")
+        .json(&json!({ "base": base, "ops": [{ "op": "add_slide", "slide": { "id": "s_left" } }] })).timeout(Duration::from_millis(700)).send().await;
+    assert!(left.unwrap_err().is_timeout());
+    st.stopping.cancel();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!server.is_finished(), "the copy ended in the middle of a change");
+    held.rollback().await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), server).await.expect("the copy ends").unwrap().unwrap();
+    assert_eq!(s.content(&deck, &ada).await["version"], base + 1);
+    let kept: i32 = sqlx::query_scalar("select status from idempotency_keys where key = 'left'").fetch_one(&s.pool).await.unwrap();
+    assert_eq!(kept, 200, "a retry gets the answer");
+}
