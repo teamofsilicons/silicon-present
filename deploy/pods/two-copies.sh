@@ -128,8 +128,8 @@ docker rm -f "$P-old" >/dev/null
 fingerprint() { docker run --rm --name "$P-job" -v "$P-old:/data:ro" node:22-alpine sh -c 'cd /data && find . -type f -exec sha256sum {} + | sort | sha256sum'; }
 folder=$(fingerprint)
 move=("${before[@]}" -v "$P-old:/data:ro" -e PRESENT_DATA_DIR=/data -e PRESENT_FILES_BUCKET=present-moved -e PRESENT_FILES_ENDPOINT=http://127.0.0.1:9090 "$IMAGE" move-data)
-job "${move[@]}" | tee /dev/stderr | grep -q '"files":3.*"copied":3'
-job "${move[@]}" | grep -q '"files":3.*"copied":0'
+job "${move[@]}" | tee /dev/stderr | grep '"files":3.*"copied":3' >/dev/null
+job "${move[@]}" | grep '"files":3.*"copied":0' >/dev/null
 echo "  ok: three files copied and compared; a second run copies nothing"
 copy old 8083 "${before[@]}" -e PRESENT_FILES_BUCKET=present-moved
 check ready 3
