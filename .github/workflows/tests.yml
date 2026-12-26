@@ -1,19 +1,27 @@
 # Every test that needs no Silicon Accounts server, on the system the live server uses (Ubuntu 24.04).
-# Not here: the browser journeys (web/e2e) and the command line journey (e2e/cli), which sign in through a local Accounts.
+# The browser and command line journeys, which sign in through a local Accounts, are in journeys.yml.
 # Nothing is deployed or published, and no secret is used.
 name: Tests
 
+# Started by hand for now, for one part or for all of them:
+#   gh workflow run tests.yml --ref <branch> -f part=rust
+# To run on every pull request and on main, add these two under `on:`
+#   pull_request:
+#   push: { branches: [main] }
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      part:
+        description: Which part to test
+        type: choice
+        options: [all, rust, shared, converter, web]
+        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref }}-${{ inputs.part }}
   cancel-in-progress: true
 
 env:
@@ -25,6 +33,7 @@ env:
 jobs:
   rust:
     name: Service, command line and Rust client
+    if: ${{ contains(fromJSON('["", "all", "rust"]'), inputs.part || '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
@@ -56,6 +65,7 @@ jobs:
 
   shared:
     name: Deck format and slide renderer, in TypeScript and against Rust
+    if: ${{ contains(fromJSON('["", "all", "shared"]'), inputs.part || '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -96,6 +106,7 @@ jobs:
 
   converter:
     name: Converter, with LibreOffice
+    if: ${{ contains(fromJSON('["", "all", "converter"]'), inputs.part || '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -131,6 +142,7 @@ jobs:
 
   web:
     name: Website, deploy and release scripts
+    if: ${{ contains(fromJSON('["", "all", "web"]'), inputs.part || '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

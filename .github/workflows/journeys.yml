@@ -3,10 +3,11 @@
 # Nothing is deployed or published, and no secret is used: every key here belongs to this throwaway test server.
 name: Journeys
 
+# Started by hand for now: gh workflow run journeys.yml --ref <branch>
+# To run on every pull request and on main, add these two under `on:`
+#   pull_request:
+#   push: { branches: [main] }
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
