@@ -54,7 +54,11 @@ other neighbours, and then two copies with a read-only disk, no rights and 256 M
 test, a 512 MB file, every call of the API, and `move-data`. **A new route needs a check in `two-copies/calls.mjs`,** or the test fails.
 How merged typing survives a copy that dies in the middle is a Rust test: `crates/present-service/tests/two_copies.rs`.
 
-GitHub runs it for every pull request and every push to `main` that changes the backend (`.github/workflows/pod.yml`).
+With `CONVERTER_IMAGE=...` it tests the converter's image too.
+
+GitHub runs it for every pull request that changes the backend, next to the Rust tests (`.github/workflows/backend.yml`). A merge to `main` runs both
+again and then brings exactly the tested images live, as `DEPLOYS.md` in `silicon-infrastructure` explains. As long as the variable
+`SILICON_DEPLOYS` isn't `on`, it stops after the tests.
 
 ## What surprises people
 

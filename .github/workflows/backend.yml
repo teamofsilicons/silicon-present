@@ -1,20 +1,22 @@
-# Compiles the backend, runs its tests and the two copies test on the kind of computer our pods run on.
-# For every pull request and every push to main that changes more than the website, the command or a text, and for every
-# push to next/pods. Nothing is uploaded or deployed, and no secret is used.
-name: Pod
+# From a change to production. How it goes live, and what to do when it is stuck: DEPLOYS.md in
+# teamofsilicons/silicon-infrastructure.
+#   A pull request, or a push to next/pods: the Rust tests, and both images built and tested. No secret is used.
+#   A merge to main: the same, and then the images go live. That last part only happens while the variable SILICON_DEPLOYS
+#   is `on`, and only when every test passed.
+# A change of only the website, the command or a text tests nothing and deploys nothing.
+name: Backend
 
 on:
+  pull_request:
   push:
     branches: [main, next/pods]
-  pull_request:
 
-permissions:
-  contents: read
+permissions: {}
 
+# On main each push looks for itself whether the backend changed. The job `deploy` has a queue of its own.
 concurrency:
-  group: pod-${{ github.ref }}
-  # On main each change is tested to the end: the next one may be only a text, and then nothing would have been tested.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: backend-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 # With "bash" a failure in front of `| tee` counts too.
 defaults:
@@ -32,9 +34,11 @@ jobs:
   changes:
     name: What changed
     # The push has tested next/pods already.
-    if: ${{ github.head_ref != 'next/pods' }}
+    if: ${{ github.head_ref != 'next/pods' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       backend: ${{ steps.look.outputs.backend }}
     steps:
@@ -55,12 +59,14 @@ jobs:
           fi
           echo "backend=$backend" | tee -a "$GITHUB_OUTPUT"
 
-  pod:
-    name: Backend tests
+  rust:
+    name: Rust tests
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
+    permissions:
+      contents: read
     services:
       # The tests expect the development database of scripts/dev-db.sh: port 5490, role `present`, no password.
       postgres:
@@ -101,39 +107,39 @@ jobs:
           why=$({ grep -aE -A4 'panicked at|^error|FAILED|AssertionError' /tmp/log | tail -n 40; echo ...; tail -n 12 /tmp/log; } | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
           echo "::error::$why"
 
-  image:
-    name: The image, as two copies
+  # Both images, built once and tested with deploy/pods/test.sh, exactly as before going live.
+  images:
+    name: Images
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' }}
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: deploy/pods/test.sh 2>&1 | tee /tmp/log
-      # GitHub shows this next to the job, so nobody has to open its log.
-      - name: Say why it failed
-        if: ${{ failure() }}
-        run: |
-          why=$({ grep -aE -A4 'panicked at|^error|FAILED|AssertionError' /tmp/log | tail -n 40; echo ...; tail -n 12 /tmp/log; } | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
-          echo "::error::$why"
+    if: ${{ needs.changes.outputs.backend == 'true' && github.ref != 'refs/heads/main' }}
+    permissions:
+      contents: read
+    uses: teamofsilicons/silicon-infrastructure/.github/workflows/check.yml@main
 
-  # After the backend tests, so that this repository never uses more than two machines at once.
-  converter:
-    name: The converter's image
-    needs: [changes, pod]
-    if: ${{ !cancelled() && needs.changes.outputs.backend == 'true' }}
+  # Builds the images once, tests them, and brings exactly these live. One release at a time, and of the waiting ones only
+  # the newest stays: it contains the others. A push that changes only a text never gets here, so it can't push one out.
+  deploy:
+    name: Deploy
+    needs: [changes, rust]
+    if: ${{ needs.changes.outputs.backend == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: backend-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      statuses: read
+    uses: teamofsilicons/silicon-infrastructure/.github/workflows/deploy.yml@main
+    secrets:
+      aws_account: ${{ secrets.SILICON_AWS_ACCOUNT }}
+
+  # The one check for main to require. GitHub counts a job as passed when it was skipped because another one failed.
+  passed:
+    name: Backend checks
+    needs: [changes, rust, images]
+    if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: deploy/converter/check.sh 2>&1 | tee /tmp/log
-      # GitHub shows this next to the job, so nobody has to open its log.
-      - name: Say why it failed
-        if: ${{ failure() }}
-        run: |
-          why=$({ grep -aE -A4 'panicked at|^error|FAILED|AssertionError' /tmp/log | tail -n 40; echo ...; tail -n 12 /tmp/log; } | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
-          echo "::error::$why"
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
