@@ -15,7 +15,7 @@ cleanup() {
   status=$?
   trap - EXIT
   if [ "$status" -ne 0 ]; then
-    for c in "$P-one" "$P-two" "$P-old"; do echo "--- last lines of $c"; docker logs --tail 15 "$c" 2>&1 || true; done
+    for c in "$P-one" "$P-two" "$P-old" "$P-net"; do echo "--- last lines of $c"; docker logs --tail 15 "$c" 2>&1 || true; done
   fi
   docker rm -fv "${ALL[@]}" >/dev/null 2>&1 || true
   docker volume rm "$P-old" "$P-cert" >/dev/null 2>&1 || true
@@ -34,8 +34,8 @@ if [ -z "$IMAGE" ]; then
 fi
 
 echo "== start"
-# The stand-in for Accounts and Postmark. Every other container shares its network, so all addresses are 127.0.0.1: the
-# server accepts plain HTTP for sign-ins only there, and the test doesn't get around that.
+# The stand-in for Accounts, Postmark and every other neighbour. All other containers share its network, so all addresses
+# are 127.0.0.1: the server accepts plain HTTP for sign-ins only there, and the test doesn't get around that.
 docker create --name "$P-net" node:22-alpine node /test/standin.mjs >/dev/null
 docker cp deploy/pods/two-copies "$P-net:/test" >/dev/null 2>&1
 docker start "$P-net" >/dev/null
@@ -59,6 +59,8 @@ settings=(
   -e PRESENT_APP_SECRET=sa_app_test -e PRESENT_POSTMARK_TOKEN=test -e PRESENT_POSTMARK_URL=http://127.0.0.1:9740
   -e SILICON_ACCOUNTS_BACKEND_URL=http://127.0.0.1:9740 -e SILICON_CONTACTS_BACKEND_URL=http://127.0.0.1:9740
   -e SILICON_ORGANIZATIONS_BACKEND_URL=http://127.0.0.1:9740 -e SILICON_IRIS_URL=http://127.0.0.1:9740
+  -e SILICON_TING_BACKEND_URL=http://127.0.0.1:9740 -e PRESENT_ACCOUNTS_WEBHOOK_SECRET=whsec_test
+  -e PRESENT_CONVERTER_URL=http://127.0.0.1:9740 -e CONVERTER_SECRET=converter-test
 )
 # As strict as a pod: nothing can be written anywhere, not even /tmp.
 box=("${net[@]}" -v "$P-cert:/certificates:ro" --read-only --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges --memory 256m --memory-swap 256m)
@@ -110,6 +112,10 @@ copy one 8081 "${main[@]}"
 copy two 8082 "${main[@]}"
 check ready 1 2
 check still
+
+echo "== 6. every call of the API, at both copies in turn"
+docker cp crates/present-service/src "$P-net:/test/src" >/dev/null 2>&1
+docker exec "$P-net" node /test/calls.mjs
 
 echo "== move-data, from a folder that can only be read"
 docker volume create "$P-old" >/dev/null
