@@ -8,13 +8,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { chromium, type Browser } from "playwright";
-import { HAVE, SOFFICE } from "../src/config";
+import { HAVE, PDFTOPPM, SOFFICE } from "../src/config";
 import { closeBrowser, screenshotSlides } from "../src/browser";
 import { type Converter, importThrough, startConverter } from "./helpers";
 
-const TEMPLATES = "/Applications/LibreOffice.app/Contents/Resources/template/common/presnt";
+// where LibreOffice keeps them on macOS and on Ubuntu
+const TEMPLATES = ["/Applications/LibreOffice.app/Contents/Resources/template/common/presnt", "/usr/lib/libreoffice/share/template/common/presnt"].find((dir) => existsSync(dir));
 const NAMES = ["Beehive", "DNA", "Focus", "Forestbird", "Midnightblue", "Nature_Illustration", "Piano", "Vintage", "Yellow_Idea", "Blueprint_Plans"];
-const available = HAVE.soffice() && existsSync(TEMPLATES);
+const available = HAVE.soffice() && TEMPLATES !== undefined;
 
 let c: Converter;
 let browser: Browser;
@@ -62,7 +63,7 @@ async function difference(a: Buffer, b: Buffer): Promise<number> {
 
 for (const name of NAMES) {
   test(`template ${name}: opens and looks like LibreOffice's own render`, { skip: available ? false : "LibreOffice and its templates are not installed" }, async (t) => {
-    const file = join(TEMPLATES, `${name}.otp`);
+    const file = join(TEMPLATES!, `${name}.otp`);
     const r = await importThrough(c, `${name}.otp`, readFileSync(file));
     assert.equal(r.status, 200, JSON.stringify(r.error));
     // every picture the deck uses came back
@@ -75,7 +76,7 @@ for (const name of NAMES) {
     // LibreOffice's
     const dir = join(tmp, name);
     execFileSync(SOFFICE, [`-env:UserInstallation=file://${join(tmp, "lo-profile")}`, "--headless", "--convert-to", "pdf", "--outdir", dir, file], { stdio: "ignore" });
-    execFileSync("/opt/homebrew/bin/pdftoppm", ["-f", "1", "-l", "1", "-scale-to-x", "480", "-scale-to-y", "-1", "-png", "-singlefile", join(dir, `${name}.pdf`), join(dir, "lo")]);
+    execFileSync(PDFTOPPM, ["-f", "1", "-l", "1", "-scale-to-x", "480", "-scale-to-y", "-1", "-png", "-singlefile", join(dir, `${name}.pdf`), join(dir, "lo")]);
     const theirs = readFileSync(join(dir, "lo.png"));
     const diff = await difference(ours!, theirs);
     t.diagnostic(`mean difference ${diff.toFixed(2)} of 255 per channel`);
