@@ -10,7 +10,7 @@ let browserP: Promise<Browser> | null = null;
 
 export function browser(): Promise<Browser> {
   if (!browserP) {
-    browserP = chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--font-render-hinting=none", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] }).catch((e) => {
+    browserP = chromium.launch({ args: [...(process.platform === "linux" ? ["--disable-dev-shm-usage"] : []), "--autoplay-policy=no-user-gesture-required", "--font-render-hinting=none", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] }).catch((e) => {
       browserP = null;
       throw new ConverterError("chromium_unavailable", `Chromium could not start: ${e instanceof Error ? e.message : e}`, "Install Playwright's Chromium on the converter host (pnpm exec playwright install chromium).", 500);
     });

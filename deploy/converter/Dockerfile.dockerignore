@@ -1,0 +1,12 @@
+# Only what the converter is made of. Secrets, local data and test files stay out.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!web/package.json
+!packages
+!renderer
+**/node_modules
+**/test
+**/.env*
+**/*.log

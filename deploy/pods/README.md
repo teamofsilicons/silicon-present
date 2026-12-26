@@ -66,4 +66,8 @@ merged typing survives a copy that dies in the middle is a Rust test: `crates/pr
   needs about 2 GB for a moment. Uploading a file into a deck doesn't: it passes through in pieces of 8 MB.
 - **Emails from before this version are never sent.** The worker takes only emails that have a `next_attempt_at`, and older rows have none.
 - **An email can arrive twice** when a copy dies between sending it and writing that down. Postmark can't recognise a repeated request.
-- **The converter is not in this image.** It is a Node program with a browser and LibreOffice (`renderer/`) and will get its own.
+- **The converter is a second program with its own image** (`renderer/`, `deploy/converter/`): Node with a headless browser. Try it with
+  `deploy/converter/check.sh`. It has no database and keeps nothing.
+- **`.ppt`, `.odp` and `.key` don't work in the pod yet.** They need LibreOffice, which must run in a box of its own because it opens files from
+  strangers. Today's server uses bubblewrap for that, which a normal container refuses. The new box is being built in Silicon Write
+  (Landlock and seccomp). Until then the converter answers 501 for these formats and never opens them unprotected.

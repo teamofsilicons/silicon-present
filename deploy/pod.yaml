@@ -14,7 +14,7 @@ needs:
       env: PRESENT_FILES_BUCKET             # allow s3:ListBucket too, or a missing file looks like a failure of S3
       browser: false
   valkey: false
-  other: []                                 # the converter (renderer/, Node) gets an image and a pod of its own later
+  other: []
 env:
   PRESENT_FILES_BUCKET: The bucket for uploaded files
   SILICON_PRESENT_BACKEND_URL: This backend's own address, as browsers and the converter reach it
@@ -43,5 +43,15 @@ max_request_mb: 512                         # uploads and files to open
 max_request_seconds: 900                    # 512 MB at 5 Mbit/s
 stop_seconds: 30
 live_connections: true                      # event streams, at most 5 minutes each, with a sign of life every 2 to 10 seconds
+workers:
+  - name: converter                         # renderer/: decks to pictures and files, and files to decks. deploy/pods/README.md
+    dockerfile: deploy/converter/Dockerfile
+    command: ["node", "--import", "tsx", "src/server.ts"]
+    reachable: true                         # PRESENT_CONVERTER_URL is http://present-converter:8080
+    internet: true                          # slides can show public pictures. It refuses private addresses itself (network.ts)
+    health: true
+    secrets: [CONVERTER_SECRET]
+    size: { cpu: 250m, memory: 512Mi, memory_limit: 2Gi, tmp: 2Gi }
+    scale: { min: 1, max: 3, cpu_percent: 70 }
 jobs: []                                    # the server times its own work
 data_today: postgres and files on the server

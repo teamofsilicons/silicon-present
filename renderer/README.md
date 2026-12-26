@@ -10,7 +10,8 @@ CONVERTER_SECRET=... CONVERTER_PORT=4322 pnpm --filter @silicon-present/renderer
 | Env | Default | |
 | --- | --- | --- |
 | `CONVERTER_SECRET` | (required) | the value of `X-Converter-Secret` the service sends |
-| `CONVERTER_PORT` | 4322 | bound to 127.0.0.1 only |
+| `CONVERTER_PORT`, `CONVERTER_HOST` | 4322, `127.0.0.1` | where it listens; only a pod of its own listens on `0.0.0.0` |
+| `CONVERTER_STOP_WAIT_SECONDS` | 0 | how long it still takes requests after `SIGTERM`; then it finishes what runs, within 25 s |
 | `SOFFICE_PATH`, `PDFTOPPM_PATH`, `PDFTOTEXT_PATH`, `PDFTOCAIRO_PATH`, `PDFINFO_PATH`, `FFMPEG_PATH` | `/opt/homebrew/bin/...` | tools |
 | `CONVERTER_TMP` | OS temp dir | each process works in its own `silicon-present-converter-<pid>` folder |
 | `CONVERTER_MAX_BODY` | 1 GiB | largest request |
