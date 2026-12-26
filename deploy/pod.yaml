@@ -35,6 +35,7 @@ optional: [SILICON_PRESENT_BACKEND_URL, SILICON_PRESENT_URL, SILICON_ACCOUNTS_BA
   PRESENT_MAIL_FROM, PRESENT_POSTMARK_TOKEN, PRESENT_ACCOUNTS_WEBHOOK_SECRET, PRESENT_DATABASE_CONNECTIONS,
   PRESENT_STOP_WAIT_SECONDS, RUST_LOG]
 calls: [accounts, ting, contacts, organizations]
+practice_stand_ins: [PRESENT_APP_SECRET, PRESENT_ACCOUNTS_WEBHOOK_SECRET, PRESENT_POSTMARK_TOKEN, CONVERTER_SECRET, SILICON_TING_BACKEND_URL]
 # An uploaded file passes through in pieces. A file to open as a deck (/imports) and an export are still held whole, which
 # is what the high limit is for. Nothing is written to /tmp.
 size: { cpu: 100m, memory: 128Mi, memory_limit: 2Gi }

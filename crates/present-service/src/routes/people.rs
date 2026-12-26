@@ -389,10 +389,18 @@ pub(super) fn consent_required() -> ApiError {
     )
 }
 
-async fn lock_connection(
-    st: &AppState,
-    owner: Uuid,
-) -> ApiResult<sqlx::Transaction<'_, sqlx::Postgres>> {
+/// While this exists, the account's consent can't be withdrawn. Dropped in this order.
+struct Connected<'a> {
+    _lock: sqlx::Transaction<'a, sqlx::Postgres>,
+    _place: tokio::sync::SemaphorePermit<'static>,
+}
+
+/// The lock keeps a database connection for as long as Contacts takes to answer. At most two do that at once, or a slow
+/// Contacts would take every connection of this copy.
+static PLACES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
+async fn lock_connection(st: &AppState, owner: Uuid) -> ApiResult<Connected<'_>> {
+    let place = PLACES.acquire().await.map_err(ApiError::internal)?;
     let mut tx = st.pool.begin().await?;
     let connected: Option<Uuid> =
         sqlx::query_scalar("select account from contacts_connections where account=$1 for update")
@@ -402,7 +410,7 @@ async fn lock_connection(
     if connected.is_none() {
         return Err(consent_required());
     }
-    Ok(tx)
+    Ok(Connected { _lock: tx, _place: place })
 }
 
 async fn remove(
@@ -410,12 +418,12 @@ async fn remove(
     c: Caller,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Value>> {
-    let tx = lock_connection(&st, c.uuid).await?;
+    let connected = lock_connection(&st, c.uuid).await?;
     let removed = Book::new(&st, &c, true)
         .await?
         .json(Method::DELETE, &["contacts", &id.to_string()], &[], None)
         .await?;
-    tx.commit().await?;
+    drop(connected);
     Ok(Json(removed))
 }
 
@@ -437,7 +445,7 @@ async fn save(
             "Use up to 200 bytes for the name.",
         ));
     }
-    let tx = lock_connection(&st, c.uuid).await?;
+    let connected = lock_connection(&st, c.uuid).await?;
     let book = Book::new(&st, &c, true).await?;
     let a = book
         .json(Method::GET, &["lookup"], &[("q", b.id)], None)
@@ -464,7 +472,7 @@ async fn save(
     let saved = book
         .json(Method::POST, &["contacts"], &[], Some(&body))
         .await?;
-    tx.commit().await?;
+    drop(connected);
     Ok(Json(profile(&st, &a, Some(&saved))?))
 }
 
