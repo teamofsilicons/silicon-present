@@ -113,7 +113,7 @@ pub(crate) fn arriving(body: Body) -> impl Stream<Item = Result<Bytes, StorageEr
 /// An upload that is already in storage and has no row yet. The idempotency check (routes/mod.rs) puts it there, because
 /// it has to see all of a body before the request may run.
 #[derive(Clone)]
-pub(crate) struct Arrived {
+pub struct Arrived {
     pub id: String,
     pub stored: Stored,
 }

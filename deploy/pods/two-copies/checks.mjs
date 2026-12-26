@@ -125,7 +125,7 @@ const steps = {
     const picture = randomBytes(300_000);
     const asset = await upload(ONE, deck, ada, picture, "Bild 📊.png", { "idempotency-key": "picture" });
     assert.equal(sha(await file(TWO, asset.id, ada)), sha(picture));
-    assert.equal((await call(TWO, "GET", `/v1/assets/${asset.id}`, await token("eve"))).status, 404);
+    assert.equal((await call(TWO, "GET", `/v1/assets/${asset.id}`, await token("eve"))).status, 403);
     ok("a file uploaded at copy 1 is the same at copy 2, and still nobody else can open it");
     const again = await call(TWO, "POST", `/v1/decks/${deck}/assets`, ada, picture, { "content-type": "image/png", "x-filename": encodeURIComponent("Bild 📊.png"), "idempotency-key": "picture" });
     assert.deepEqual([again.status, again.value.id, again.headers.get("idempotent-replayed")], [201, asset.id, "true"]);

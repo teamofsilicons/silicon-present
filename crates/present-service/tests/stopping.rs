@@ -32,7 +32,7 @@ async fn ready_only_with_a_database_that_has_every_migration() {
     assert_eq!(get(&format!("{}/readyz", s.url)).await, (200, json!({ "ready": true })));
     assert_eq!(get(&format!("{}/health", s.url)).await.1["ok"], true);
     // A database nobody migrated.
-    let (url, st, _) = copy(&s, sqlx::PgPool::connect(common::ADMIN_URL).await.unwrap(), Duration::ZERO).await;
+    let (url, st, _) = copy(&s, sqlx::PgPool::connect(&common::admin_url()).await.unwrap(), Duration::ZERO).await;
     let (status, body) = get(&format!("{url}/readyz")).await;
     assert_eq!((status, body["reason"].as_str()), (503, Some("migrations_missing")), "{body}");
     assert_eq!(get(&format!("{url}/healthz")).await.0, 200);
