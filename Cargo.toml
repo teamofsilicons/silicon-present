@@ -14,7 +14,7 @@ rust-version = "1.90"
 [workspace.dependencies]
 present-deck = { path = "crates/present-deck" }
 yrs = "0.28.0"
-silicon-accounts-client = "0.6.0"
+silicon-accounts-client = "0.9.1"
 axum = { version = "0.8.9", features = ["macros"] }
 sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "time", "json", "macros", "migrate"] }
 tokio = { version = "1.53.1", features = ["full"] }
@@ -38,8 +38,8 @@ sha2 = "0.10.9"
 hex = "0.4.3"
 bs58 = "0.5.1"
 bytes = "1.11.0"
-ed25519-dalek = { version = "2.2.0", features = ["pkcs8", "pem", "rand_core"] }
-jsonwebtoken = { version = "11.1.0", features = ["rust_crypto"] }
+ed25519-dalek = { version = "3.0.0", features = ["pkcs8", "pem", "rand_core"] }
+jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
 
 [profile.dev]
 debug = 0
