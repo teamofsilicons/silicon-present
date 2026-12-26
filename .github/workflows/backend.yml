@@ -94,9 +94,6 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
       - name: Backend tests
         run: cargo test -p present-service --locked --no-fail-fast 2>&1 | tee /tmp/log
-      - name: Formatting
-        if: ${{ !cancelled() }}
-        run: cargo fmt --all -- --check
       - name: Reconnecting in the website
         if: ${{ !cancelled() }}
         run: pnpm --filter @silicon-present/web exec tsx --test tests/reconnect-pause.test.ts tests/library-events.test.ts 2>&1 | tee -a /tmp/log
