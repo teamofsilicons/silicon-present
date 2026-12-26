@@ -40,13 +40,5 @@ The values are in root-only files under `/etc/present` and are not in this repos
 - **The website moves to Vercel** ([web/README.md](../../web/README.md), "Deploying"). Use the same `SESSION_SECRET` there
   and people stay signed in. Once `present.teamofsilicons.com` points at Vercel, take its site out of the Caddyfile and
   stop `present-web`.
-- **Move saved profile photos.** `accounts.pfp_url` holds full links to photos uploaded to Silicon Accounts. Each is
-  fetched again when it is over an hour old and shown, but the first view would still use the old link. Once
-  `backend.accounts.teamofsilicons.com` answers, run this. It is not a migration, so an earlier release still starts.
-
-  ```sql
-  update accounts
-     set pfp_url = 'https://backend.accounts.teamofsilicons.com/v1/photos/'
-                   || substr(pfp_url, length('https://accounts.teamofsilicons.com/v1/photos/') + 1)
-   where starts_with(pfp_url, 'https://accounts.teamofsilicons.com/v1/photos/');
-  ```
+- **Leave saved profile photos alone.** `accounts.pfp_url` holds full links to photos uploaded to Silicon Accounts, some
+  with its old address. The service puts those right when it reads them (`photo_link` in `accounts.rs`).

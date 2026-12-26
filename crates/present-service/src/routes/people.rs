@@ -177,7 +177,7 @@ fn profile(st: &AppState, a: &Value, saved: Option<&Value>) -> ApiResult<Value> 
         a["pfp_url"]
             .as_str()
             .filter(|s| !s.is_empty())
-            .map(str::to_owned)
+            .map(accounts::photo_link)
             .unwrap_or_else(|| accounts::default_pfp(st, kind, uuid))
     };
     Ok(json!({"uuid":uuid,"id":id,"kind":kind,"displayName":name,"pfp":pfp,"trust":saved["trust"]}))
