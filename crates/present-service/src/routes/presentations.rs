@@ -1,7 +1,12 @@
 //! Presenting: anyone who can view a deck can present it; followers (view access, or a public deck) see the
 //! presenter's slide live over SSE (`state`, then `ended`).
+//!
+//! The row in Postgres is the presentation. Presenter and followers may be connected to different copies of the service:
+//! every copy reads the row again when it hears of a change (bus.rs), and every 5 seconds in case it heard nothing.
 
+use std::collections::HashMap;
 use std::convert::Infallible;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::{Path, State};
@@ -13,8 +18,7 @@ use futures::stream::{self, Stream, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
-use tokio::sync::broadcast;
-use tokio_stream::wrappers::{BroadcastStream, IntervalStream};
+use tokio::sync::{Mutex, broadcast};
 use uuid::Uuid;
 
 use crate::access::{self, Need, Role};
@@ -56,9 +60,72 @@ async fn pres_json(st: &AppState, p: &PresRow) -> Value {
     })
 }
 
-async fn channel(st: &AppState, id: &str) -> broadcast::Sender<LiveMsg> {
+/// When a presentation last changed and whether it ended: enough to tell that a row is news.
+type Mark = (OffsetDateTime, Option<OffsetDateTime>);
+
+/// Who on this copy follows one presentation, and what they were told last.
+pub struct Channel {
+    tx: broadcast::Sender<LiveMsg>,
+    told: Mutex<Option<Mark>>,
+}
+
+/// The presentations that someone on this copy follows.
+pub type Followers = Mutex<HashMap<String, Arc<Channel>>>;
+
+async fn channel(st: &AppState, id: &str) -> Arc<Channel> {
     let mut map = st.presentations.lock().await;
-    map.entry(id.to_string()).or_insert_with(|| broadcast::channel(64).0).clone()
+    map.entry(id.to_string()).or_insert_with(|| Arc::new(Channel { tx: broadcast::channel(64).0, told: Mutex::new(None) })).clone()
+}
+
+/// Tells this copy's followers where the presentation is now, if they don't know yet.
+pub(crate) async fn publish(st: &AppState, id: &str) {
+    let Some(channel) = st.presentations.lock().await.get(id).cloned() else { return };
+    // One after the other, each reading the row anew: followers never go back to an older slide.
+    let mut told = channel.told.lock().await;
+    let ended = || LiveMsg { event: "ended", data: json!({ "id": id }) };
+    let (mark, msg) = match load(st, id).await {
+        Ok(p) if *told == Some((p.updated_at, p.ended_at)) => return,
+        Ok(p) if p.ended_at.is_some() => (Some((p.updated_at, p.ended_at)), ended()),
+        Ok(p) => (Some((p.updated_at, p.ended_at)), LiveMsg { event: "state", data: pres_json(st, &p).await }),
+        // Deleted together with its deck.
+        Err(e) if e.status == StatusCode::NOT_FOUND => (None, ended()),
+        Err(_) => return,
+    };
+    *told = mark;
+    let over = msg.event == "ended";
+    let _ = channel.tx.send(msg);
+    if over {
+        st.presentations.lock().await.remove(id);
+    }
+}
+
+/// Changed here: tells the followers on this copy and on the others.
+async fn changed(st: &AppState, id: &str) {
+    publish(st, id).await;
+    st.bus.tell(crate::bus::Notice::Presentation { id: id.to_string() });
+}
+
+/// Compares what followers here were told with Postgres, in case a notice got lost, and forgets what nobody follows.
+pub(crate) async fn upkeep(st: &AppState) {
+    let followed: Vec<(String, Arc<Channel>)> = {
+        let mut map = st.presentations.lock().await;
+        map.retain(|_, c| c.tx.receiver_count() > 0 || Arc::strong_count(c) > 1);
+        map.iter().map(|(id, c)| (id.clone(), c.clone())).collect()
+    };
+    if followed.is_empty() {
+        return;
+    }
+    let ids: Vec<&str> = followed.iter().map(|f| f.0.as_str()).collect();
+    let rows: sqlx::Result<Vec<(String, OffsetDateTime, Option<OffsetDateTime>)>> =
+        sqlx::query_as("select id, updated_at, ended_at from presentations where id = any($1)").bind(&ids).fetch_all(&st.pool).await;
+    let Ok(rows) = rows else { return };
+    let stored: HashMap<String, Mark> = rows.into_iter().map(|(id, updated, ended)| (id, (updated, ended))).collect();
+    for (id, channel) in &followed {
+        let told = *channel.told.lock().await;
+        if told != stored.get(id).copied() {
+            publish(st, id).await;
+        }
+    }
 }
 
 async fn load(st: &AppState, id: &str) -> ApiResult<PresRow> {
@@ -67,6 +134,11 @@ async fn load(st: &AppState, id: &str) -> ApiResult<PresRow> {
         .fetch_optional(&st.pool)
         .await?
         .ok_or_else(|| ApiError::not_found("presentation_not_found", format!("There is no presentation `{id}`."), "Check the follow link; the presenter may have started a new one."))
+}
+
+/// The deck a presentation shows.
+pub(crate) async fn deck_of(st: &AppState, id: &str) -> ApiResult<String> {
+    Ok(load(st, id).await?.deck)
 }
 
 #[derive(Deserialize)]
@@ -94,7 +166,6 @@ pub async fn start(State(st): State<AppState>, caller: Caller, Path(id): Path<St
         .bind(&slide)
         .fetch_one(&st.pool)
         .await?;
-    channel(&st, &p.id).await;
     Ok((StatusCode::CREATED, Json(pres_json(&st, &p).await)).into_response())
 }
 
@@ -146,9 +217,8 @@ pub async fn update(State(st): State<AppState>, caller: Caller, Path(pid): Path<
         .bind(step)
         .fetch_one(&st.pool)
         .await?;
-    let j = pres_json(&st, &p).await;
-    let _ = channel(&st, &pid).await.send(LiveMsg { event: "state", data: j.clone() });
-    Ok(Json(j))
+    changed(&st, &pid).await;
+    Ok(Json(pres_json(&st, &p).await))
 }
 
 pub async fn stop(State(st): State<AppState>, caller: Caller, Path(pid): Path<String>) -> ApiResult<Response> {
@@ -159,8 +229,7 @@ pub async fn stop(State(st): State<AppState>, caller: Caller, Path(pid): Path<St
     }
     if p.ended_at.is_none() {
         sqlx::query("update presentations set ended_at = now(), updated_at = now() where id = $1").bind(&pid).execute(&st.pool).await?;
-        let _ = channel(&st, &pid).await.send(LiveMsg { event: "ended", data: json!({ "id": pid }) });
-        st.presentations.lock().await.remove(&pid);
+        changed(&st, &pid).await;
     }
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -168,17 +237,22 @@ pub async fn stop(State(st): State<AppState>, caller: Caller, Path(pid): Path<St
 pub async fn live(State(st): State<AppState>, caller: MaybeCaller, Extension(viewer): Extension<crate::viewers::ViewerIdentity>, Path(pid): Path<String>) -> ApiResult<Sse<impl Stream<Item = Result<Event, Infallible>>>> {
     let p = load(&st, &pid).await?;
     access::deck_for(&st, &p.deck, caller.uuid(), Need::View).await?;
+    let channel = channel(&st, &pid).await;
+    let (p, rx) = {
+        // Read again while nothing is told, so that no step falls between this reading and the first event.
+        let mut told = channel.told.lock().await;
+        let p = load(&st, &pid).await?;
+        told.get_or_insert((p.updated_at, p.ended_at));
+        (p, channel.tx.subscribe())
+    };
+    drop(channel);
     let ended = p.ended_at.is_some();
-    let rx = channel(&st, &pid).await.subscribe();
     let mut first = vec![LiveMsg { event: "state", data: pres_json(&st, &p).await }];
     if ended {
         first.push(LiveMsg { event: "ended", data: json!({ "id": pid }) });
     }
-    let updates = BroadcastStream::new(rx).take_while(|m| futures::future::ready(m.is_ok())).filter_map(|m| futures::future::ready(m.ok()));
-    let pings = IntervalStream::new(tokio::time::interval_at(tokio::time::Instant::now() + Duration::from_secs(2), Duration::from_secs(2)))
-        .map(|_| LiveMsg { event: "ping", data: json!({}) });
     let rest: std::pin::Pin<Box<dyn Stream<Item = LiveMsg> + Send>> =
-        if ended { Box::pin(stream::empty()) } else { Box::pin(stream::select(updates, pings)) };
+        if ended { Box::pin(stream::empty()) } else { Box::pin(crate::routes::live::listen(rx)) };
     // The stream ends right after `ended`, including loss of access to its deck.
     let account = caller.uuid();
     let deck = p.deck.clone();

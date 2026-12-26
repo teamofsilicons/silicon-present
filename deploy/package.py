@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bundle tested Linux ARM64 binaries, Next standalone, and converter source."""
+"""Bundle tested Linux ARM64 binaries and converter source. The website is not in here: it runs on Vercel."""
 import argparse
 import hashlib
 import json
@@ -39,14 +39,6 @@ def main():
     with tarfile.open(args.caddy_archive) as archive:
         member = archive.getmember('caddy')
         archive.extract(member, bundle / 'bin', filter='data')
-    dist = root / 'web/.next-production'
-    shutil.copytree(dist / 'standalone', bundle / 'web', symlinks=True)
-    # Next may trace local .env files. Credentials never belong in an artifact.
-    for path in (bundle / 'web').rglob('.env*'):
-        if path.is_file() or path.is_symlink():
-            path.unlink()
-    shutil.copytree(dist / 'static', bundle / 'web/web/.next-production/static')
-    shutil.copytree(root / 'web/public', bundle / 'web/web/public')
     source = bundle / 'source'
     source.mkdir()
     for file in ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']:

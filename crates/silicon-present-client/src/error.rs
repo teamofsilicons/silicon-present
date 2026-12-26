@@ -224,9 +224,9 @@ impl Error {
                 )
             },
             hint: Some(match status {
-                404 => "Check the API URL (--api-url / PRESENT_API_URL) points at Silicon Present, and that the id is right.".into(),
+                404 => "Check the address (--present-backend-url / SILICON_PRESENT_BACKEND_URL) points at Silicon Present, and that the id is right.".into(),
                 502..=504 => "The service or a proxy in front of it is down or restarting; retry in a moment.".into(),
-                _ => "Check the API URL (--api-url / PRESENT_API_URL) points at Silicon Present.".into(),
+                _ => "Check the address (--present-backend-url / SILICON_PRESENT_BACKEND_URL) points at Silicon Present.".into(),
             }),
             request_id,
             details: None,

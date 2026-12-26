@@ -18,6 +18,6 @@ Common codes:
 - `forbidden` and role codes: your role doesn't allow it (viewers only view; commenters comment).
 - `text_not_found`, `text_ambiguous`: `present replace` needs an exact passage; see the hint.
 - `local_changes`, `not_a_pulled_folder`, `invalid_json`, `invalid_slide`: working in a folder.
-- `connection_failed`, `request_timeout`: the service could not be reached; check `--api-url`.
+- `connection_failed`, `request_timeout`: the service could not be reached; check `--present-backend-url`.
 
 Found a bug? `present report "steps, expected, actual" [--pr <link>]`. Quote the request id.

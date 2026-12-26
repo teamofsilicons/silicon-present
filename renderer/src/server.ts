@@ -1,5 +1,5 @@
-// The converter sidecar: internal only, bound to 127.0.0.1, every request carries X-Converter-Secret.
-//   GET  /health
+// The converter sidecar: internal only, every request carries X-Converter-Secret.
+//   GET  /health, /healthz (it runs), /readyz (it can work; 503 while it starts or stops)
 //   POST /render  { deck, slide, width?, format?: "png"|"jpg", at?, assetBase }      -> image
 //   POST /export  { deck, format, assetBase, slide?, width?, at? }                     -> file
 //   POST /import  { filename, contentType, data (base64) }                             -> { deck, assets }
@@ -10,7 +10,7 @@ import { timingSafeEqual } from "node:crypto";
 import { normalizeDeck } from "@silicon-present/deck";
 import { assetUrlFrom } from "./assets";
 import { browser, closeBrowser, screenshotSlides } from "./browser";
-import { HAVE, HOST, MAX_BODY, PORT, SECRET, cleanupWorkDir } from "./config";
+import { HAVE, HOST, MAX_BODY, PORT, SECRET, STOP_WAIT_MS, cleanupWorkDir } from "./config";
 import { ConverterError, asConverterError } from "./errors";
 import { CONTENT_TYPES, exportDeck } from "./export/index";
 import { importFile } from "./import/index";
@@ -45,12 +45,26 @@ function authorized(req: IncomingMessage): boolean {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
+let stopping = false;
+/** What still runs this long after the signal is cut off. */
+const STOP_WITHIN_MS = 25_000;
+
+async function notReady(): Promise<string | null> {
+  if (stopping) return "stopping";
+  return browser().then(() => null, () => "chromium_unavailable");
+}
+
 export function makeServer() {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
       if (req.method === "GET" && url.pathname === "/health") {
         return send(res, 200, JSON.stringify({ ok: true, libreoffice: HAVE.soffice(), pdftoppm: HAVE.pdftoppm(), keynote: HAVE.keynote() }), "application/json");
+      }
+      if (req.method === "GET" && url.pathname === "/healthz") return send(res, 200, JSON.stringify({ ok: true }), "application/json");
+      if (req.method === "GET" && url.pathname === "/readyz") {
+        const reason = await notReady();
+        return send(res, reason ? 503 : 200, JSON.stringify({ ready: !reason, reason: reason ?? undefined }), "application/json");
       }
       if (!authorized(req)) {
         throw new ConverterError("unauthorized", "The converter secret is missing or wrong.", "Send the X-Converter-Secret header with the value of CONVERTER_SECRET.", 401);
@@ -101,7 +115,15 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     void browser(); // warm Chromium
   });
   const stop = async () => {
-    server.close();
+    if (stopping) return;
+    stopping = true;
+    setTimeout(() => process.exit(0), STOP_WITHIN_MS).unref();
+    await new Promise((r) => setTimeout(r, STOP_WAIT_MS));
+    // Takes nothing new, and waits for what runs.
+    await new Promise((r) => {
+      server.close(r);
+      server.closeIdleConnections();
+    });
     await closeBrowser();
     cleanupWorkDir();
     process.exit(0);

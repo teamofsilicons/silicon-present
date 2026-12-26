@@ -4,7 +4,8 @@ use crate::fail::{Fail, R};
 use crate::state::{Home, StoredSignIn};
 use serde_json::Value;
 use silicon_present_client::accounts::{self, SignIn, now};
-use silicon_present_client::{Client, DEFAULT_API_URL, Scope, deck};
+use silicon_present_client::endpoints::{self, Endpoint};
+use silicon_present_client::{Client, Scope, deck};
 
 /// Settings and helpers for one run.
 pub struct Ctx {
@@ -14,44 +15,49 @@ pub struct Ctx {
     pub dangerously_add_long_text: bool,
     /// Print JSON.
     pub json: bool,
-    /// The API base.
+    /// Silicon Present's backend.
     pub api_url: String,
-    /// Where the API URL came from.
+    /// Where that address came from.
     pub api_source: &'static str,
-    /// The Silicon Accounts origin.
+    /// The Silicon Accounts backend. Sign-ins are saved under it, so each Accounts keeps its own.
     pub accounts_url: String,
-    /// Where the Accounts URL came from.
+    /// Where that address came from.
     pub accounts_source: &'static str,
     /// Where state lives.
     pub home: Home,
 }
 
+/// One address and where it came from.
+fn settle(endpoint: &Endpoint, flag: Option<String>, flag_name: &'static str, saved: Option<String>, saved_name: &'static str) -> (String, &'static str) {
+    let given = |v: Option<String>| v.map(|v| v.trim().trim_end_matches('/').to_owned()).filter(|v| !v.is_empty());
+    if let Some(url) = given(flag) {
+        return (url, flag_name);
+    }
+    if let Some(url) = endpoint.from_settings(|name| std::env::var(name).ok()) {
+        return (url, endpoint.name);
+    }
+    match given(saved) {
+        Some(url) => (url, saved_name),
+        None => (endpoint.address.to_owned(), "default"),
+    }
+}
+
 impl Ctx {
-    /// Settles the URLs: flag or environment, then `present config`, then the default.
-    pub fn new(json: bool, api_url: Option<String>, accounts_url: Option<String>) -> R<Self> {
+    /// Settles the addresses: flag, then environment, then `present config`, then the default.
+    pub fn new(json: bool, present_flag: Option<String>, accounts_flag: Option<String>) -> R<Self> {
         let home = Home::locate()?;
         let state = home.read().unwrap_or_default();
-        let (api_url, api_source) = match api_url.filter(|s| !s.trim().is_empty()) {
-            Some(u) => (u, "--api-url / PRESENT_API_URL"),
-            None => match state.api_url {
-                Some(u) => (u, "present config api-url"),
-                None => (DEFAULT_API_URL.to_owned(), "default"),
-            },
-        };
-        let (accounts_url, accounts_source) = match accounts_url.filter(|s| !s.trim().is_empty()) {
-            Some(u) => (u, "--accounts-url / ACCOUNTS_URL"),
-            None => match state.accounts_url {
-                Some(u) => (u, "present config accounts-url"),
-                None => (accounts::DEFAULT_ACCOUNTS_URL.to_owned(), "default"),
-            },
-        };
+        let (api_url, api_source) =
+            settle(&endpoints::PRESENT_BACKEND, present_flag, "--present-backend-url", state.api_url, "present config present-backend-url");
+        let (accounts_url, accounts_source) =
+            settle(&endpoints::ACCOUNTS_BACKEND, accounts_flag, "--accounts-backend-url", state.accounts_url, "present config accounts-backend-url");
         Ok(Self {
             dangerously_use_em_dash: false,
             dangerously_add_long_text: false,
             json,
-            api_url: api_url.trim().trim_end_matches('/').to_owned(),
+            api_url,
             api_source,
-            accounts_url: accounts_url.trim().trim_end_matches('/').to_owned(),
+            accounts_url,
             accounts_source,
             home,
         })
@@ -139,7 +145,7 @@ impl Ctx {
                     accounts::SILICON_SIGN_IN
                 );
                 if let Some(o) = other {
-                    hint.push_str(&format!(" (There is a sign-in for another Silicon Accounts here, {o}; pass --accounts-url {o} to use it.)"));
+                    hint.push_str(&format!(" (There is a sign-in for another Silicon Accounts here, {o}; pass --accounts-backend-url {o} to use it.)"));
                 }
                 Err(Fail::new(
                     "not_signed_in",

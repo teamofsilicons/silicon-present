@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use silicon_accounts_client::AccountsClient;
+use silicon_present_client::endpoints::{ACCOUNTS_BACKEND, ACCOUNTS_ISSUER};
 use uuid::Uuid;
 
 use crate::auth::VerifiedToken;
@@ -106,6 +107,15 @@ pub(crate) fn default_pfp(state: &AppState, kind: &str, uuid: Uuid) -> String {
     format!("{}/pfp/{}?id={}", state.cfg.iris_url, if kind == "silicon" { "silicon" } else { "carbon" }, uuid)
 }
 
+/// Photo links that were saved before Accounts' backend had its own address still name the old one. They stay as they are
+/// in the database, where an earlier version may read them too, and are put right here.
+pub(crate) fn photo_link(saved: &str) -> String {
+    match saved.strip_prefix(ACCOUNTS_ISSUER).filter(|rest| rest.starts_with("/v1/photos/")) {
+        Some(rest) => format!("{}{rest}", ACCOUNTS_BACKEND.address),
+        None => saved.to_owned(),
+    }
+}
+
 #[derive(sqlx::FromRow)]
 struct Row {
     uuid: Uuid,
@@ -122,12 +132,12 @@ fn row_json(state: &AppState, r: &Row) -> Value {
         "id": r.handle,
         "kind": r.kind,
         "displayName": if r.display_name.is_empty() { r.handle.clone() } else { r.display_name.clone() },
-        "pfp": if r.pfp_url.is_empty() { default_pfp(state, &r.kind, r.uuid) } else { r.pfp_url.clone() },
+        "pfp": if r.pfp_url.is_empty() { default_pfp(state, &r.kind, r.uuid) } else { photo_link(&r.pfp_url) },
     })
 }
 
 /// How an unknown account is shown when Accounts can't be reached.
-fn unknown_json(state: &AppState, uuid: Uuid) -> Value {
+pub(crate) fn unknown_json(state: &AppState, uuid: Uuid) -> Value {
     json!({ "uuid": uuid, "id": "", "kind": "carbon", "displayName": "", "pfp": default_pfp(state, "carbon", uuid) })
 }
 
@@ -308,4 +318,25 @@ pub async fn resolve(state: &AppState, q: &str) -> Result<Option<(Uuid, Value)>,
 /// The account with this email, when it has signed in to Present and shares its email.
 pub async fn find_by_email(state: &AppState, email: &str) -> Result<Option<Uuid>, ApiError> {
     Ok(sqlx::query_scalar("select uuid from accounts where email = $1 limit 1").bind(email.trim().to_lowercase()).fetch_optional(&state.pool).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::photo_link;
+
+    #[test]
+    fn a_photo_saved_with_the_old_address_is_still_found() {
+        assert_eq!(
+            photo_link("https://accounts.teamofsilicons.com/v1/photos/abc.webp"),
+            "https://backend.accounts.teamofsilicons.com/v1/photos/abc.webp"
+        );
+        for as_it_is in [
+            "https://backend.accounts.teamofsilicons.com/v1/photos/abc.webp",
+            "https://accounts.teamofsilicons.com.example.com/v1/photos/abc.webp",
+            "https://accounts.teamofsilicons.com/settings",
+            "https://example.com/me.png",
+        ] {
+            assert_eq!(photo_link(as_it_is), as_it_is);
+        }
+    }
 }

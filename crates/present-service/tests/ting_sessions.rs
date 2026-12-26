@@ -68,6 +68,8 @@ async fn live_sessions_are_bound_isolated_and_replaced_after_disconnect() {
     let deck = s.deck(&ada, "A private title").await;
     assert_eq!(first.next("library").await.data, json!({}));
     assert_eq!(second.next("library").await.data, json!({}));
+    // The stand-in delivers first, and the sender hears a moment later that it worked.
+    s.wait_until("both hints are written down", || s.ting.sent.lock().unwrap().len() >= 2).await;
     let sent = s.ting.sent.lock().unwrap().clone();
     assert_eq!(sent.len(), 2);
     for ting in &sent {

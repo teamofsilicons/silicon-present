@@ -35,6 +35,33 @@ async fn concurrent_retries_commit_one_edit_and_reject_changed_bodies() {
 }
 
 #[tokio::test]
+async fn a_change_is_finished_when_its_caller_hangs_up() {
+    let s = Stack::start().await;
+    let owner = s.person("si:writer");
+    let id = s.deck(&owner, "Hanging up").await;
+    let base = s.content(&id, &owner).await["version"].as_i64().unwrap();
+    let body = json!({"base":base,"ops":[{"op":"add_slide","slide":{"id":"s_hung_up"}}]});
+    let send = |wait| s.http.post(format!("{}/v1/decks/{id}/edits", s.url)).bearer_auth(&owner.token).header("idempotency-key", "hung-up").json(&body).timeout(wait).send();
+    // The change is under way and waits for the deck when its caller gives up.
+    let mut held = s.pool.begin().await.unwrap();
+    sqlx::query("select 1 from decks where id = $1 for update").bind(&id).execute(&mut *held).await.unwrap();
+    assert!(send(std::time::Duration::from_millis(700)).await.unwrap_err().is_timeout());
+    held.rollback().await.unwrap();
+    // A retry gets the first try's answer, and the change happened once.
+    let from = std::time::Instant::now();
+    let answer = loop {
+        let r = send(std::time::Duration::from_secs(20)).await.unwrap();
+        if r.status() != 503 { break r; }
+        assert!(from.elapsed() < std::time::Duration::from_secs(10), "the first try never ended");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    };
+    assert_eq!((answer.status().as_u16(), answer.headers()["idempotent-replayed"].to_str().unwrap()), (200, "true"));
+    assert_eq!(answer.json::<Value>().await.unwrap()["version"], base + 1);
+    assert_eq!(s.content(&id, &owner).await["version"], base + 1);
+    s.stop().await;
+}
+
+#[tokio::test]
 async fn a_raw_update_cutting_an_emoji_is_rejected_without_changing_history() {
     let s=Stack::start().await;
     let owner=s.person("c:writer");

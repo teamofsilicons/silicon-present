@@ -7,13 +7,14 @@ import type { ReactNode } from "react";
 import { Providers } from "@/components/foundation/providers";
 import { AppShell } from "@/components/foundation/shell/app-shell";
 import { requireSession } from "@/lib/server/rsc";
-import { accountsOrigin } from "@/lib/server/site";
+import { accountsOrigin, siteLinks } from "@/lib/server/site";
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   const session = await requireSession();
+  const { docs, store } = siteLinks();
   return (
     <Providers session={{ signedIn: true, account: session.account, expiresAt: session.expiresAt }}>
-      <AppShell account={session.account} accountsUrl={accountsOrigin()}>
+      <AppShell account={session.account} links={{ accounts: await accountsOrigin(), docs, store }}>
         {children}
       </AppShell>
     </Providers>

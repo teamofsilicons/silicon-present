@@ -75,7 +75,7 @@ async fn unreachable_service_is_a_transport_error_with_a_hint() {
     let c = Client::new("http://127.0.0.1:9").unwrap();
     let e = c.me().await.unwrap_err();
     assert_eq!(e.code(), "connection_failed");
-    assert!(e.hint().unwrap().contains("--api-url"));
+    assert!(e.hint().unwrap().contains("--present-backend-url"));
 }
 
 #[tokio::test]

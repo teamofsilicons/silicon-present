@@ -1,9 +1,9 @@
 /**
- * /api/* → {APP_API_URL}/*: the API proxy. The browser calls this origin with its sealed session cookie; this handler
+ * /api/* → {backend}/*: the API proxy. The browser calls this origin with its sealed session cookie; this handler
  * unseals it, refreshes the access token only when it has under 30 seconds left (the browser's session keeper and page
  * loads refresh well before that), and forwards the request to the app's service with `Authorization: Bearer`:
  *
- *   method, path and query exactly as sent (`/api/v1/items?q=x` → `{APP_API_URL}/v1/items?q=x`), the body streamed,
+ *   method, path and query exactly as sent (`/api/v1/items?q=x` → `{backend}/v1/items?q=x`), the body streamed,
  *   and only the headers in lib/server/forward.ts (cookies and the browser's own Authorization never leave this site).
  *
  * The answer comes back streamed with its status and an allowlist of headers, marked private and no-store. A 401 from
@@ -26,6 +26,8 @@ function viewerHeaders(request: NextRequest) {
 }
 
 export const dynamic = "force-dynamic";
+/** Seconds a serverless host lets one answer run: exports and renders need as long as UPSTREAM_TIMEOUT_MS. */
+export const maxDuration = 300;
 
 const PREFIX = "/api/";
 /** A slow upload or report may take a while; nothing waits forever. */
@@ -47,7 +49,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   if (problem) return json(403, errorBody("cross_site_request", problem, "Use this site's own pages."));
 
   const state = await freshSession(readSession(request), "api", clientHeaders(request));
-  if (state.kind === "signed_out" && publicReadPath(method, path)) return forwardAnonymous(request, env.appApiUrl, method, path, state.clear);
+  if (state.kind === "signed_out" && publicReadPath(method, path)) return forwardAnonymous(request, env.backendUrl, method, path, state.clear);
   if (state.kind === "signed_out") return json(401, errorBody("signed_out", state.message, "Sign in again."), state.clear ? clearSession : undefined);
   if (state.kind === "unavailable") return json(state.status, errorBody(state.code, state.message, "Wait a moment and try again."));
   const { session, rotated } = state;
@@ -56,7 +58,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)]);
   let upstream: Response;
   try {
-    upstream = await fetch(`${env.appApiUrl}/${path}${request.nextUrl.search}`, {
+    upstream = await fetch(`${env.backendUrl}/${path}${request.nextUrl.search}`, {
       method,
       headers: forwardRequestHeaders(request.headers, session.at, viewerHeaders(request)),
       body: hasBody ? request.body : undefined,

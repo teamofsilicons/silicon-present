@@ -53,6 +53,7 @@ class DeploymentTransaction:
     """Restore runtime configuration and the previous release if installation fails.
 
     Database migrations must remain backward compatible: rollback never rewinds user data.
+    present-web is here for releases that still served the website; it now runs on Vercel.
     """
     services = ['present-api', 'present-web', 'present-converter', 'present-caddy', 'present-backup.timer']
 
@@ -151,16 +152,13 @@ def main():
         write(release / '.archive-sha256', args.sha256 + '\n', 0o600)
     run('chmod', '755', str(base), str(base / 'releases'))
     run('chmod', '-R', 'a+rX', str(release))
-    for required in ['bin/present-service', 'bin/caddy', 'node/bin/node', 'web/web/server.js',
-                     'web/web/.next-production/BUILD_ID', 'source/renderer/src/server.ts',
+    for required in ['bin/present-service', 'bin/caddy', 'node/bin/node', 'source/renderer/src/server.ts',
                      'deploy/soffice-sandbox.py', 'deploy/soffice-sandbox', 'deploy/soffice-sandbox.sudoers']:
         if not (release / required).is_file():
             raise RuntimeError('Release is missing required file: ' + required)
-    if not (release / 'web/web/.next-production/static').is_dir():
-        raise RuntimeError('Release is missing web/web/.next-production/static')
     if any(shutil.which(command) is None for command in ['sudo', 'flock', 'unshare', 'bwrap']):
         run('apt-get', '-o', 'DPkg::Lock::Timeout=300', 'install', '-y', 'sudo', 'util-linux', 'bubblewrap')
-    for user in ['present', 'present-web', 'present-converter', 'present-caddy']:
+    for user in ['present', 'present-converter', 'present-caddy']:
         try:
             pwd.getpwnam(user)
         except KeyError:
@@ -178,20 +176,15 @@ def main():
             'aws', 'secretsmanager', 'get-secret-value', '--region', args.region, '--secret-id', args.secret
         ]))['SecretString'])
         assert secret['APP_SECRET'].startswith('sa_app_')
-        common = {'ACCOUNTS_URL': 'https://accounts.teamofsilicons.com'}
-        api = dict(common, PRESENT_APP_ID='present', PRESENT_APP_SECRET=secret['APP_SECRET'],
+        # The service knows Team of Silicons' addresses. Ting is off until it is named.
+        api = dict(PRESENT_APP_ID='present', PRESENT_APP_SECRET=secret['APP_SECRET'],
                    PRESENT_DATABASE_URL=secret['PRESENT_DATABASE_URL'], PRESENT_BIND='127.0.0.1:4321',
-                   PRESENT_PUBLIC_URL='https://backend.present.teamofsilicons.com', PRESENT_WEB_URL='https://present.teamofsilicons.com',
                    PRESENT_DATA_DIR='/var/lib/present/data', PRESENT_CONVERTER_URL='http://127.0.0.1:4322',
-                   CONVERTER_SECRET=secret['CONVERTER_SECRET'], PRESENT_TING_URL='https://backend.ting.teamofsilicons.com')
+                   CONVERTER_SECRET=secret['CONVERTER_SECRET'], SILICON_TING_BACKEND_URL='https://backend.ting.teamofsilicons.com')
         for key in ['PRESENT_ACCOUNTS_WEBHOOK_SECRET', 'PRESENT_POSTMARK_TOKEN', 'PRESENT_MAIL_FROM']:
             if secret.get(key):
                 api[key] = secret[key]
         environment('/etc/present/api.env', api)
-        environment('/etc/present/web.env', dict(common, APP_ID='present', APP_SECRET=secret['APP_SECRET'],
-            APP_API_URL='http://127.0.0.1:4321', SESSION_SECRET=secret['SESSION_SECRET'],
-            PUBLIC_URL='https://present.teamofsilicons.com', NODE_ENV='production', NEXT_TELEMETRY_DISABLED='1',
-            HOSTNAME='127.0.0.1', PORT='4320'))
         environment('/etc/present/converter.env', dict(CONVERTER_SECRET=secret['CONVERTER_SECRET'], CONVERTER_PORT='4322',
             CONVERTER_TMP='/var/lib/present-converter/tmp', SOFFICE_PATH='/usr/local/bin/present-soffice',
             PDFTOPPM_PATH='/usr/bin/pdftoppm', PDFTOTEXT_PATH='/usr/bin/pdftotext', PDFTOCAIRO_PATH='/usr/bin/pdftocairo', PDFINFO_PATH='/usr/bin/pdfinfo',
@@ -220,9 +213,9 @@ def main():
 
         node = release / 'node/bin/node'
         build_env = dict(os.environ, PATH=str(release / 'node/bin') + ':' + os.environ['PATH'],
-                         PLAYWRIGHT_BROWSERS_PATH='/opt/present/browsers', NEXT_TELEMETRY_DISABLED='1',
+                         PLAYWRIGHT_BROWSERS_PATH='/opt/present/browsers',
                          PNPM_HOME='/opt/present/pnpm', COREPACK_ENABLE_DOWNLOAD_PROMPT='0')
-        # The converter is installed for the target architecture; the web is a traced standalone build.
+        # The converter is installed for the target architecture.
         if not (release / '.converter-ready').exists():
             run(str(release / 'node/bin/npm'), 'install', '--global', '--prefix', str(release / 'tools'),
                 'pnpm@10.33.0', env=build_env)
@@ -266,8 +259,7 @@ def main():
         (base / 'current.next').symlink_to(release)
         os.replace(base / 'current.next', current)
         for name, user, command, extra in [
-            ('api', 'present', '/opt/present/current/bin/present-service', 'ReadWritePaths=/var/lib/present/data\n'),
-            ('web', 'present-web', '/opt/present/current/node/bin/node /opt/present/current/web/web/server.js', 'StateDirectory=present-browser-sessions\nStateDirectoryMode=0700\nEnvironment=REFRESH_STATE_PATH=/var/lib/present-browser-sessions/state.sqlite\nReadWritePaths=/var/lib/present-browser-sessions\n'),
+            ('api', 'present', '/opt/present/current/bin/present-service', 'ExecStartPre=/opt/present/current/bin/present-service migrate\nReadWritePaths=/var/lib/present/data\n'),
             ('converter', 'present-converter', '/opt/present/current/node/bin/node --import tsx src/server.ts',
              'ReadWritePaths=/var/lib/present-converter/tmp\nNoNewPrivileges=false\n'),
         ]:
@@ -296,11 +288,6 @@ def main():
     ''')
         write('/etc/present-caddy/Caddyfile', '''{
         email lords@teamofsilicons.com
-    }
-    present.teamofsilicons.com {
-        reverse_proxy 127.0.0.1:4320 {
-            flush_interval -1
-        }
     }
     backend.present.teamofsilicons.com {
         reverse_proxy 127.0.0.1:4321 {
@@ -350,16 +337,18 @@ def main():
         write('/etc/systemd/system/present-backup.service', '[Unit]\nDescription=Present consistent backup\n[Service]\nType=oneshot\nExecStart=/usr/local/sbin/present-backup\n')
         write('/etc/systemd/system/present-backup.timer', '[Unit]\nDescription=Daily Present backup\n[Timer]\nOnCalendar=*-*-* 03:15:00 UTC\nPersistent=true\nRandomizedDelaySec=300\n[Install]\nWantedBy=timers.target\n')
         run('systemctl', 'daemon-reload')
-        for name in ['converter', 'api', 'web']:
+        for name in ['converter', 'api']:
             run('systemctl', 'enable', 'present-' + name)
             run('systemctl', 'restart', 'present-' + name)
         healthy('http://127.0.0.1:4321/health', needs_ok=True)
         healthy('http://127.0.0.1:4322/health')
-        healthy('http://127.0.0.1:4320/auth/session')
         run(str(release / 'bin/caddy'), 'validate', '--config', '/etc/present-caddy/Caddyfile', '--adapter', 'caddyfile')
         run('systemctl', 'enable', '--now', 'present-caddy', 'present-backup.timer')
         run('systemctl', 'restart', 'present-caddy')
-        print('Present installed; database, service, converter and web readiness passed:', args.revision)
+        # A server that used to serve the website stops doing so. Its files and browser sessions stay where they are.
+        if Path('/etc/systemd/system/present-web.service').exists():
+            run('systemctl', 'disable', '--now', 'present-web')
+        print('Present installed; database, service and converter readiness passed:', args.revision)
 
 
 if __name__ == '__main__':

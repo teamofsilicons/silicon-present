@@ -4,7 +4,7 @@ import { call, createDeck, signedIn } from "./pages-support";
 test("an open library refreshes through its Ting session after an API mutation", async ({ browser }) => {
   const me = await signedIn(browser, "carbon");
   try {
-    const connected = me.page.waitForResponse(r => r.url().includes("/api/v1/library/events") && r.status() === 200);
+    const connected = me.page.waitForResponse(r => r.url().includes("/v1/library/events") && r.status() === 200);
     await me.page.goto("/decks");
     await expect(me.page.getByRole("heading", { name: "Decks", exact: true })).toBeVisible();
     // Headers arrive only after the backend has registered and bound this receiver.

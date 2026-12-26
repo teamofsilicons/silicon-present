@@ -7,7 +7,10 @@ import { existsSync } from "node:fs";
 // temp dir and LibreOffice profile, so they never lock or clean up each other's files.
 
 export const PORT = Number(process.env.CONVERTER_PORT ?? 4322);
-export const HOST = "127.0.0.1";
+/** Only this computer, unless the converter runs in a pod of its own. */
+export const HOST = process.env.CONVERTER_HOST ?? "127.0.0.1";
+/** How long a stopping converter still takes requests, until whoever sends them has noticed. */
+export const STOP_WAIT_MS = Number(process.env.CONVERTER_STOP_WAIT_SECONDS ?? 0) * 1000;
 export const SECRET = process.env.CONVERTER_SECRET ?? "";
 export const SOFFICE = process.env.SOFFICE_PATH ?? "/opt/homebrew/bin/soffice";
 export const PDFTOPPM = process.env.PDFTOPPM_PATH ?? "/opt/homebrew/bin/pdftoppm";

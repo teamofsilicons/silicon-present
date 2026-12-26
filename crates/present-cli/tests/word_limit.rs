@@ -13,8 +13,8 @@ async fn cli(home: &Path, args: &[&str]) -> (bool, Value) {
     let out = tokio::task::spawn_blocking(move || {
         Command::new(env!("CARGO_BIN_EXE_present"))
             .env("SILICON_HOME", home)
-            .env_remove("PRESENT_API_URL")
-            .env_remove("ACCOUNTS_URL")
+            .env_remove("SILICON_PRESENT_BACKEND_URL")
+            .env_remove("SILICON_ACCOUNTS_BACKEND_URL")
             .arg("--json")
             .args(args)
             .output()

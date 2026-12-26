@@ -10,40 +10,48 @@ scripts/dev-db.sh start                       # Postgres 16 on 127.0.0.1:5490 (.
 scripts/dev-db.sh create present_mylane       # a database for your lane, if needed
 cargo build -p present-service                # with CARGO_TARGET_DIR=…/silicon-present/target CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0
 
+PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5490/present target/debug/present-service migrate   # once, and after every new migration
+
 PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5490/present \
 PRESENT_BIND=127.0.0.1:4321 \
-PRESENT_PUBLIC_URL=http://127.0.0.1:4321 \
-PRESENT_WEB_URL=http://127.0.0.1:4320 \
+SILICON_PRESENT_BACKEND_URL=http://127.0.0.1:4321 \
+SILICON_PRESENT_URL=http://127.0.0.1:4320 \
 PRESENT_DATA_DIR=.dev/data \
-ACCOUNTS_URL=http://localhost:9740 ACCOUNTS_API_URL=http://127.0.0.1:9741 \
+SILICON_ACCOUNTS_BACKEND_URL=http://127.0.0.1:9741 \
 PRESENT_APP_SECRET=<present app secret from e2e/stack/test-stack.json> \
-PRESENT_IRIS_URL=http://127.0.0.1:9745 \
+SILICON_IRIS_URL=http://127.0.0.1:9745 \
 PRESENT_CONVERTER_URL=http://127.0.0.1:4322 CONVERTER_SECRET=<converter secret> \
-PRESENT_TING_URL=http://127.0.0.1:4323 \
+SILICON_TING_BACKEND_URL=http://127.0.0.1:4323 \
 target/debug/present-service
 ```
 
-Migrations run at start. A missing setting stops it with one line per problem. Every setting:
+`serve` (also without a word) never migrates; while a migration is missing, `/readyz` says so. `move-data` copies files from a
+folder to the bucket (`deploy/pods/README.md`). A missing setting stops the program with one line per problem. Logs are JSON lines.
+Every setting:
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `PRESENT_DATABASE_URL` | yes | Postgres URL |
-| `PRESENT_PUBLIC_URL` | yes | The service's own base URL as the converter reaches it (signed asset URLs) |
-| `PRESENT_WEB_URL` | yes | The web editor's base URL, for links in tings and follow links |
-| `PRESENT_DATA_DIR` | yes | Where asset files live (`assets/` inside; created if missing) |
-| `ACCOUNTS_URL` | yes | Silicon Accounts public URL = the token issuer |
+| `PRESENT_FILES_BUCKET` | yes, or the next one | The private S3 bucket for uploaded files. Sign-in is the usual AWS way |
+| `PRESENT_DATA_DIR` | for local development | A folder for them instead (`assets/` and `theme-fonts/` inside; created if missing). Not used when a bucket is set |
 | `PRESENT_APP_SECRET` | yes | The `present` app's secret at Silicon Accounts |
-| `PRESENT_BIND` | no (127.0.0.1:4321) | Listen address |
-| `ACCOUNTS_API_URL` | no (= `ACCOUNTS_URL`) | Accounts for server-to-server calls (JWKS, lookups, proofs) |
+| `PRESENT_FILES_ENDPOINT` | no | An S3-compatible server instead of S3 itself (tests) |
+| `PRESENT_BIND` | no (127.0.0.1:4321) | Listen address; the image sets 0.0.0.0:8080 |
+| `PRESENT_DATABASE_CONNECTIONS` | no (5) | Most connections to Postgres that one copy holds |
+| `PRESENT_STOP_WAIT_SECONDS` | no (5) | How long a copy that is told to stop still takes requests |
+| `SILICON_PRESENT_BACKEND_URL` | no (Team of Silicons') | This service's own address, as clients and the converter reach it (signed asset URLs) |
+| `SILICON_PRESENT_URL` | no (Team of Silicons') | The website, for links in tings and follow links, and the only site whose pages may use browser tickets |
+| `SILICON_ACCOUNTS_BACKEND_URL` | no (Team of Silicons') | Silicon Accounts, for keys, lookups and proofs. https, or http on this machine. For your own Accounts set only this: the issuer that tokens must name comes from its `/.well-known/openid-configuration` |
+| `SILICON_CONTACTS_BACKEND_URL`, `SILICON_ORGANIZATIONS_BACKEND_URL` | no (Team of Silicons') | Silicon Contacts and Silicon Organizations |
 | `PRESENT_APP_ID` | no (`present`) | Token audience / app id |
-| `PRESENT_IRIS_URL` | no (`https://iris.teamofsilicons.com`) | Default photos: `{url}/pfp/{carbon\|silicon}?id=<uuid>` |
+| `SILICON_IRIS_URL` | no (Team of Silicons') | Default photos: `{url}/pfp/{carbon\|silicon}?id=<uuid>` |
 | `PRESENT_CONVERTER_URL`, `CONVERTER_SECRET` | no | The converter; without it imports/exports/renders answer 503 `converter_not_configured` |
-| `PRESENT_TING_URL` | no | Silicon Ting; without it tings stay in `ting_outbox` as `ting_not_configured` |
+| `SILICON_TING_BACKEND_URL` | no | Silicon Ting; without it tings stay in `ting_outbox` as `ting_not_configured` |
 | `PRESENT_TING_APP_ID` | no (`ting`) | Ting's app id (receiving app of the proofs) |
 | `PRESENT_TING_TIMEOUT_SECONDS` | no (15) | Timeout per Ting call |
 | `PRESENT_ACCOUNTS_WEBHOOK_SECRET` | no | The present app's Accounts webhook secret; enables `POST /v1/accounts/webhook` (id changes, profile updates) |
-| `PRESENT_POSTMARK_TOKEN`, `PRESENT_MAIL_FROM` | no | Invite and report emails; without a token they stay in `email_outbox` and are logged |
-| `ACCOUNTS_ALLOW_INSECURE_HTTP` | no | Allow plain http to a non-loopback Accounts (loopback is always allowed) |
+| `PRESENT_POSTMARK_TOKEN`, `PRESENT_MAIL_FROM` | no | Invite and report emails; without a token they stay in `email_outbox` |
+| `PRESENT_POSTMARK_URL` | no (Postmark's) | Where Postmark answers |
 | `RUST_LOG` | no (`info`) | Log filter |
 
 `present-service --help` prints the same list.

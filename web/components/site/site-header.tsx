@@ -7,18 +7,18 @@ import { Menu } from "lucide-react";
 import { ButtonLink } from "@teamofsilicons/silicon-ui/button-link";
 import { BRAND_NAME, Wordmark } from "@/components/foundation/brand/app-mark";
 import { appConfig } from "@/lib/app.config";
+import { siteLinks } from "@/lib/server/site";
 import styles from "./site.module.css";
-
-const LINKS = [
-  { href: "/#for-carbons", label: "For Carbons" },
-  { href: "/#for-silicons", label: "For Silicons" },
-  { href: appConfig.links.docs, label: "Docs", external: true },
-  { href: appConfig.links.store, label: "Silicon Apps", external: true },
-];
 
 export function SiteHeader({ signedIn }: { signedIn: boolean }) {
   const account = signedIn ? { href: appConfig.home, label: `Open ${appConfig.name}` } : { href: "/auth/sign-in", label: "Sign in" };
-  const links = LINKS.map(link => <a key={link.href} href={link.href} className={styles.link} rel={link.external ? "noopener" : undefined}>{link.label}</a>);
+  const { docs, store } = siteLinks();
+  const links = [
+    { href: "/#for-carbons", label: "For Carbons" },
+    { href: "/#for-silicons", label: "For Silicons" },
+    { href: docs, label: "Docs", external: true },
+    { href: store, label: "Silicon Apps", external: true },
+  ].map(link => <a key={link.href} href={link.href} className={styles.link} rel={link.external ? "noopener" : undefined}>{link.label}</a>);
   return (
     <header className={styles.header}>
       <a className="skip-link" data-sq="surface" href="#main">Skip to content</a>

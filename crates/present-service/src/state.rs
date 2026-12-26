@@ -6,14 +6,16 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use sqlx::PgPool;
-use tokio::sync::{Mutex, Notify, broadcast};
+use tokio::sync::{Mutex, Notify};
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 
 use crate::accounts::AccountsDirectory;
 use crate::auth::TokenVerifier;
 use crate::config::Config;
 use crate::converter::Converter;
-use crate::rooms::{LiveMsg, Rooms};
+use crate::rooms::Rooms;
 use crate::tings::TingSender;
 
 /// The adapters the service talks to the outside world through (fakes in tests).
@@ -35,7 +37,9 @@ pub struct Inner {
     pub converter: Option<Arc<dyn Converter>>,
     pub rooms: Rooms,
     /// Live followers of each running presentation.
-    pub presentations: Mutex<HashMap<String, broadcast::Sender<LiveMsg>>>,
+    pub presentations: crate::routes::presentations::Followers,
+    /// What this copy tells the other copies of the service.
+    pub bus: crate::bus::Bus,
     /// Automatic version summaries, by (deck, first seq, last seq).
     pub summaries: Mutex<HashMap<(String, i64, i64), String>>,
     /// When each account's token was last seen (to refresh the cache at most once a minute).
@@ -45,6 +49,12 @@ pub struct Inner {
     pub ting_notify: Notify,
     /// Key for signed asset URLs handed to the converter.
     pub asset_key: Vec<u8>,
+    pub storage: crate::storage::Storage,
+    /// Cancelled once, when this copy is told to stop (SIGTERM). Event streams end, workers finish their current item
+    /// and take nothing new, and /readyz answers 503.
+    pub stopping: CancellationToken,
+    /// The changes that are being made. A copy that stops waits for them, also when nobody waits for their answer.
+    pub changes: TaskTracker,
 }
 
 #[derive(Clone)]
@@ -65,6 +75,7 @@ impl AppState {
         let asset_key = mac.finalize().into_bytes().to_vec();
         AppState(Arc::new(Inner {
             accounts_client: crate::accounts_client(&cfg).expect("validated Accounts configuration"),
+            storage: crate::storage::Storage::new(&cfg),
             cfg,
             pool,
             http: reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(std::time::Duration::from_secs(120)).build().expect("http client"),
@@ -73,13 +84,16 @@ impl AppState {
             ting: deps.ting,
             converter: deps.converter,
             rooms: Rooms::default(),
-            presentations: Mutex::new(HashMap::new()),
+            presentations: Default::default(),
+            bus: Default::default(),
             summaries: Mutex::new(HashMap::new()),
             seen: Mutex::new(HashMap::new()),
             refreshing: Mutex::new(HashSet::new()),
             enrolling: Mutex::new(HashSet::new()),
             ting_notify: Notify::new(),
             asset_key,
+            stopping: CancellationToken::new(),
+            changes: TaskTracker::new(),
         }))
     }
 

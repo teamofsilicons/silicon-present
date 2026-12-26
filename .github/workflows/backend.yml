@@ -1,0 +1,145 @@
+# From a change to production. How it goes live, and what to do when it is stuck: DEPLOYS.md in
+# teamofsilicons/silicon-infrastructure.
+#   A pull request, or a push to next/pods: the Rust tests, and both images built and tested. No secret is used.
+#   A merge to main: the same, and then the images go live. That last part only happens while the variable SILICON_DEPLOYS
+#   is `on`, and only when every test passed.
+# A change of only the website, the command or a text tests nothing and deploys nothing.
+name: Backend
+
+on:
+  pull_request:
+  push:
+    branches: [main, next/pods]
+
+permissions: {}
+
+# On main each push looks for itself whether the backend changed. The job `deploy` has a queue of its own.
+concurrency:
+  group: backend-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+# With "bash" a failure in front of `| tee` counts too.
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  # The jobs below are skipped when nothing in the backend changed, and GitHub counts a skipped job as passed. With
+  # `paths:` above they would never start, and a pull request that needs them could not be merged.
+  changes:
+    name: What changed
+    # The push has tested next/pods already.
+    if: ${{ github.head_ref != 'next/pods' || github.event.pull_request.head.repo.full_name != github.repository }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      backend: ${{ steps.look.outputs.backend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - id: look
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          backend=true
+          # Everything counts, except what surely isn't part of the backend. When in doubt, it is tested.
+          if [ "$GITHUB_REF" != refs/heads/next/pods ] && changed=$(git diff --name-only "$BEFORE...HEAD") &&
+            ! grep -qvE '\.md$|^docs/.*\.html$|^(web|e2e|understanding|crates/present-cli)/' <<<"$changed"; then
+            backend=false
+          fi
+          echo "backend=$backend" | tee -a "$GITHUB_OUTPUT"
+
+  rust:
+    name: Rust tests
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    services:
+      # The tests expect the development database of scripts/dev-db.sh: port 5490, role `present`, no password.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: present
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+        ports: ["5490:5432"]
+        options: >-
+          --health-cmd "pg_isready -U present"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: "1.101.0"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The live session tests start tools/ting-standin, which needs the package `ws`.
+      - name: Install packages
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Backend tests
+        run: cargo test -p present-service --locked --no-fail-fast 2>&1 | tee /tmp/log
+      - name: Reconnecting in the website
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @silicon-present/web exec tsx --test tests/reconnect-pause.test.ts tests/library-events.test.ts 2>&1 | tee -a /tmp/log
+      # GitHub shows this next to the job, so nobody has to open its log.
+      - name: Say why it failed
+        if: ${{ failure() }}
+        run: |
+          why=$({ grep -aE -A4 'panicked at|^error|FAILED|AssertionError' /tmp/log | tail -n 40; echo ...; tail -n 12 /tmp/log; } | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
+          echo "::error::$why"
+
+  # Both images, built once and tested with deploy/pods/test.sh, exactly as before going live.
+  images:
+    name: Images
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' && github.ref != 'refs/heads/main' }}
+    permissions:
+      contents: read
+    uses: teamofsilicons/silicon-infrastructure/.github/workflows/check.yml@main
+
+  # Builds the images once, tests them, and brings exactly these live. One release at a time, and of the waiting ones only
+  # the newest stays: it contains the others. A push that changes only a text never gets here, so it can't push one out.
+  deploy:
+    name: Deploy
+    needs: [changes, rust]
+    if: ${{ needs.changes.outputs.backend == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: backend-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      statuses: read
+    uses: teamofsilicons/silicon-infrastructure/.github/workflows/deploy.yml@main
+    secrets:
+      aws_account: ${{ secrets.SILICON_AWS_ACCOUNT }}
+
+  # The one check for main to require. GitHub counts a job as passed when it was skipped because another one failed.
+  passed:
+    name: Backend checks
+    needs: [changes, rust, images]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1

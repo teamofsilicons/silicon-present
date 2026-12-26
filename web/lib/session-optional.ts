@@ -60,7 +60,7 @@ export async function optionalApiFetch<T>(path: string, init: { query?: Record<s
   const env = serverEnv();
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(init.query ?? {})) if (value !== undefined && value !== "") params.set(key, String(value));
-  const url = `${env.appApiUrl}${path}${params.size ? `?${params.toString()}` : ""}`;
+  const url = `${env.backendUrl}${path}${params.size ? `?${params.toString()}` : ""}`;
   const outgoing: Record<string, string> = { Accept: "application/json", ...clientHeaders({ headers: await headers() }), ...viewerEmailHeaders(store.get(viewerEmailCookieName())?.value) };
   if (signedIn) outgoing.Authorization = `Bearer ${session!.at}`;
   let response: Response;

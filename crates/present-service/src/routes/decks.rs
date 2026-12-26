@@ -201,9 +201,7 @@ pub async fn patch(State(st): State<AppState>, caller: Caller, Path(id): Path<St
         }
     }
     let deck = store::get_deck(&st, &id).await?;
-    if let Some(room) = st.rooms.loaded(&id).await {
-        room.send("deck", json!({ "title": deck.title, "folder": deck.folder, "publicMode": deck.public_mode }));
-    }
+    crate::bus::deck_changed(&st, &id, json!({ "title": deck.title, "folder": deck.folder, "publicMode": deck.public_mode })).await;
     Ok(Json(views::deck_one(&st, &deck, a.role).await))
 }
 
@@ -255,9 +253,12 @@ pub async fn permanently_delete_deck(st: &AppState, id: &str) -> ApiResult<()> {
     sqlx::query("delete from transfers where resource_kind = 'deck' and resource_id = $1").bind(id).execute(&st.pool).await?;
     sqlx::query("delete from decks where id = $1").bind(id).execute(&st.pool).await?;
     for a in assets {
-        let _ = tokio::fs::remove_file(crate::routes::files::asset_path(st, &a)).await;
+        if let Ok(key) = crate::storage::Key::asset(&a) && let Err(e) = st.storage.delete(&key).await {
+            tracing::warn!("the file of deleted asset {a} stays in storage: {e}");
+        }
     }
     st.rooms.evict(id).await;
+    st.bus.tell(crate::bus::Notice::Deleted { deck: id.to_string() });
     Ok(())
 }
 

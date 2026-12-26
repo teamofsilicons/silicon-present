@@ -23,7 +23,7 @@ silicon-accounts-client = "0.6"
 
 ```rust
 let client = AccountsClient::builder().base_url(api_url).timeout(t).user_agent("silicon-present/x").max_retries(1).build()?;
-let verify = VerifyOptions::for_app("present").with_issuer(public_url /* ACCOUNTS_URL, no trailing / */);
+let verify = VerifyOptions::for_app("present").with_issuer(issuer /* https://accounts.teamofsilicons.com, no trailing / */);
 let jwks = client.jwks().await?;                       // cache it
 match silicon_accounts_client::verify_access_token(&jwks, token, &verify) {
     Err(Error::Token(TokenError::UnknownKey { .. })) => { /* refetch JWKS (at most every 30 s), retry */ }
@@ -35,7 +35,7 @@ Claims: `sub` = account uuid (store this), `kind` (carbon|silicon), `id` (`c:…
 `mid` = `present:{uuid}`, `scope`, `iss`, `aud`, `exp`, `fid`. Template: Remind's
 `src/infrastructure/accounts.rs` (`AccountsGateway`) and `src/config.rs`.
 
-Config: `ACCOUNTS_URL` (public origin = `iss`), `ACCOUNTS_API_URL` (server to server, defaults to `ACCOUNTS_URL`),
+Config: `SILICON_ACCOUNTS_BACKEND_URL` (server to server; your own Accounts names its issuer in its openid-configuration),
 `PRESENT_APP_ID`, `PRESENT_APP_SECRET`.
 
 ### Looking up accounts
@@ -69,11 +69,11 @@ logged, which is what the tests read).
   `present config home <dir>`, error if not a directory); dir 0700, files 0600, atomic writes, `state.lock` only
   around read-modify-write. Stores accounts_url, app_id, access_token, refresh_token, expires_at,
   refresh_expires_at, scope, account, method.
-- `present accounts --json` (no network): `{ app_id, accounts_url, api_url, version, client_id, device_flow,
+- `present accounts --json` (no network): `{ app_id, accounts_backend_url, api_url, version, client_id, device_flow,
   public_client, sign_in: { carbon, silicon } }`. `present login status --json` always exits 0:
   `{"authenticated": false, "reason"?}` or `{"authenticated": true, uuid, id, kind, display_name, expires_at, … }`,
-  refreshing when under 60 s remain (`--offline` reads the file only). Global `--accounts-url` / env `ACCOUNTS_URL`,
-  `--api-url` / env `PRESENT_API_URL`.
+  refreshing when under 60 s remain (`--offline` reads the file only). Global `--accounts-backend-url` /
+  env `SILICON_ACCOUNTS_BACKEND_URL`, `--present-backend-url` / env `SILICON_PRESENT_BACKEND_URL`.
 
 Getting an SLT for a test Silicon (DM's `tests/e2e/mint.mts`): a Carbon gets a first-party token (testkit
 `accounts.cliLogin(messaging, { email })` or `signUpCarbon`), `POST /v1/me/silicons { id: "si:…", display_name }` →
@@ -162,7 +162,7 @@ Native clients may consume the same SSE endpoint with their Present access token
 
 ### Upgrade and configuration
 
-`PRESENT_TING_URL` enables the integration (HTTPS; HTTP only on loopback). The
+`SILICON_TING_BACKEND_URL` enables the integration (HTTPS; HTTP only on loopback). The
 sender does not follow redirects with credentials. `PRESENT_TING_APP_ID` defaults
 to `ting`; `PRESENT_TING_TIMEOUT_SECONDS` defaults to 15.
 

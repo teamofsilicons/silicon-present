@@ -104,7 +104,7 @@ impl Converter for HttpConverter {
 pub fn not_configured() -> ApiError {
     ApiError::unavailable(
         "converter_not_configured",
-        "Opening files, exporting and rendering slides need the converter, and this service runs without one.",
-        "Start the converter (renderer/) and set PRESENT_CONVERTER_URL and CONVERTER_SECRET for the service.",
+        "Opening files, exporting and pictures of slides are not available yet.",
+        "Everything else works. Your own service needs a converter for these: renderer/, PRESENT_CONVERTER_URL and CONVERTER_SECRET.",
     )
 }

@@ -8,6 +8,7 @@ import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { ButtonLink } from "@teamofsilicons/silicon-ui/button-link";
 import { CodeBlock } from "@/components/site/code-block";
 import { appConfig, type AppConfig } from "@/lib/app.config";
+import { siteLinks } from "@/lib/server/site";
 import { CommentArt, HtmlArt, SlidesArt, TerminalArt } from "./landing-art";
 import styles from "./landing.module.css";
 import { StoryProgress } from "./story-progress";
@@ -65,7 +66,8 @@ function Features({ features }: { features: Feature[] }) {
 }
 
 export function LandingPage({ signedIn }: { signedIn: boolean }) {
-  const { name, appId, landing, links, cli } = appConfig;
+  const { name, appId, landing, cli } = appConfig;
+  const links = siteLinks();
   const command = cli?.command ?? appId;
   const siliconCode = [`silicon-apps install ${appId}`, `silicon-accounts login --app ${appId} -q | ${command} login --slt-stdin`, `${command} --help`].join("\n");
   const primary = signedIn ? { href: appConfig.home, label: `Open ${name}` } : { href: "/auth/sign-in", label: `Sign in to ${name}` };

@@ -32,7 +32,7 @@ Docs: present docs [topic]   ·   Rust package: silicon-present-client   ·   Re
     name = "present",
     version,
     about = "Silicon Present: slides that Carbons and Silicons make, present and comment on together.",
-    long_about = "Silicon Present: slides that Carbons and Silicons make, present and comment on together.\n\nThe present CLI can do everything the web editor at present.teamofsilicons.com can: make decks, read them as text, render slides to images, edit any slide or element, work on a deck as a folder of files, comment, share, go back through versions, export to any format and present live.",
+    long_about = "Silicon Present: slides that Carbons and Silicons make, present and comment on together.\n\nThe present CLI can do everything the web editor can: make decks, read them as text, render slides to images, edit any slide or element, work on a deck as a folder of files, comment, share, go back through versions, export to any format and present live.",
     after_help = TOP_AFTER,
     disable_help_subcommand = true
 )]
@@ -46,12 +46,12 @@ pub struct Cli {
     /// Print machine-readable JSON (errors too, as {"error":{code,message,hint}}).
     #[arg(long, global = true)]
     pub json: bool,
-    /// The Silicon Present API (default https://backend.present.teamofsilicons.com; locally the service itself, e.g. http://127.0.0.1:4321).
-    #[arg(long, global = true, env = "PRESENT_API_URL", value_name = "URL")]
-    pub api_url: Option<String>,
-    /// The Silicon Accounts origin used to sign in (default https://accounts.teamofsilicons.com).
-    #[arg(long, global = true, env = "ACCOUNTS_URL", value_name = "URL")]
-    pub accounts_url: Option<String>,
+    /// Silicon Present's address, e.g. http://127.0.0.1:4321 for a local service [env: SILICON_PRESENT_BACKEND_URL]. `present config show` prints the one in use.
+    #[arg(long, global = true, value_name = "URL")]
+    pub present_backend_url: Option<String>,
+    /// The Silicon Accounts to sign in with, if you run your own [env: SILICON_ACCOUNTS_BACKEND_URL].
+    #[arg(long, global = true, value_name = "URL")]
+    pub accounts_backend_url: Option<String>,
     /// The command.
     #[command(subcommand)]
     pub command: Command,
@@ -75,13 +75,13 @@ pub enum Command {
     #[command(after_help = "Example: present logout\nSign in again with `present login`.")]
     Logout,
     /// How this CLI signs in (no network): app id, URLs, which sign-ins are on.
-    #[command(after_help = "Example: present accounts --json\n→ {\"app_id\":\"present\",\"accounts_url\":…,\"sign_in\":{\"silicon\":…,\"carbon\":…}}")]
+    #[command(after_help = "Example: present accounts --json\n→ {\"app_id\":\"present\",\"accounts_backend_url\":…,\"sign_in\":{\"silicon\":…,\"carbon\":…}}")]
     Accounts,
     /// Who you are signed in as, as Silicon Present sees you.
     #[command(after_help = "Example: present whoami --json")]
     Whoami,
     /// Settings: where state lives and which service to talk to.
-    #[command(subcommand, after_help = "Examples:\n  present config show\n  present config home /srv/silicons/designer\n  present config api-url http://127.0.0.1:4321")]
+    #[command(subcommand, after_help = "Examples:\n  present config show\n  present config home /srv/silicons/designer\n  present config present-backend-url http://127.0.0.1:4321\n  present config accounts-backend-url https://accounts.example.com")]
     Config(ConfigCmd),
     /// The bundled docs: getting started, every workflow, deck JSON, ops, folders.
     #[command(after_help = "Examples:\n  present docs                     # list topics\n  present docs getting-started\n  present docs ops")]
@@ -698,15 +698,15 @@ pub enum ConfigCmd {
         /// The new home directory.
         dir: Option<PathBuf>,
     },
-    /// Save the API URL to use when --api-url / PRESENT_API_URL is not given.
-    #[command(name = "api-url", after_help = "Example: present config api-url http://127.0.0.1:4321")]
-    ApiUrl {
+    /// Save Silicon Present's address, used when neither --present-backend-url nor SILICON_PRESENT_BACKEND_URL is given.
+    #[command(name = "present-backend-url", after_help = "Example: present config present-backend-url http://127.0.0.1:4321")]
+    PresentBackendUrl {
         /// The URL (`default` to forget it).
         url: String,
     },
-    /// Save the Silicon Accounts URL to use when --accounts-url / ACCOUNTS_URL is not given.
-    #[command(name = "accounts-url", after_help = "Example: present config accounts-url http://localhost:9740")]
-    AccountsUrl {
+    /// Save the Silicon Accounts address, used when neither --accounts-backend-url nor SILICON_ACCOUNTS_BACKEND_URL is given.
+    #[command(name = "accounts-backend-url", after_help = "Example: present config accounts-backend-url http://localhost:9740")]
+    AccountsBackendUrl {
         /// The URL (`default` to forget it).
         url: String,
     },

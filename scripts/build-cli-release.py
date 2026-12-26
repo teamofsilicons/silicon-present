@@ -57,7 +57,7 @@ def native_smoke(binary, target, version):
     with tempfile.TemporaryDirectory(prefix="present-cli-smoke-") as home:
         env = os.environ.copy()
         env["SILICON_HOME"] = home
-        for key in ("PRESENT_API_URL", "PRESENT_ACCOUNTS_URL", "ACCOUNTS_URL"):
+        for key in ("SILICON_PRESENT_BACKEND_URL", "SILICON_ACCOUNTS_BACKEND_URL"):
             env.pop(key, None)
         result = package.run([str(binary), "--version"], env=env, capture_output=True, text=True)
         if result.stdout.strip() != f"present {version}":

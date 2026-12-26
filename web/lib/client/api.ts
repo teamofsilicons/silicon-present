@@ -15,6 +15,12 @@ import { ensureFreshSession, markSignedOut } from "./session";
 
 export type QueryValue = string | number | boolean | null | undefined | readonly (string | number)[];
 
+/** Present's backend and the ticket to it (lib/client/direct.ts); no ticket is needed to read a public deck. */
+export interface DirectTo {
+  backend: string;
+  ticket: string | null;
+}
+
 export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   query?: Record<string, QueryValue>;
@@ -27,6 +33,8 @@ export interface RequestOptions {
   /** Sends `Idempotency-Key`: `true` makes a fresh key; pass your own to make retries of one action safe. */
   idempotencyKey?: string | true;
   signal?: AbortSignal;
+  /** Sends the call straight to the backend instead of through this site. */
+  direct?: DirectTo;
 }
 
 /** A fresh Idempotency-Key. Keep it for the retries of one logical action. */
@@ -78,17 +86,20 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey === true ? newIdempotencyKey() : options.idempotencyKey;
 
-  await ensureFreshSession();
+  const { direct } = options;
+  if (direct?.ticket) headers["X-Present-Ticket"] = direct.ticket;
+  if (!direct) await ensureFreshSession();
   let response: Response;
   try {
-    response = await fetch(`/api${path}${queryString(options.query)}`, { method, headers, body, credentials: "same-origin", cache: "no-store", signal: options.signal });
+    response = await fetch(`${direct ? direct.backend : "/api"}${path}${queryString(options.query)}`, { method, headers, body, credentials: direct ? "omit" : "same-origin", cache: "no-store", signal: options.signal });
   } catch (error) {
-    throw networkError(error, method, path, "this site");
+    throw networkError(error, method, path, direct ? "the service" : "this site");
   }
   const parsed = await readBody(response).catch(() => null);
   if (!response.ok) {
     const error = errorFromResponse(response, parsed, method, path);
-    if (error.status === 401) markSignedOut();
+    // The backend's own 401 may only mean the ticket ended; whether the sign-in did, this site's server says.
+    if (error.status === 401 && !direct) markSignedOut();
     throw error;
   }
   return parsed as T;

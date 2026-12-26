@@ -299,15 +299,13 @@ pub async fn threads_json(st: &AppState, deck: &str, state: &str) -> ApiResult<V
     render_threads(st, &rows).await
 }
 
-async fn thread_one(st: &AppState, id: &str) -> ApiResult<Value> {
+pub(crate) async fn thread_one(st: &AppState, id: &str) -> ApiResult<Value> {
     let row: ThreadRow = sqlx::query_as(sql!("select {THREAD_COLUMNS} from threads where id = $1")).bind(id).fetch_one(&st.pool).await?;
     Ok(render_threads(st, &[row]).await?.remove(0))
 }
 
 async fn broadcast(st: &AppState, deck: &str, thread: &Value) {
-    if let Some(room) = st.rooms.loaded(deck).await {
-        room.send("comments", json!({ "thread": thread }));
-    }
+    crate::bus::thread_changed(st, deck, thread).await;
 }
 
 #[derive(Deserialize)]

@@ -1,15 +1,18 @@
-//! Files: assets (stored under PRESENT_DATA_DIR/assets, served to viewers and, through signed URLs, to the
-//! converter), opening files as decks (or on top of one), exporting to every format, and rendering slides.
+//! Files: assets (kept in storage.rs, served to viewers and, through signed URLs, to the converter), opening files as
+//! decks (or on top of one), exporting to every format, and rendering slides.
+//!
+//! An asset passes through in pieces, up and down. A file to open (`imports`) is held whole, because the converter takes
+//! it in one JSON request.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use base64::Engine;
+use futures::{Stream, StreamExt};
 use hmac::{Hmac, Mac};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,12 +25,15 @@ use crate::error::{ApiError, ApiResult};
 use crate::extract::Q;
 use crate::rooms::{self, CommitInfo};
 use crate::state::AppState;
+use crate::storage::{Key, StorageError, Stored};
 use crate::store::{self, DeckRow};
 
 pub const MAX_UPLOAD: usize = 512 * 1024 * 1024;
 
-pub fn asset_path(st: &AppState, id: &str) -> PathBuf {
-    st.cfg.data_dir.join("assets").join(id)
+/// The answer when the storage itself fails. The reason goes to the log only.
+pub(crate) fn storage_down(e: StorageError) -> ApiError {
+    tracing::error!("file storage: {e}");
+    ApiError::unavailable("storage_unavailable", "Silicon Present can't reach its file storage right now.", "Try again in a moment.")
 }
 
 fn filename_from(headers: &HeaderMap, default: &str) -> String {
@@ -61,13 +67,13 @@ fn content_type(headers: &HeaderMap) -> String {
 }
 
 /// Writes an asset's bytes and row.
-pub(crate) async fn save_asset(st: &AppState, id: &str, deck: &DeckRow, uploader: Uuid, filename: &str, ctype: &str, bytes: &[u8]) -> ApiResult<Value> {
-    let path = asset_path(st, id);
-    if let Some(dir) = path.parent() {
-        tokio::fs::create_dir_all(dir).await.map_err(|e| ApiError::internal(format!("creating the asset directory: {e}")))?;
-    }
-    tokio::fs::write(&path, bytes).await.map_err(|e| ApiError::internal(format!("writing the asset: {e}")))?;
-    let sha = hex::encode(Sha256::digest(bytes));
+async fn save_asset(st: &AppState, id: &str, deck: &DeckRow, uploader: Uuid, filename: &str, ctype: &str, bytes: Vec<u8>) -> ApiResult<Value> {
+    let stored = st.storage.put(&Key::asset(id).map_err(storage_down)?, bytes.into()).await.map_err(storage_down)?;
+    save_asset_row(st, id, deck, uploader, filename, ctype, &stored).await
+}
+
+/// Records an asset whose bytes are already in storage. Always in this order: a row never names a file that isn't there.
+pub(crate) async fn save_asset_row(st: &AppState, id: &str, deck: &DeckRow, uploader: Uuid, filename: &str, ctype: &str, stored: &Stored) -> ApiResult<Value> {
     sqlx::query("insert into assets (id, deck, owner, uploaded_by, filename, content_type, size, sha256) values ($1, $2, $3, $4, $5, $6, $7, $8)")
         .bind(id)
         .bind(&deck.id)
@@ -75,11 +81,11 @@ pub(crate) async fn save_asset(st: &AppState, id: &str, deck: &DeckRow, uploader
         .bind(uploader)
         .bind(filename)
         .bind(ctype)
-        .bind(bytes.len() as i64)
-        .bind(&sha)
+        .bind(stored.size as i64)
+        .bind(&stored.sha256)
         .execute(&st.pool)
         .await?;
-    Ok(asset_json(st, id, filename, ctype, bytes.len() as i64))
+    Ok(asset_json(st, id, filename, ctype, stored.size as i64))
 }
 
 fn asset_json(st: &AppState, id: &str, filename: &str, ctype: &str, size: i64) -> Value {
@@ -93,14 +99,92 @@ fn asset_json(st: &AppState, id: &str, filename: &str, ctype: &str, size: i64) -
     })
 }
 
-pub async fn upload(State(st): State<AppState>, caller: Caller, Path(id): Path<String>, headers: HeaderMap, body: Bytes) -> ApiResult<Response> {
+/// The bytes of a request as they arrive, up to `MAX_UPLOAD`.
+pub(crate) fn arriving(body: Body) -> impl Stream<Item = Result<Bytes, StorageError>> + Send {
+    body.into_data_stream().scan(0usize, |size, chunk| {
+        let chunk = chunk.map_err(|e| StorageError::Incomplete(e.to_string())).and_then(|chunk| {
+            *size += chunk.len();
+            if *size > MAX_UPLOAD { Err(StorageError::TooLarge) } else { Ok(chunk) }
+        });
+        futures::future::ready(Some(chunk))
+    })
+}
+
+/// An upload that is already in storage and has no row yet. The idempotency check (routes/mod.rs) puts it there, because
+/// it has to see all of a body before the request may run.
+#[derive(Clone)]
+pub struct Arrived {
+    pub id: String,
+    pub stored: Stored,
+}
+
+impl Arrived {
+    /// Takes in the body of an upload that carries an Idempotency-Key, and feeds `hash` with every byte. The file is kept
+    /// only for someone who may edit the deck: for anyone else the bytes are read, hashed and dropped, and `upload` refuses.
+    pub(crate) async fn take(st: &AppState, deck: &str, account: Uuid, body: Body, hash: &mut Sha256) -> Result<Waiting, StorageError> {
+        let mut bytes = Box::pin(arriving(body).inspect(|chunk| if let Ok(chunk) = chunk { hash.update(chunk) }));
+        if access::deck_for(st, deck, Some(account), Need::Edit).await.is_err() {
+            while let Some(chunk) = bytes.next().await { chunk?; }
+            return Ok(Waiting { st: st.clone(), arrived: None });
+        }
+        let id = crate::ids::new_id();
+        let stored = st.storage.put_stream(&Key::asset(&id)?, bytes).await?;
+        Ok(Waiting { st: st.clone(), arrived: Some(Arrived { id, stored }) })
+    }
+}
+
+/// Removes an arrived file again unless its request ran: a repeated upload is answered from the first one.
+pub(crate) struct Waiting {
+    st: AppState,
+    arrived: Option<Arrived>,
+}
+
+impl Waiting {
+    /// The request runs now, so from here on the file may have a row.
+    pub(crate) fn run(&mut self) -> Option<Arrived> {
+        self.arrived.take()
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        let Some(arrived) = self.arrived.take() else { return };
+        let st = self.st.clone();
+        tokio::spawn(async move { discard(&st, &arrived).await });
+    }
+}
+
+/// Removes an arrived file that certainly has no row.
+pub(crate) async fn discard(st: &AppState, arrived: &Arrived) {
+    let Ok(key) = Key::asset(&arrived.id) else { return };
+    if let Err(e) = st.storage.delete(&key).await {
+        tracing::warn!("the unused file {} stays in storage: {e}", arrived.id);
+    }
+}
+
+pub async fn upload(State(st): State<AppState>, caller: Caller, Path(id): Path<String>, arrived: Option<Extension<Arrived>>, headers: HeaderMap, body: Body) -> ApiResult<Response> {
     let (deck, _) = access::deck_for(&st, &id, Some(caller.uuid), Need::Edit).await?;
-    if body.is_empty() {
+    let Arrived { id: asset_id, stored } = match arrived {
+        Some(Extension(arrived)) => arrived,
+        None => {
+            let asset_id = crate::ids::new_id();
+            let stored = match st.storage.put_stream(&Key::asset(&asset_id).map_err(storage_down)?, arriving(body)).await {
+                Ok(stored) => stored,
+                // The answers axum gave when it collected the body itself.
+                Err(StorageError::TooLarge) => return Ok((StatusCode::PAYLOAD_TOO_LARGE, "Failed to buffer the request body: length limit exceeded").into_response()),
+                Err(e @ StorageError::Incomplete(_)) => return Ok((StatusCode::BAD_REQUEST, format!("Failed to buffer the request body: {e}")).into_response()),
+                Err(e) => return Err(storage_down(e)),
+            };
+            Arrived { id: asset_id, stored }
+        }
+    };
+    if stored.size == 0 {
+        // It has no row, and never gets one.
+        let _ = st.storage.delete(&Key::asset(&asset_id).map_err(storage_down)?).await;
         return Err(ApiError::bad_request("empty_upload", "The upload has no bytes.", "Send the file as the raw request body with its Content-Type and X-Filename."));
     }
-    let asset_id = crate::ids::new_id();
     let filename = filename_from(&headers, "file");
-    let out = save_asset(&st, &asset_id, &deck, caller.uuid, &filename, &content_type(&headers), &body).await?;
+    let out = save_asset_row(&st, &asset_id, &deck, caller.uuid, &filename, &content_type(&headers), &stored).await?;
     Ok((StatusCode::CREATED, Json(out)).into_response())
 }
 
@@ -143,11 +227,12 @@ fn asset_inline_type(content_type: &str) -> bool {
 }
 
 async fn serve_asset(st: &AppState, a: &AssetRow) -> ApiResult<Response> {
-    let bytes = tokio::fs::read(asset_path(st, &a.id)).await.map_err(|_| {
+    let file = st.storage.get(&Key::asset(&a.id).map_err(storage_down)?).await.map_err(storage_down)?.ok_or_else(|| {
         ApiError::not_found("asset_missing", format!("Asset `{}`'s file is missing from the service's storage.", a.id), "Upload it again.")
     })?;
-    let mut resp = bytes.into_response();
+    let mut resp = Response::new(Body::from_stream(file.body));
     let h = resp.headers_mut();
+    h.insert(header::CONTENT_LENGTH, HeaderValue::from(file.size));
     h.insert(header::CONTENT_TYPE, HeaderValue::from_str(&a.content_type).unwrap_or(HeaderValue::from_static("application/octet-stream")));
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
     h.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
@@ -226,8 +311,9 @@ pub async fn finish_asset_copy(st: &AppState, map: &HashMap<String, String>, new
     for (old, newid) in map {
         let row: Option<(String, String)> = sqlx::query_as("select filename, content_type from assets where id = $1").bind(old).fetch_optional(&st.pool).await?;
         let Some((filename, ctype)) = row else { continue };
-        let Ok(bytes) = tokio::fs::read(asset_path(st, old)).await else { continue };
-        save_asset(st, newid, new, me, &filename, &ctype, &bytes).await?;
+        let (from, to) = (Key::asset(old).map_err(storage_down)?, Key::asset(newid).map_err(storage_down)?);
+        let Some(stored) = st.storage.copy(&from, &to).await.map_err(storage_down)? else { continue };
+        save_asset_row(st, newid, new, me, &filename, &ctype, &stored).await?;
     }
     Ok(())
 }
@@ -282,7 +368,7 @@ pub async fn import_new(State(st): State<AppState>, caller: Caller, Q(q): Q<Impo
     let normalized = present_deck::normalize_deck(&deck_json)?;
     let deck = store::create_deck(&st, owner, me, &title, folder.as_deref(), &normalized, "import", &format!("opened {filename}")).await?;
     for (id, name, ctype, bytes) in assets {
-        save_asset(&st, &id, &deck, me, &name, &ctype, &bytes).await?;
+        save_asset(&st, &id, &deck, me, &name, &ctype, bytes).await?;
     }
     store::event(&st, Some(&deck.id), None, me, "deck.imported", json!({ "filename": filename })).await?;
     let role = access::deck_access(&st, &deck, Some(me)).await?.role;
@@ -294,7 +380,7 @@ pub async fn import_onto(State(st): State<AppState>, caller: Caller, Path(id): P
     let (deck, _) = access::deck_for(&st, &id, Some(me), Need::Edit).await?;
     let (deck_json, assets, filename) = convert_import(&st, &headers, &body).await?;
     for (aid, name, ctype, bytes) in assets {
-        save_asset(&st, &aid, &deck, me, &name, &ctype, &bytes).await?;
+        save_asset(&st, &aid, &deck, me, &name, &ctype, bytes).await?;
     }
     let target = present_deck::normalize_deck(&deck_json)?;
     let summary = format!("opened {filename} on top of the deck");

@@ -18,7 +18,7 @@ use url::Url;
 
 /// The public bearer-token API. The web's `/api` proxy requires a sealed browser session.
 /// Routes are `{api}/v1/...`.
-pub const DEFAULT_API_URL: &str = "https://backend.present.teamofsilicons.com";
+pub const DEFAULT_API_URL: &str = crate::endpoints::PRESENT_BACKEND.address;
 const MAX_BODY: usize = 512 * 1024 * 1024;
 
 /// How long ordinary calls may take.
@@ -111,8 +111,8 @@ pub struct RenderOptions {
 
 impl Client {
     /// A client for the API at `api_url` (the service itself, e.g. `http://127.0.0.1:4321`, or
-    /// the public `https://backend.present.teamofsilicons.com`). HTTPS is required; plain HTTP only
-    /// for this machine. No network call.
+    /// the public [`DEFAULT_API_URL`]). HTTPS is required; plain HTTP only for this machine. No
+    /// network call.
     pub fn new(api_url: &str) -> Result<Self> {
         let base = parse_base(api_url)?;
         let http = reqwest::Client::builder()
@@ -241,7 +241,7 @@ impl Client {
                 "Silicon Present at {url} answered with something that is not JSON ({e}): {}",
                 String::from_utf8_lossy(&body).chars().take(160).collect::<String>()
             ),
-            hint: "Check the API URL (--api-url / PRESENT_API_URL) points at Silicon Present.".into(),
+            hint: "Check the address (--present-backend-url / SILICON_PRESENT_BACKEND_URL) points at Silicon Present.".into(),
         })
     }
 
@@ -895,7 +895,7 @@ fn transport(url: &Url, e: &reqwest::Error) -> Error {
     Error::Transport {
         url: url.to_string(),
         message,
-        hint: "Check the network and the API URL (--api-url / PRESENT_API_URL), then retry.".into(),
+        hint: "Check the network and the address (--present-backend-url / SILICON_PRESENT_BACKEND_URL), then retry.".into(),
         timeout: e.is_timeout(),
     }
 }
@@ -924,21 +924,11 @@ pub fn filename_from_disposition(v: &str) -> Option<String> {
 pub fn parse_base(raw: &str) -> Result<Url> {
     let bad = || {
         Error::invalid(
-            format!("the API URL `{raw}` is not usable"),
-            format!("Use an https URL such as {DEFAULT_API_URL} (plain http only for localhost, 127.0.0.1 or ::1), e.g. --api-url http://127.0.0.1:4321."),
+            format!("the address `{raw}` is not usable"),
+            format!("Use an https URL such as {DEFAULT_API_URL} (plain http only for localhost, 127.0.0.1 or ::1), e.g. --present-backend-url http://127.0.0.1:4321."),
         )
     };
-    let url = Url::parse(raw.trim()).map_err(|_| bad())?;
-    let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]" | "::1"));
-    match url.scheme() {
-        "https" => {}
-        "http" if local => {}
-        _ => return Err(bad()),
-    }
-    if url.query().is_some() || url.fragment().is_some() {
-        return Err(bad());
-    }
-    Ok(url)
+    crate::endpoints::usable(raw).ok_or_else(bad)
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Silicon Present: Ubuntu 24.04 ARM64, one API, Next.js, private converter, PostgreSQL and direct HTTPS.",
+  "Description": "Silicon Present: Ubuntu 24.04 ARM64, one API, private converter, PostgreSQL and direct HTTPS.",
   "Parameters": {
     "VpcId": {
       "Type": "AWS::EC2::VPC::Id"

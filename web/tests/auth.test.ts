@@ -10,10 +10,10 @@ import { GET as signIn } from "../app/auth/sign-in/route";
 import { POST as signOut } from "../app/auth/sign-out/route";
 import { readPending, sealSession, type StoredSession } from "../lib/server/session";
 import { forgetRefreshes } from "../lib/server/tokens";
-import { json, mockFetch, tokenBody, applyTestEnv } from "./env";
+import { json, mockFetch, tokenBody, applyTestEnv, TEST_ENV } from "./env";
 
 const ACCOUNT = { uuid: "nln", kind: "carbon" as const, id: "c:ada", display_name: "Ada", pfp_url: null, custodian: null };
-const session = (overrides: Partial<StoredSession> = {}): StoredSession => ({ v: 1, at: "eyJ.a.b", rt: "sar_current", ae: Date.now() + 20 * 60_000, re: Date.now() + 86_400_000, scope: "profile", acct: ACCOUNT, ...overrides });
+const session = (overrides: Partial<StoredSession> = {}): StoredSession => ({ v: 1, ab: TEST_ENV.SILICON_ACCOUNTS_BACKEND_URL, at: "eyJ.a.b", rt: "sar_current", ae: Date.now() + 20 * 60_000, re: Date.now() + 86_400_000, scope: "profile", acct: ACCOUNT, ...overrides });
 const cookieValue = (setCookie: string, name: string) => new RegExp(`${name}=([^;]*)`).exec(setCookie)?.[1] ?? "";
 
 let restore: () => void = () => undefined;
@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => restore());
 
 async function startSignIn(returnTo = "/trash") {
-  const response = signIn(new NextRequest(`http://127.0.0.1:4260/auth/sign-in?return_to=${encodeURIComponent(returnTo)}&prompt=login`, { headers: { host: "127.0.0.1:4260" } }));
+  const response = await signIn(new NextRequest(`http://127.0.0.1:4260/auth/sign-in?return_to=${encodeURIComponent(returnTo)}&prompt=login`, { headers: { host: "127.0.0.1:4260" } }));
   const location = new URL(response.headers.get("location")!);
   const pending = cookieValue(response.headers.get("set-cookie") ?? "", "present_signin");
   return { response, location, pending };
@@ -48,15 +48,36 @@ test("starting a sign-in sends the browser to the hosted pages with PKCE S256 an
   assert.ok(!pending.includes(entry!.v), "the verifier is sealed, never readable in the cookie");
 });
 
-test("a sign-in started on another host goes to PUBLIC_URL first (once), and a prefetch starts nothing", () => {
-  const bounced = signIn(new NextRequest("http://localhost:4260/auth/sign-in?return_to=/decks", { headers: { host: "localhost:4260" } }));
+test("a sign-in started on another host goes to this site's own address first (once), and a prefetch starts nothing", async () => {
+  const bounced = await signIn(new NextRequest("http://localhost:4260/auth/sign-in?return_to=/decks", { headers: { host: "localhost:4260" } }));
   assert.equal(bounced.status, 307);
   assert.equal(bounced.headers.get("location"), "http://127.0.0.1:4260/auth/sign-in?return_to=%2Fdecks&bounced=1");
-  const again = signIn(new NextRequest("http://localhost:4260/auth/sign-in?return_to=/decks&bounced=1", { headers: { host: "localhost:4260" } }));
+  const again = await signIn(new NextRequest("http://localhost:4260/auth/sign-in?return_to=/decks&bounced=1", { headers: { host: "localhost:4260" } }));
   assert.equal(again.status, 303, "never a loop");
-  const prefetch = signIn(new NextRequest("http://127.0.0.1:4260/auth/sign-in", { headers: { host: "127.0.0.1:4260", "next-router-prefetch": "1" } }));
+  const prefetch = await signIn(new NextRequest("http://127.0.0.1:4260/auth/sign-in", { headers: { host: "127.0.0.1:4260", "next-router-prefetch": "1" } }));
   assert.equal(prefetch.status, 204);
   assert.equal(prefetch.headers.get("set-cookie"), null);
+});
+
+test("your own Accounts needs only its backend's address: it names its sign-in page itself", async () => {
+  applyTestEnv({ SILICON_ACCOUNTS_URL: undefined, SILICON_ACCOUNTS_BACKEND_URL: "https://backend.accounts.example.com" });
+  let mock = mockFetch(() => json(503, {}));
+  restore = mock.restore;
+  const go = () => signIn(new NextRequest("http://127.0.0.1:4260/auth/sign-in?return_to=/trash", { headers: { host: "127.0.0.1:4260" } }));
+  const down = await go();
+  assert.equal(down.headers.get("location"), "http://127.0.0.1:4260/sign-in?error=accounts_unreachable&return_to=%2Ftrash");
+  restore();
+  mock = mockFetch(() => json(200, { issuer: "https://accounts.example.com", authorization_endpoint: "http://accounts.example.com/authorize" }));
+  restore = mock.restore;
+  assert.match((await go()).headers.get("location")!, /error=accounts_unreachable/, "a sign-in page that is not https is refused");
+  restore();
+  mock = mockFetch(() => json(200, { issuer: "https://accounts.example.com", authorization_endpoint: "https://login.example.com/authorize" }));
+  restore = mock.restore;
+  const there = new URL((await go()).headers.get("location")!);
+  assert.equal(`${there.origin}${there.pathname}`, "https://login.example.com/authorize");
+  assert.equal(there.searchParams.get("app_id"), "present");
+  await go();
+  assert.deepEqual(mock.calls.map(call => call.url), ["https://backend.accounts.example.com/.well-known/openid-configuration"], "asked once");
 });
 
 test("the callback exchanges the code with its verifier, seals the session, and revokes the sign-in it replaces", async () => {

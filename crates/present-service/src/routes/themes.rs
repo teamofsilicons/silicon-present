@@ -4,15 +4,12 @@
 //! copies those fonts into the target deck and hands back the deck-ready theme; the client applies it like any other
 //! theme change, so it stays undoable.
 
-use std::path::PathBuf;
-
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 
 use crate::access::{self, Need};
@@ -20,17 +17,15 @@ use crate::auth::Caller;
 use crate::error::{ApiError, ApiResult};
 use crate::extract::JsonBody;
 use crate::rooms;
+use crate::routes::files::{save_asset_row, storage_down};
 use crate::state::AppState;
+use crate::storage::{Key, Stored};
 use crate::store;
 
 /// The built-in themes' names (packages/deck THEMES); a custom theme can't take one.
 const BUILT_IN: [&str; 7] = ["Paper", "Ivory", "Ink", "Slate", "Forest", "Coral", "Mono"];
 /// How many themes one account can keep.
 const MAX_THEMES: i64 = 200;
-
-fn font_path(st: &AppState, id: &str) -> PathBuf {
-    st.cfg.data_dir.join("theme-fonts").join(id)
-}
 
 fn not_found(id: &str) -> ApiError {
     ApiError::not_found("theme_not_found", format!("You have no theme `{id}`."), "List your themes with GET /v1/themes (`present theme --list`).")
@@ -107,11 +102,13 @@ fn custom_fonts(theme: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-async fn write_file(path: &std::path::Path, bytes: &[u8]) -> ApiResult<()> {
-    if let Some(dir) = path.parent() {
-        tokio::fs::create_dir_all(dir).await.map_err(|e| ApiError::internal(format!("creating the theme font directory: {e}")))?;
+/// Removes the files of fonts that certainly have no row (any more).
+async fn delete_fonts(st: &AppState, ids: impl Iterator<Item = &String>) {
+    for id in ids {
+        if let Ok(key) = Key::theme_font(id) && let Err(e) = st.storage.delete(&key).await {
+            tracing::warn!("the file of theme font {id} stays in storage: {e}");
+        }
     }
-    tokio::fs::write(path, bytes).await.map_err(|e| ApiError::internal(format!("writing a theme font: {e}")))
 }
 
 // ---------------------------------------------------------------- list, get
@@ -179,7 +176,7 @@ pub async fn create(State(st): State<AppState>, caller: Caller, JsonBody(body): 
     let id = crate::ids::new_id();
     // Uploaded fonts are copied from the deck (only that deck's own assets); everything else is kept as is.
     let mut kept = Vec::new();
-    let mut copies: Vec<(String, String, String, String, Vec<u8>)> = Vec::new();
+    let mut found: Vec<(String, String, String, String, String)> = Vec::new();
     for (family, src) in fonts {
         match (src.strip_prefix("asset:"), &deck) {
             (Some(asset), Some(deck)) => {
@@ -189,10 +186,10 @@ pub async fn create(State(st): State<AppState>, caller: Caller, JsonBody(body): 
                     .fetch_optional(&st.pool)
                     .await?;
                 let Some((filename, ctype)) = row else { continue };
-                let Ok(bytes) = tokio::fs::read(crate::routes::files::asset_path(&st, asset)).await else { continue };
+                if st.storage.size(&Key::asset(asset).map_err(storage_down)?).await.map_err(storage_down)?.is_none() { continue }
                 let fid = crate::ids::new_id();
                 kept.push(json!({ "family": family, "src": format!("theme-font:{fid}") }));
-                copies.push((fid, family, filename, ctype, bytes));
+                found.push((fid, family, filename, ctype, asset.to_string()));
             }
             (None, _) if src.starts_with("https://") => kept.push(json!({ "family": family, "src": src })),
             _ => {}
@@ -202,29 +199,41 @@ pub async fn create(State(st): State<AppState>, caller: Caller, JsonBody(body): 
         m.insert("customFonts".into(), Value::Array(kept));
     }
     let theme = checked_theme(theme, &name)?;
+    // The files come first: a row never names a file that isn't there, and no connection waits for the storage.
+    let mut copies: Vec<(String, String, String, String, Stored)> = Vec::new();
+    for (fid, family, filename, ctype, asset) in found {
+        let (from, to) = (Key::asset(&asset).map_err(storage_down)?, Key::theme_font(&fid).map_err(storage_down)?);
+        let stored = st.storage.copy(&from, &to).await.map_err(storage_down)?.ok_or_else(|| {
+            ApiError::conflict("theme_font_changed", format!("Font `{family}` was removed from the deck in this moment."), "Save the theme again.")
+        })?;
+        copies.push((fid, family, filename, ctype, stored));
+    }
     let mut tx = st.pool.begin().await?;
-    let row: ThemeRow = match sqlx::query_as("insert into themes (id, owner, name, theme) values ($1, $2, $3, $4) returning id, name, theme, created_at, updated_at")
+    let made: Result<ThemeRow, sqlx::Error> = sqlx::query_as("insert into themes (id, owner, name, theme) values ($1, $2, $3, $4) returning id, name, theme, created_at, updated_at")
         .bind(&id)
         .bind(caller.uuid)
         .bind(&name)
         .bind(&theme)
         .fetch_one(&mut *tx)
-        .await
-    {
+        .await;
+    let row = match made {
         Ok(r) => r,
-        Err(e) if is_unique_violation(&e) => return Err(name_taken(&name)),
+        Err(e) if is_unique_violation(&e) => {
+            drop(tx);
+            delete_fonts(&st, copies.iter().map(|c| &c.0)).await;
+            return Err(name_taken(&name));
+        }
         Err(e) => return Err(e.into()),
     };
-    for (fid, family, filename, ctype, bytes) in &copies {
-        write_file(&font_path(&st, fid), bytes).await?;
+    for (fid, family, filename, ctype, stored) in &copies {
         sqlx::query("insert into theme_fonts (id, theme, family, filename, content_type, size, sha256) values ($1, $2, $3, $4, $5, $6, $7)")
             .bind(fid)
             .bind(&id)
             .bind(family)
             .bind(filename)
             .bind(ctype)
-            .bind(bytes.len() as i64)
-            .bind(hex::encode(Sha256::digest(bytes)))
+            .bind(stored.size as i64)
+            .bind(&stored.sha256)
             .execute(&mut *tx)
             .await?;
     }
@@ -280,9 +289,7 @@ pub async fn delete(State(st): State<AppState>, caller: Caller, Path(id): Path<S
     own_theme(&st, &caller, &id).await?;
     let fonts: Vec<String> = sqlx::query_scalar("select id from theme_fonts where theme = $1").bind(&id).fetch_all(&st.pool).await?;
     sqlx::query("delete from themes where id = $1 and owner = $2").bind(&id).bind(caller.uuid).execute(&st.pool).await?;
-    for f in fonts {
-        let _ = tokio::fs::remove_file(font_path(&st, &f)).await;
-    }
+    delete_fonts(&st, fonts.iter()).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -321,11 +328,12 @@ pub async fn use_theme(State(st): State<AppState>, caller: Caller, Path(id): Pat
         let asset = match existing {
             Some(a) => a,
             None => {
-                let bytes = tokio::fs::read(font_path(&st, fid)).await.map_err(|_| {
+                let a = crate::ids::new_id();
+                let (from, to) = (Key::theme_font(fid).map_err(storage_down)?, Key::asset(&a).map_err(storage_down)?);
+                let stored = st.storage.copy(&from, &to).await.map_err(storage_down)?.ok_or_else(|| {
                     ApiError::not_found("theme_font_missing", format!("Font `{family}` of theme `{}` is missing from storage.", row.name), "Save the theme again from a deck that has the font.")
                 })?;
-                let a = crate::ids::new_id();
-                crate::routes::files::save_asset(&st, &a, &deck, caller.uuid, &filename, &ctype, &bytes).await?;
+                save_asset_row(&st, &a, &deck, caller.uuid, &filename, &ctype, &stored).await?;
                 a
             }
         };

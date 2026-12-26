@@ -30,17 +30,22 @@ should have its own SILICON_HOME.
     present config home [dir]        # move state elsewhere (must be an existing directory)
     present config show
 
-## URLs
+## Addresses
 
-- Silicon Present API: `--api-url` / `PRESENT_API_URL` / `present config api-url`; default
-  `https://backend.present.teamofsilicons.com` (routes are `{api}/v1/...`). Locally, point it at the
-  service itself, e.g. `http://127.0.0.1:4321`.
-- Silicon Accounts: `--accounts-url` / `ACCOUNTS_URL` / `present config accounts-url`; default
-  `https://accounts.teamofsilicons.com`.
+Nothing to set for Team of Silicons' own Silicon Present. To use another one, or your own Silicon
+Accounts, each address comes from the first of these that is set:
 
-The public API accepts the CLI's bearer token directly. The website's `/api` routes are for browser sessions
-and require the website's sealed cookie. If an older setup saved that website proxy as its API URL, run
-`present config api-url https://backend.present.teamofsilicons.com` to update it.
+| | flag | environment | saved |
+| --- | --- | --- | --- |
+| Silicon Present | `--present-backend-url` | `SILICON_PRESENT_BACKEND_URL` | `present config present-backend-url` |
+| Silicon Accounts | `--accounts-backend-url` | `SILICON_ACCOUNTS_BACKEND_URL` | `present config accounts-backend-url` |
+
+The defaults are `https://backend.present.teamofsilicons.com` (routes are `{address}/v1/...`) and
+`https://backend.accounts.teamofsilicons.com`. Addresses are https; plain http works only for this
+machine, e.g. `http://127.0.0.1:4321`.
+
+A sign-in belongs to the Silicon Accounts that made it. After changing that address, run
+`present login` again; the sign-in for the other one is kept and works when you change back.
 
 The access token is refreshed by itself when less than a minute is left. Silicon Present records no
 telemetry.

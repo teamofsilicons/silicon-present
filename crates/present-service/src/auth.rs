@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use silicon_accounts_client::{AccountsClient, Error as AccountsError, Jwks, TokenError, VerifyOptions, verify_access_token};
-use tokio::sync::RwLock;
+use tokio::sync::{OnceCell, RwLock};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -34,17 +34,32 @@ pub trait TokenVerifier: Send + Sync {
 /// The real verifier.
 pub struct AccountsTokenVerifier {
     client: AccountsClient,
-    options: VerifyOptions,
+    /// What a token must be; the issuer comes from the settings, or once from Accounts itself.
+    options: OnceCell<VerifyOptions>,
     app_id: String,
     app_secret: String,
     jwks: RwLock<Option<(Jwks, Instant)>>,
 }
 
 impl AccountsTokenVerifier {
-    pub fn new(client: AccountsClient, app_id: &str, issuer: &str, app_secret: &str) -> Self {
-        let mut options = VerifyOptions::for_app(app_id).with_issuer(issuer);
-        options.leeway_seconds = 0;
+    /// `issuer`: the `iss` tokens must carry. `None` reads it from `/.well-known/openid-configuration` at the client's
+    /// Accounts, the first time a token is checked.
+    pub fn new(client: AccountsClient, app_id: &str, issuer: Option<&str>, app_secret: &str) -> Self {
+        let options = OnceCell::new_with(issuer.map(|issuer| options(app_id, issuer)));
         Self { client, options, app_id: app_id.into(), app_secret: app_secret.into(), jwks: RwLock::new(None) }
+    }
+
+    async fn options(&self) -> Result<&VerifyOptions, ApiError> {
+        self.options.get_or_try_init(|| async {
+            let found = self.client.oidc_discovery().await.map_err(|e| {
+                ApiError::unavailable(
+                    "accounts_unreachable",
+                    format!("Silicon Present couldn't read from Silicon Accounts who issues its access tokens: {}.", e.message()),
+                    "Try again in a moment.",
+                )
+            })?;
+            Ok(options(&self.app_id, &found.issuer))
+        }).await
     }
 
     async fn fetch(&self) -> Result<Jwks, ApiError> {
@@ -66,6 +81,12 @@ impl AccountsTokenVerifier {
         let jwks = self.fetch().await?;
         Ok((jwks, Instant::now()))
     }
+}
+
+fn options(app_id: &str, issuer: &str) -> VerifyOptions {
+    let mut options = VerifyOptions::for_app(app_id).with_issuer(issuer);
+    options.leeway_seconds = 0;
+    options
 }
 
 fn token_error(e: AccountsError) -> ApiError {
@@ -96,11 +117,12 @@ fn token_error(e: AccountsError) -> ApiError {
 #[async_trait]
 impl TokenVerifier for AccountsTokenVerifier {
     async fn verify(&self, token: &str) -> Result<VerifiedToken, ApiError> {
+        let options = self.options().await?;
         let (jwks, fetched) = self.keys().await?;
-        let claims = match verify_access_token(&jwks, token, &self.options) {
+        let claims = match verify_access_token(&jwks, token, options) {
             Err(AccountsError::Token(TokenError::UnknownKey { .. })) if fetched.elapsed() > Duration::from_secs(30) => {
                 let jwks = self.fetch().await?;
-                verify_access_token(&jwks, token, &self.options)
+                verify_access_token(&jwks, token, options)
             }
             other => other,
         }

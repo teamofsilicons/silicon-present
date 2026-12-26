@@ -21,6 +21,24 @@ Vocabulary in every string a Carbon or Silicon reads (pages, errors, CLI output,
 | Web | `web/` | Next.js 16 + React 19 + Silicon UI | `present.teamofsilicons.com`: decks, editor, comments, sharing, history, present mode. Light mode only, minimal |
 | End to end | `e2e/` | shell + Playwright | The whole stack against a local Silicon Accounts stack and a Ting stand-in |
 
+### Addresses
+
+`present.teamofsilicons.com` is the website and runs on Vercel. `backend.present.teamofsilicons.com` is the service and
+runs on AWS; it serves no pages. Every app follows this rule: pages on `<app>`, the backend on `backend.<app>`.
+
+All addresses are in two files, `crates/silicon-present-client/src/endpoints.rs` (service, package, CLI) and
+`web/lib/endpoints.ts`. Each can be changed without a new build, by a command-line flag, an environment variable, a saved
+setting, or else the default, in that order. The variables are `SILICON_<APP>_BACKEND_URL` and `SILICON_<APP>_URL`.
+Addresses that receive sign-ins are https, or http on this machine.
+
+- The browser calls the website's `/api/*`, whose server adds the access token and calls the backend. Live streams, live
+  edits and uploads go from the browser straight to the backend with a ticket (*Browser tickets*).
+- Programs and other frontends call the backend. The website answers no API requests but its own pages'.
+- `iss` in access tokens is the name `https://accounts.teamofsilicons.com`, never an address to call. With your own
+  Accounts, set only its backend address: the issuer, the sign-in page and the keys come from
+  `<accounts backend>/.well-known/openid-configuration`.
+- Sign-ins are kept per Accounts backend, in the CLI and in browser sessions, and never sent to another.
+
 ### Local ports (never use the Carbon's own 8589/8590/8600 stack or Postgres 5444)
 
 | What | Port |
@@ -508,7 +526,7 @@ presence to 16 KiB, and asset/import uploads to 512 MiB.
 ### Accounts
 
 Every request carries a Silicon Accounts access token (`Authorization: Bearer`, EdDSA JWT, `aud` = `present`) introspected with Accounts for current access-token type, client and subject, and verified
-locally against `{ACCOUNTS_URL}/.well-known/jwks.json` with the official `silicon-accounts-client` crate. Carbons and
+locally against `{Accounts backend}/.well-known/jwks.json` with the official `silicon-accounts-client` crate. Carbons and
 Silicons are stored by their Accounts uuid (`sub`) and shown by their current c:id / si:id, display name and pfp, which
 the service caches and refreshes from Accounts. Reading a public deck (and its assets, renders, exports and a
 presentation of it) works without a token.
@@ -526,11 +544,36 @@ presentation of it) works without a token.
 - `events`: everything that isn't content: renames, moves, sharing changes, public switch, transfers, trash/restore,
   comment deletes and resolves. Shown in the history next to versions.
 - `threads`, `comments`, `reactions`: below.
-- `assets`: id, deck, owner, filename, content type, size, sha256; bytes on disk under `PRESENT_DATA_DIR/assets`.
+- `assets`: id, deck, owner, filename, content type, size, sha256; the bytes are in the S3 bucket `PRESENT_FILES_BUCKET` as `assets/<id>`
+  (theme fonts as `theme-fonts/<id>`), or for local development in the folder `PRESENT_DATA_DIR`.
 - `transfers`, `presentations`, `ting_outbox`.
 
 Content updates are applied and validated on a trial document, persisted, and only then installed in the live room
 and broadcast. A database failure leaves the existing room, document and subscribers intact.
+
+### Several copies of the service
+
+Any number of copies can run on one database, and people in one deck may be connected to different ones. A copy keeps
+nothing that another copy can't read in Postgres (`rooms.rs`, `bus.rs`).
+
+- **Postgres decides the order.** A change locks the deck's row, takes over the changes that other copies stored, is
+  checked against those, gets the next number in `deck_updates` and commits, all on one connection. So a number is never
+  used twice, and the list has no gap.
+- **The other copies hear of it.** After the commit the copy sends a `NOTIFY` on the channel `present_live`: which deck and
+  which number, never content. A copy with listeners in that deck reads the change from the list and passes it on, with
+  its author, summary and `session`. Comments, deck settings, deletions and presentations go the same way.
+- **A lost notice does no harm.** Before every read, a copy compares its number with the stored one. Every 5 seconds, and
+  after a new connection, it does so for all decks and presentations that someone has open there, with one query for all.
+- **A caller who hangs up** changes nothing: every request that may change something runs to its end in a task of its own
+  (`run_to_the_end` in `routes/mod.rs`), and a copy that stops waits for it. A room's memory changes only after the commit.
+- **Who is here** is in `live_presence`, a table that Postgres may lose in a crash. A copy writes what it received at most
+  ten times a second per deck. Entries end after 30 seconds, so nobody stays in a deck whose copy stopped.
+- **When a copy stops**, its streams end. Clients connect to another copy after a short random pause, and the state vectors
+  bring what either side lacks.
+
+`LISTEN` needs a direct connection to Postgres: a pooler that shares connections (PgBouncer, RDS Proxy) loses the notices,
+and changes would arrive up to 5 seconds late. A service from before migration 10 must not run next to these copies: it
+doesn't take the lock and doesn't notice their changes, so its own edits would fail.
 
 ### Live editing over HTTP and server-sent events
 
@@ -538,8 +581,8 @@ and broadcast. A database failure leaves the existing room, document and subscri
   `{ update: base64 (everything the client lacks), sv: base64 (the server's state vector), version }`. Then `update`:
   `{ update, author: Account, version, origin, summary?, touched: [slideId] }`, `presence`: `{ session, account,
   slide, selection: [elementId], cursor: {x,y} | null, color }`, `presence_left`: `{ session }`, `comments`:
-  `{ thread }` when threads change, `deck` (below), and a `ping` every 2 s. The service ends a deck stream after 5 minutes;
-  clients reconnect with their state vector.
+  `{ thread }` when threads change (`thread: null`: read them all again), `deck` (below), and a `ping` every 2 s. The service ends a deck stream after 5 minutes,
+  or earlier when it stops or a client is too slow; clients reconnect with their state vector.
 - `deck` carries deck fields that changed. `title`, `folder` and `publicMode` go to every stream of the deck. `role`
   goes to each stream whose caller's effective role changed, with the new role (`owner`, `editor`, `commenter` or
   `viewer`), after anything that changes who can open the deck: sharing it or a folder it is in (with everything
@@ -559,6 +602,29 @@ and broadcast. A database failure leaves the existing room, document and subscri
   Each account can hold eight sessions per room, with at most 256 total. Selection and cursor data are bounded.
 - On reconnect the client sends everything the server lacks (`Y.encodeStateAsUpdate(doc, serverSv)`), so changes
   made while offline merge back in. The web also keeps the doc in IndexedDB.
+
+### Browser tickets
+
+A page of the website holds no access token; the website's server does. For a request the page makes to the service
+itself, that server calls `POST /v1/tickets { method, path }` with the token and gives the page the answer:
+`{ ticket, expiresIn: 60, writes: { ticket, expiresIn: 360 } | null }`.
+
+- Offered for `GET /v1/decks/{id}/live`, `GET /v1/presentations/{id}/live`, `GET /v1/library/events`,
+  `POST /v1/imports`, `POST /v1/decks/{id}/imports` and `POST /v1/decks/{id}/assets`, to callers who may make that
+  request. Anything else is `400 ticket_not_offered`.
+- A stream takes the ticket as `?ticket=` (EventSource can't set headers), any other request as `X-Present-Ticket`. It
+  opens that method and path once. `writes` comes with a signed-in caller's deck stream and sends `/updates` and
+  `/presence` for that deck until it ends.
+- Tickets work only with an `Origin` equal to the website's (`SILICON_PRESENT_URL`); otherwise `403 ticket_wrong_site`.
+  No cookie is read or accepted. An ended or used ticket is `401 ticket_invalid`: ask for a new one.
+- The service puts the token (or the email a visitor entered) back on the request, so the request goes through every
+  check above. Losing access or signing out stops a ticket too.
+- `ticket` is null for a reader with neither sign-in nor email: a public deck's streams need none.
+- Tickets are in Postgres (`browser_tickets`), so any copy of the service takes them, once. The token or email in there is
+  encrypted (AES-256-GCM) with a key made from the ticket's own secret, and only the secret's hash is stored: the
+  database alone opens nothing. An account has at most 200 at a time; past that its oldest end.
+
+Other frontends don't use tickets. They call the API with the access token they hold.
 
 ### Versions
 
@@ -603,7 +669,7 @@ Commenters and editors comment; viewers only read threads.
 ### Notifications (Silicon Ting only)
 
 `present.mentionReceived`, `present.commentCreated`, `present.commentReplied`, `present.threadResolved`,
-`present.deckShared`, each with a stable idempotency key, sent through the Ting adapter when `PRESENT_TING_URL` is set
+`present.deckShared`, each with a stable idempotency key, sent through the Ting adapter when `SILICON_TING_BACKEND_URL` is set
 (queued in `ting_outbox` and retried). Each carries the deck (id, title, link), the slide (id, number), what the
 comment is on (anchor + snapshot label + quoted text), and the comment, so a Silicon can act straight away. Never
 notify the person who caused the event. `from` is the verified actor UUID; these notifications remain account-wide.
@@ -667,7 +733,7 @@ visitors from before collection was enabled, and entered addresses are not verif
   Carbon would see it (HTML elements run for `at` ms first, default 1500).
 - `POST /v1/decks/{id}/assets` (raw body, `Content-Type`, `X-Filename`) → `{ id, url, contentType, size }`;
   `GET /v1/assets/{id}` (anyone who can view the deck; `?deck=&exp=&sig=` for the converter). The converter gets
-  `assetBase` = `{PRESENT_PUBLIC_URL}/v1/signed/{deck}/{exp}/{sig}/assets/` (valid one hour) and fetches
+  `assetBase` = `{SILICON_PRESENT_BACKEND_URL}/v1/signed/{deck}/{exp}/{sig}/assets/` (valid one hour) and fetches
   `assetBase + id`; the service collapses `//`, so `assetBase + "/" + id` works too.
 
 Historical exports and renders require editor access. Asset responses carry `nosniff`, `no-store` and a scriptless
@@ -745,8 +811,9 @@ with the same key (same caller, method and path) gets the first answer back with
   { id, state, link }, comment: { id, body, author, createdAt, link }, actor }`; `present.deckShared`: `{ resource:
   { kind, id, name, link }, deck | null, role, by }`. Keys: `present.<type>:<comment id>:<recipient>` (resolves:
   `:<thread>:<resolved at ms>`, shares: `:<kind>:<id>:<access row>`).
-- `GET /health` → `{ ok, service, version, database, converter, ting }`. `present-service --help` lists every
-  environment variable.
+- `GET /health` → `{ ok, service, version, database, converter, ting }`. `GET /healthz`: the program runs. `GET /readyz`:
+  Postgres answers and has every migration, otherwise 503 with `reason` and `message`. `present-service --help` lists every
+  environment variable, and `deploy/pods/README.md` describes running several copies.
 
 ## Converter sidecar (`renderer/`)
 
@@ -807,7 +874,8 @@ LibreOffice profile, so several converters (one per lane) run side by side.
 ## Web (`web/`)
 
 Copied from the shared web kit (`/Users/codanium/Documents/silicon/.migration/web-kit`, its `ADOPTING.md`): Next.js
-BFF with a sealed session cookie, Silicon Accounts sign-in, `/api/*` proxy to the service. The look is Silicon
+BFF with a sealed session cookie, Silicon Accounts sign-in, `/api/*` proxy to the service. It also serves the API's guide
+(`/interface-api`). The look is Silicon
 Accounts': Silicon UI's components and tokens (`@teamofsilicons/silicon-ui`), the Allo typeface, light only
 (`web/DESIGN.md`).
 

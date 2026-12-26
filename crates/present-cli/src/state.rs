@@ -11,8 +11,8 @@
 
 use crate::fail::{Fail, R};
 use serde::{Deserialize, Serialize};
-use silicon_present_client::Secret;
 use silicon_present_client::accounts::SignedInAccount;
+use silicon_present_client::{Secret, endpoints};
 use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::Write as _;
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 /// One saved sign-in: Present's tokens for one account.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StoredSignIn {
-    /// The Silicon Accounts origin that issued the tokens.
+    /// The Silicon Accounts backend that issued the tokens. They are never sent to another one.
     pub accounts_url: String,
     /// `present`.
     pub app_id: String,
@@ -63,18 +63,36 @@ pub struct State {
     /// Schema version.
     #[serde(default)]
     pub version: u32,
-    /// Saved API URL (`present config api-url`).
+    /// Saved Silicon Present address (`present config present-backend-url`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub api_url: Option<String>,
-    /// Saved Silicon Accounts URL (`present config accounts-url`).
+    /// Saved Silicon Accounts address (`present config accounts-backend-url`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accounts_url: Option<String>,
-    /// Sign-ins by Silicon Accounts origin.
+    /// Sign-ins by Silicon Accounts backend.
     #[serde(default)]
     pub sign_ins: BTreeMap<String, StoredSignIn>,
     /// The last presentation started from here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub presentation: Option<StoredPresentation>,
+}
+
+impl State {
+    /// Keeps the sign-in of anyone who updates. Before backends had addresses of their own, sign-ins with Team of
+    /// Silicons' Accounts were saved under the name it still signs tokens with; it is the same Accounts, so they move to
+    /// its backend. When both are there (an older `present` ran since), the later one stays.
+    fn settle_accounts(&mut self) {
+        let backend = endpoints::ACCOUNTS_BACKEND.address;
+        if self.accounts_url.as_deref() == Some(endpoints::ACCOUNTS_ISSUER) {
+            self.accounts_url = None;
+        }
+        let Some(mut saved) = self.sign_ins.remove(endpoints::ACCOUNTS_ISSUER) else { return };
+        if self.sign_ins.get(backend).is_some_and(|s| s.expires_at >= saved.expires_at) {
+            return;
+        }
+        backend.clone_into(&mut saved.accounts_url);
+        self.sign_ins.insert(backend.to_owned(), saved);
+    }
 }
 
 /// Where state lives.
@@ -158,13 +176,17 @@ impl Home {
     /// Reads state; a missing file is empty state.
     pub fn read(&self) -> R<State> {
         match std::fs::read(self.state_path()) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
-                Fail::new(
-                    "state_unreadable",
-                    format!("{} is not valid state ({e}).", self.state_path().display()),
-                    "Move it aside and sign in again with `present login`.",
-                )
-            }),
+            Ok(bytes) => {
+                let mut state: State = serde_json::from_slice(&bytes).map_err(|e| {
+                    Fail::new(
+                        "state_unreadable",
+                        format!("{} is not valid state ({e}).", self.state_path().display()),
+                        "Move it aside and sign in again with `present login`.",
+                    )
+                })?;
+                state.settle_accounts();
+                Ok(state)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
             Err(e) => Err(Fail::io(&format!("read {}", self.state_path().display()), &e)),
         }

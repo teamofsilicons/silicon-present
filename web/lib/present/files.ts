@@ -3,7 +3,7 @@
  * any format, one slide as an image, and asset links.
  */
 import { ApiError, errorFromResponse } from "../errors";
-import { ensureFreshSession, markSignedOut } from "../client/session";
+import { ticketFor } from "../client/direct";
 import { toDeck } from "./normalize";
 import type { Deck, ExportFormat } from "./types";
 
@@ -54,23 +54,25 @@ function contentTypeOf(file: File): string {
 }
 
 /**
- * Opens a file as a new deck (`POST /v1/imports`, or on top of `onto` as its next version), reporting progress. Uses
+ * Opens a file as a new deck (`POST /v1/imports`, or on top of `onto` as its next version), reporting progress. The file
+ * goes straight to the backend (lib/client/direct.ts): it can be larger than this site's server takes. Uses
  * XMLHttpRequest because fetch cannot report upload progress. Resolves with the new (or updated) deck.
  */
 export async function importFile(file: File, options: { folder?: string | null; onto?: string; onProgress?: (progress: ImportProgress) => void; signal?: AbortSignal } = {}): Promise<Deck> {
-  await ensureFreshSession();
   const path = options.onto ? `/v1/decks/${encodeURIComponent(options.onto)}/imports` : "/v1/imports";
   const query = options.folder ? `?folder=${encodeURIComponent(options.folder)}` : "";
+  const to = await ticketFor("POST", path, options.signal);
   return new Promise<Deck>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api${path}${query}`);
+    xhr.open("POST", `${to.backend}${path}${query}`);
+    if (to.ticket) xhr.setRequestHeader("X-Present-Ticket", to.ticket);
     xhr.setRequestHeader("Content-Type", contentTypeOf(file));
     // Header values are ASCII: the name travels percent-encoded (the service decodes it).
     xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
     xhr.setRequestHeader("Accept", "application/json");
     xhr.upload.onprogress = event => options.onProgress?.({ uploaded: event.lengthComputable ? event.loaded / event.total : null, phase: event.lengthComputable && event.loaded >= event.total ? "converting" : "uploading" });
     xhr.upload.onload = () => options.onProgress?.({ uploaded: 1, phase: "converting" });
-    xhr.onerror = () => reject(new ApiError({ status: 0, code: "network_error", message: `Could not reach this site to open ${file.name}.`, hint: "Check your connection, then try again." }));
+    xhr.onerror = () => reject(new ApiError({ status: 0, code: "network_error", message: `Could not reach the service to open ${file.name}.`, hint: "Check your connection, then try again." }));
     xhr.onabort = () => reject(new ApiError({ status: 0, code: "aborted", message: `Opening ${file.name} was cancelled.` }));
     xhr.onload = () => {
       let body: unknown = null;
@@ -81,9 +83,7 @@ export async function importFile(file: File, options: { folder?: string | null; 
       }
       if (xhr.status >= 200 && xhr.status < 300) return resolve(toDeck(body));
       const response = new Response(null, { status: xhr.status, headers: { "x-request-id": xhr.getResponseHeader("x-request-id") ?? "" } });
-      const error = errorFromResponse(response, body, "POST", path);
-      if (error.status === 401) markSignedOut();
-      reject(error);
+      reject(errorFromResponse(response, body, "POST", path));
     };
     options.signal?.addEventListener("abort", () => xhr.abort(), { once: true });
     xhr.send(file);
