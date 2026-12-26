@@ -14,7 +14,7 @@ const emails = [];
 
 function token(name) {
   const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: at, sub: uuid(name), aud: "present", iat: now, exp: now + 3600, kind: "carbon", id: `c:${name}`, mid: `present:${uuid(name)}` };
+  const claims = { iss: at, sub: uuid(name), aud: "present", iat: now, exp: now + 3600, kind: "carbon", id: `c:${name}`, mid: `present:${uuid(name)}`, fid: uuid(`sign-in of ${name}`) };
   const text = `${b64({ alg: "EdDSA", typ: "JWT", kid: key.kid })}.${b64(claims)}`;
   return `${text}.${sign(null, Buffer.from(text), privateKey).toString("base64url")}`;
 }
