@@ -544,7 +544,8 @@ presentation of it) works without a token.
 - `events`: everything that isn't content: renames, moves, sharing changes, public switch, transfers, trash/restore,
   comment deletes and resolves. Shown in the history next to versions.
 - `threads`, `comments`, `reactions`: below.
-- `assets`: id, deck, owner, filename, content type, size, sha256; bytes on disk under `PRESENT_DATA_DIR/assets`.
+- `assets`: id, deck, owner, filename, content type, size, sha256; the bytes are in the S3 bucket `PRESENT_FILES_BUCKET` as `assets/<id>`
+  (theme fonts as `theme-fonts/<id>`), or for local development in the folder `PRESENT_DATA_DIR`.
 - `transfers`, `presentations`, `ting_outbox`.
 
 Content updates are applied and validated on a trial document, persisted, and only then installed in the live room
@@ -784,8 +785,9 @@ with the same key (same caller, method and path) gets the first answer back with
   { id, state, link }, comment: { id, body, author, createdAt, link }, actor }`; `present.deckShared`: `{ resource:
   { kind, id, name, link }, deck | null, role, by }`. Keys: `present.<type>:<comment id>:<recipient>` (resolves:
   `:<thread>:<resolved at ms>`, shares: `:<kind>:<id>:<access row>`).
-- `GET /health` → `{ ok, service, version, database, converter, ting }`. `present-service --help` lists every
-  environment variable.
+- `GET /health` → `{ ok, service, version, database, converter, ting }`. `GET /healthz`: the program runs. `GET /readyz`:
+  Postgres answers and has every migration, otherwise 503 with `reason` and `message`. `present-service --help` lists every
+  environment variable, and `deploy/pods/README.md` describes running several copies.
 
 ## Converter sidecar (`renderer/`)
 

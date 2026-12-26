@@ -1,0 +1,63 @@
+# Present's backend as a pod
+
+Last updated: 2026-12-26
+
+A pod is one running copy of the backend in its own small box. Any copy can stop at any moment and nothing is lost: records are in
+Postgres, uploaded files in one private S3 bucket. The website is not part of this; it is on Vercel. What the pod needs is in
+[`../pod.yaml`](../pod.yaml), every setting in [`../../.env.example`](../../.env.example). Nothing here is live yet: today's server is
+described in [`../README.md`](../README.md).
+
+**Only one copy for now.** Live editing, following a presentation and browser tickets still live in the memory of one copy. Two people in
+one deck on different copies would not see each other's changes, so `pod.yaml` asks for exactly one copy until that is built.
+
+## The three commands
+
+| Command | What it does | Needs |
+| --- | --- | --- |
+| `/server serve` (also without a word) | Runs the backend. Never changes the database's tables | All settings |
+| `/server migrate` | Brings the database up to this version. Run it once before each update, not in every copy | `PRESENT_DATABASE_URL` |
+| `/server move-data` | Copies the uploaded files from the old folder to the bucket and compares each one | `PRESENT_DATABASE_URL`, `PRESENT_DATA_DIR`, `PRESENT_FILES_BUCKET` |
+
+- `GET /healthz`: the program runs. It asks nobody.
+- `GET /readyz`: it can work. It asks only Postgres. 503 comes with a reason: `database_unreachable`, `migrations_missing` or `stopping`.
+- `GET /health`: as before, for today's server.
+
+## Stopping
+
+On `SIGTERM` a copy says 503 at `/readyz`, ends all event streams, and takes no new email or notification to send. For 5 more seconds
+(`PRESENT_STOP_WAIT_SECONDS`) it still answers requests, because the load balancer needs a moment to notice. Then it closes its door,
+finishes what runs, and exits. After 25 seconds it exits in any case. Pages connect again by themselves after a random 0.2 to 2 seconds, and
+wait longer after each failure.
+
+## Moving the files
+
+1. Start with the database moved already: the tables say which files there must be.
+2. Run `move-data`, with the old folder mounted read-only. The old service may still run.
+3. Stop the old service and run it again. It copies only what is new.
+4. It ends with an error at the first file that is missing or different, and names it. Every other file is copied anyway.
+
+The command never writes to the folder or the database, and never replaces a file in the bucket. Files in the folder that no table
+mentions, such as those of deleted decks, are only counted.
+
+## Trying two copies on your own computer
+
+```sh
+deploy/pods/two-copies.sh
+```
+
+It needs only Docker. It builds the image, starts Postgres, an S3 server and small stand-ins for Accounts and Postmark, and then two copies with a
+read-only disk, no rights and 256 MB of memory. It checks points 1, 3, 4 and 5 of the two copies test, a 512 MB file, and `move-data`. **Point 2, live
+editing across copies, is not tested because it does not work yet.**
+
+## What surprises people
+
+- **Postgres must be reached directly.** No PgBouncer in transaction mode and no RDS Proxy: live editing will use `LISTEN`, which they break.
+- **The pod's role needs `s3:ListBucket` on the bucket** besides reading, writing and deleting objects. Without it S3 answers "forbidden" for a file
+  that doesn't exist, and Present reports a broken storage instead of a missing file. Present never lists anything.
+- **Unfinished uploads.** If a copy is killed during a large upload, S3 keeps the parts that had arrived. Give the bucket a lifecycle rule that
+  removes incomplete multipart uploads after a day.
+- **Opening a file as a deck needs much memory.** `POST /v1/imports` hands the whole file to the converter in one JSON request, so a file of 512 MB
+  needs about 2 GB for a moment. Uploading a file into a deck doesn't: it passes through in pieces of 8 MB.
+- **Emails from before this version are never sent.** The worker takes only emails that have a `next_attempt_at`, and older rows have none.
+- **An email can arrive twice** when a copy dies between sending it and writing that down. Postmark can't recognise a repeated request.
+- **The converter is not in this image.** It is a Node program with a browser and LibreOffice (`renderer/`) and will get its own.
