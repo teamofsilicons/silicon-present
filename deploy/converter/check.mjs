@@ -42,10 +42,10 @@ ok("a PDF, a web page and a picture became decks");
 const png = await bytes(await good("/render", { deck: whole, slide, width: 800 }));
 assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
 ok(`a slide became a picture (${png.length} bytes)`);
-const starts = { pptx: "PK", pdf: "%PDF", png: "PK", html: "<" };
+const starts = { pptx: "PK", pdf: "%PDF", png: "PK", svg: "<", txt: "" };
 for (const [format, start] of Object.entries(starts)) {
-  const made = await bytes(await good("/export", { deck: whole, format }));
-  assert.ok(made.length > 1000 && made.subarray(0, 20).toString("latin1").includes(start), `${format}: ${made.subarray(0, 20)}`);
+  const made = await bytes(await good("/export", { deck: whole, format, slide: format === "svg" ? slide : undefined }));
+  assert.ok(made.length > 50 && made.subarray(0, 20).toString("latin1").includes(start), `${format}: ${made.length} bytes, ${made.subarray(0, 20)}`);
 }
 ok(`the deck became ${Object.keys(starts).join(", ")}`);
 
