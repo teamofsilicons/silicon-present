@@ -18,14 +18,14 @@ cleanup() {
     for c in "$P-one" "$P-two" "$P-old"; do echo "--- last lines of $c"; docker logs --tail 15 "$c" 2>&1 || true; done
   fi
   docker rm -fv "${ALL[@]}" >/dev/null 2>&1 || true
-  docker volume rm "$P-old" >/dev/null 2>&1 || true
+  docker volume rm "$P-old" "$P-cert" >/dev/null 2>&1 || true
   [ "$status" -eq 0 ] && echo "PASSED" || echo "FAILED"
   exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 docker rm -fv "${ALL[@]}" >/dev/null 2>&1 || true
-docker volume rm "$P-old" >/dev/null 2>&1 || true
+docker volume rm "$P-old" "$P-cert" >/dev/null 2>&1 || true
 
 if [ -z "$IMAGE" ]; then
   IMAGE=$P-image
@@ -41,7 +41,14 @@ docker cp deploy/pods/two-copies "$P-net:/test" >/dev/null 2>&1
 docker start "$P-net" >/dev/null
 net=(--network "container:$P-net")
 check() { docker exec "$P-net" node /test/checks.mjs "$@"; }
-docker run -d --name "$P-pg" "${net[@]}" -e POSTGRES_USER=present -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine >/dev/null
+# Postgres takes connections as Amazon's does: encrypted, with a certificate that the server has to check.
+docker volume create "$P-cert" >/dev/null
+certificate='[req]\ndistinguished_name=name\nx509_extensions=more\nprompt=no\n[name]\nCN=present-pods\n[more]\nsubjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\n'
+printf "$certificate" | openssl req -x509 -config /dev/stdin -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -keyout - -out - 2>/dev/null |
+  docker run --rm -i --name "$P-job" -v "$P-cert:/cert" node:22-alpine sh -c 'cd /cert && umask 077 && cat >key.pem && chown 70:70 key.pem \
+    && sed -n "/BEGIN CERT/,/END CERT/p" key.pem >rds.pem && chmod 644 rds.pem && test -s rds.pem'
+docker run -d --name "$P-pg" "${net[@]}" -v "$P-cert:/cert:ro" -e POSTGRES_USER=present -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine \
+  -c ssl=on -c ssl_cert_file=/cert/rds.pem -c ssl_key_file=/cert/key.pem >/dev/null
 docker run -d --name "$P-s3" "${net[@]}" adobe/s3mock:latest >/dev/null
 for _ in $(seq 60); do docker exec "$P-pg" pg_isready -q -h 127.0.0.1 -U present && break; sleep 1; done
 docker exec "$P-pg" createdb -h 127.0.0.1 -U present old
@@ -54,9 +61,10 @@ settings=(
   -e SILICON_ORGANIZATIONS_BACKEND_URL=http://127.0.0.1:9740 -e SILICON_IRIS_URL=http://127.0.0.1:9740
 )
 # As strict as a pod: nothing can be written anywhere, not even /tmp.
-box=("${net[@]}" --read-only --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges --memory 256m --memory-swap 256m)
-main=(-e PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5432/present -e PRESENT_FILES_BUCKET=present-files)
-before=(-e PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5432/old)
+box=("${net[@]}" -v "$P-cert:/certificates:ro" --read-only --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges --memory 256m --memory-swap 256m)
+tls='sslmode=verify-full&sslrootcert=/certificates/rds.pem'
+main=(-e "PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5432/present?$tls" -e PRESENT_FILES_BUCKET=present-files)
+before=(-e "PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5432/old?$tls")
 copy() { # name port options...
   local name=$1 port=$2; shift 2
   docker run -d --name "$P-$name" "${box[@]}" "${settings[@]}" -e PRESENT_BIND="127.0.0.1:$port" -e SILICON_PRESENT_BACKEND_URL="http://127.0.0.1:$port" "$@" "$IMAGE" serve >/dev/null
