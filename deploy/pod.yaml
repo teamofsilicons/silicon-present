@@ -38,9 +38,7 @@ calls: [accounts, ting, contacts, organizations]
 # An uploaded file passes through in pieces. A file to open as a deck (/imports) and an export are still held whole, which
 # is what the high limit is for. Nothing is written to /tmp.
 size: { cpu: 100m, memory: 128Mi, memory_limit: 2Gi }
-# ONE copy until live editing works across copies: two people in one deck on two copies don't see each other's changes.
-# After that: min 2, max 6.
-scale: { min: 1, max: 1, cpu_percent: 70 }
+scale: { min: 1, max: 6, cpu_percent: 70 }
 max_request_mb: 512                         # uploads and files to open
 max_request_seconds: 900                    # 512 MB at 5 Mbit/s
 stop_seconds: 30

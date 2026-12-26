@@ -71,6 +71,31 @@ function stream(base, deck, who, size, ms = 0, piece = randomBytes(MB)) {
   });
 }
 
+/** Opens an event stream and keeps what arrives. `next` waits for an event that fits and wasn't taken yet. */
+async function listen(base, path, headers = {}) {
+  const stop = new AbortController();
+  const r = await fetch(base + path, { headers, signal: stop.signal });
+  assert.equal(r.status, 200, `${base}${path} answered ${r.status}`);
+  const seen = [];
+  (async () => {
+    let text = "";
+    for await (const chunk of r.body.pipeThrough(new TextDecoderStream())) {
+      text += chunk;
+      const parts = text.split("\n\n");
+      text = parts.pop();
+      for (const part of parts) {
+        const field = name => part.split("\n").find(line => line.startsWith(`${name}:`))?.slice(name.length + 1).trim();
+        if (field("event")) seen.push({ event: field("event"), data: JSON.parse(field("data") || "null") });
+      }
+    }
+  })().catch(() => {});
+  const next = (event, fits = () => true) => until(`${event} at ${base}${path}`, async () => {
+    const at = seen.findIndex(e => e.event === event && fits(e.data));
+    return at >= 0 && seen.splice(at, 1)[0];
+  }, 10).then(e => e.data);
+  return { seen, next, close: () => stop.abort() };
+}
+
 const steps = {
   async bucket() {
     for (const name of args) await until(`the bucket ${name}`, async () => (await fetch(`${S3}/${name}`, { method: "PUT" })).status < 500, 60);
@@ -127,6 +152,76 @@ const steps = {
     assert.equal((await good(TWO, "GET", "/readyz")).ready, true);
     ok(`one byte more is refused (${more.status})`);
     keep({ large: sent.value.id, largeSha256: sent.sha256 });
+  },
+
+  // 2. Two people in one deck, each connected to another copy. How merged typing survives a copy that dies is tested with
+  // real Yjs documents in crates/present-service/tests/two_copies.rs.
+  async live() {
+    const [ada, bob] = [await token("ada"), await token("bob")];
+    const { id: deck } = await good(ONE, "POST", "/v1/decks", ada, { title: "Live" });
+    await good(ONE, "PUT", `/v1/decks/${deck}/public`, ada, { mode: "edit" });
+    const slides = ["s_ada", "s_bob"];
+    await good(ONE, "POST", `/v1/decks/${deck}/edits`, ada, { ops: slides.map(id => ({ op: "add_slide", slide: { id, notes: "" } })) });
+    const start = (await good(TWO, "GET", `/v1/decks/${deck}`, bob)).version;
+
+    // The way a page connects: with a ticket. It is made at one copy and used at the other, once.
+    const path = `/v1/decks/${deck}/live`, page = { origin: "https://present.teamofsilicons.com" };
+    const enter = async (made, used, who, session) => {
+      const tickets = await good(made, "POST", "/v1/tickets", who, { method: "GET", path });
+      const stream = await listen(used, `${path}?session=${session}&ticket=${tickets.ticket}`, page);
+      await stream.next("sync");
+      assert.equal((await call(made, "GET", `${path}?ticket=${tickets.ticket}`, null, undefined, page)).status, 401);
+      return { stream, writes: { ...page, "x-present-ticket": tickets.writes.ticket } };
+    };
+    const a = await enter(TWO, ONE, ada, "session-ada"), b = await enter(ONE, TWO, bob, "session-bob");
+    ok("a browser ticket made at one copy opens the stream at the other, once");
+
+    // Both type at the same time, each at their own copy.
+    const edits = 40;
+    const type = async (base, who, slide) => {
+      for (let n = 0; n < edits; n++) await good(base, "POST", `/v1/decks/${deck}/edits`, who, { ops: [{ op: "update_slide", slide, set: { notes: `${slide} 🙂 ${n}` } }] });
+    };
+    const from = Date.now();
+    await Promise.all([type(ONE, ada, "s_ada"), type(TWO, bob, "s_bob")]);
+    const took = Date.now() - from;
+    for (const { stream } of [a, b]) {
+      await stream.next("update", d => d.version === start + 2 * edits).then(d => stream.seen.push({ event: "update", data: d }));
+      const versions = stream.seen.filter(e => e.event === "update").map(e => e.data.version);
+      assert.deepEqual(versions, Array.from({ length: 2 * edits }, (_, n) => start + 1 + n));
+    }
+    const contents = await Promise.all([ONE, TWO].map(base => good(base, "GET", `/v1/decks/${deck}/content`, ada)));
+    assert.deepEqual(contents[0], contents[1]);
+    assert.deepEqual(contents[0].slides.filter(s => slides.includes(s.id)).map(s => s.notes).sort(), slides.map(id => `${id} 🙂 ${edits - 1}`));
+    ok(`two people made ${2 * edits} changes at two copies in ${(took / 1000).toFixed(1)} s: both saw each one, in the same order, and no one was refused`);
+
+    // Who is here, comments and settings.
+    const here = { session: "session-ada", slide: "s_ada", selection: [], cursor: { x: 0.5, y: 0.5 } };
+    assert.equal((await call(TWO, "POST", `/v1/decks/${deck}/presence`, null, here, a.writes)).status, 200);
+    await b.stream.next("presence", d => d.session === "session-ada" && d.slide === "s_ada");
+    await good(ONE, "POST", `/v1/decks/${deck}/threads`, ada, { anchor: { kind: "deck" }, body: "Good?" });
+    await b.stream.next("comments");
+    await good(ONE, "PATCH", `/v1/decks/${deck}`, ada, { title: "Live 2" });
+    await b.stream.next("deck", d => d.title === "Live 2");
+    ok("who is here, a new comment and a new title arrive at the other copy");
+
+    // One presents at copy 1, the other follows at copy 2.
+    const show = await good(ONE, "POST", `/v1/decks/${deck}/presentations`, ada, {});
+    const follower = await listen(TWO, `/v1/presentations/${show.id}/live`, { authorization: `Bearer ${bob}` });
+    await follower.next("state");
+    await good(ONE, "PUT", `/v1/presentations/${show.id}`, ada, { slide: "s_bob", step: 0 });
+    await follower.next("state", d => d.slide === "s_bob");
+    await good(ONE, "DELETE", `/v1/presentations/${show.id}`, ada);
+    await follower.next("ended");
+    ok("someone at copy 2 follows a presentation at copy 1");
+
+    // Whoever loses access is out at the other copy too.
+    a.stream.close();
+    await b.stream.next("presence_left", d => d.session === "session-ada");
+    await good(ONE, "PUT", `/v1/decks/${deck}/public`, ada, { mode: "off" });
+    await b.stream.next("deck", d => d.role === null);
+    ok("whoever leaves disappears at the other copy, and whoever loses access is out there at once");
+    b.stream.close();
+    keep({ live: deck });
   },
 
   // 3. Timed work happens once. The timed work of the server itself: every copy looks for due emails all the time.
@@ -199,6 +294,9 @@ const steps = {
       assert.equal(sha(await file(base, state.asset, ada)), state.sha256);
       assert.equal(sha(await file(base, state.large, ada)), state.largeSha256);
     }
+    const [one, two] = await Promise.all([ONE, TWO].map(base => good(base, "GET", `/v1/decks/${state.live}/content`, ada)));
+    assert.deepEqual(one, two);
+    assert.equal(one.slides.find(s => s.id === "s_bob").notes, "s_bob 🙂 39");
     ok("both copies are new and everything is still there");
   },
 

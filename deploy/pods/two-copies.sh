@@ -18,7 +18,7 @@ cleanup() {
   fi
   docker rm -fv "${ALL[@]}" >/dev/null 2>&1 || true
   docker volume rm "$P-old" >/dev/null 2>&1 || true
-  [ "$status" -eq 0 ] && echo "PASSED, except point 2, which was not tested" || echo "FAILED"
+  [ "$status" -eq 0 ] && echo "PASSED" || echo "FAILED"
   exit "$status"
 }
 trap cleanup EXIT
@@ -78,9 +78,8 @@ check save
 check large
 echo "  memory after 512 MB: $(docker stats --no-stream --format '{{.MemUsage}}' "$P-one") and $(docker stats --no-stream --format '{{.MemUsage}}' "$P-two")"
 
-echo "== 2. NOT TESTED: live editing"
-echo "  Two people in one deck, or a presenter and a viewer, on different copies don't see each other's changes yet, and a"
-echo "  browser ticket works only at the copy that made it. That needs the next step of the work (deploy/pods/README.md)."
+echo "== 2. two people in one deck, at different copies"
+check live
 
 echo "== 3. timed work happens once"
 check once

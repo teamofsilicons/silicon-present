@@ -20,7 +20,7 @@ env:
 
 jobs:
   pod:
-    name: Backend and two copies
+    name: Backend tests
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     services:
@@ -59,6 +59,13 @@ jobs:
       - name: Reconnecting in the website
         if: ${{ !cancelled() }}
         run: pnpm --filter @silicon-present/web exec tsx --test tests/reconnect-pause.test.ts tests/library-events.test.ts
-      - name: Two copies
-        if: ${{ !cancelled() }}
-        run: deploy/pods/two-copies.sh
+
+  image:
+    name: Two copies of the image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: deploy/pods/two-copies.sh

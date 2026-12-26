@@ -7,8 +7,11 @@ Postgres, uploaded files in one private S3 bucket. The website is not part of th
 [`../pod.yaml`](../pod.yaml), every setting in [`../../.env.example`](../../.env.example). Nothing here is live yet: today's server is
 described in [`../README.md`](../README.md).
 
-**Only one copy for now.** Live editing, following a presentation and browser tickets still live in the memory of one copy. Two people in
-one deck on different copies would not see each other's changes, so `pod.yaml` asks for exactly one copy until that is built.
+Two people in one deck may be connected to different copies. Postgres numbers every change, and the copies tell each other with `NOTIFY`:
+"Several copies of the service" in [`../../docs/architecture.md`](../../docs/architecture.md) explains it.
+
+**The first switch needs a short stop.** The version from before migration 10 must not run next to this one: it doesn't notice the changes
+of the new copies, so edits made through it would fail. Stop it, run `migrate`, then start the pods. Later versions can run side by side.
 
 ## The three commands
 
@@ -46,12 +49,15 @@ deploy/pods/two-copies.sh
 ```
 
 It needs only Docker. It builds the image, starts Postgres, an S3 server and small stand-ins for Accounts and Postmark, and then two copies with a
-read-only disk, no rights and 256 MB of memory. It checks points 1, 3, 4 and 5 of the two copies test, a 512 MB file, and `move-data`. **Point 2, live
-editing across copies, is not tested because it does not work yet.**
+read-only disk, no rights and 256 MB of memory. It checks all five points of the two copies test, a 512 MB file, and `move-data`. How
+merged typing survives a copy that dies in the middle is a Rust test: `crates/present-service/tests/two_copies.rs`.
 
 ## What surprises people
 
-- **Postgres must be reached directly.** No PgBouncer in transaction mode and no RDS Proxy: live editing will use `LISTEN`, which they break.
+- **Postgres must be reached directly.** No PgBouncer in transaction mode and no RDS Proxy: live editing uses `LISTEN`, which they break. One of a copy's
+  five connections always listens.
+- **A hanging copy can't block a deck for long.** Postgres ends a change that does nothing for 15 seconds, and nobody waits longer than 10 for one.
+- **Two tables may be empty after a crash of Postgres:** who is in a deck right now, and browser tickets. Pages fill both again by themselves.
 - **The pod's role needs `s3:ListBucket` on the bucket** besides reading, writing and deleting objects. Without it S3 answers "forbidden" for a file
   that doesn't exist, and Present reports a broken storage instead of a missing file. Present never lists anything.
 - **Unfinished uploads.** If a copy is killed during a large upload, S3 keeps the parts that had arrived. Give the bucket a lifecycle rule that
