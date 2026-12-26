@@ -166,24 +166,29 @@ pub async fn middleware(State(st): State<AppState>, req: Request, next: Next) ->
     if deck.is_some() || account.is_some() { response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store")); }
     response
     }).await;
-    if response.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("text/event-stream"))
-        && let Some(c) = stream_caller {
+    if response.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("text/event-stream")) {
         use futures::StreamExt;
         let (parts, body) = response.into_parts();
         let mut input = body.into_data_stream();
         let wrapped = async_stream::stream! {
             let mut last = std::time::Instant::now();
             loop {
-                // A stream polls its body after the request handler returns. Restore the actor for
-                // each poll so team membership and a work account's app policy stay live.
-                let next = crate::routes::organizations::scope(Some(c.clone()),async {
-                    if last.elapsed() >= std::time::Duration::from_secs(10) {
-                        if !stream_state.verifier.verify(c.token.expose()).await.is_ok_and(|v| v.uuid==c.uuid) {return None;}
-                        last=std::time::Instant::now();
-                    }
-                    if crate::routes::organizations::check_work(&stream_state,&c).await.is_err() {return None;}
-                    input.next().await
-                }).await;
+                let next = async {
+                    // A reader without a sign-in has nothing to check again here.
+                    let Some(c) = &stream_caller else { return input.next().await };
+                    // A stream polls its body after the request handler returns. Restore the actor for
+                    // each poll so team membership and a work account's app policy stay live.
+                    crate::routes::organizations::scope(Some(c.clone()),async {
+                        if last.elapsed() >= std::time::Duration::from_secs(10) {
+                            if !stream_state.verifier.verify(c.token.expose()).await.is_ok_and(|v| v.uuid==c.uuid) {return None;}
+                            last=std::time::Instant::now();
+                        }
+                        if crate::routes::organizations::check_work(&stream_state,c).await.is_err() {return None;}
+                        input.next().await
+                    }).await
+                };
+                // Every stream ends when this copy stops, whoever reads it, and the page connects to another copy.
+                let next = tokio::select! { biased; () = stream_state.stopping.cancelled() => None, next = next => next };
                 match next { Some(chunk) => yield chunk, None => break }
             }
         };

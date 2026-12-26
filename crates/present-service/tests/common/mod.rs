@@ -323,7 +323,8 @@ impl Stack {
             .unwrap();
         admin.close().await;
         let database_url = format!("postgres://present@127.0.0.1:5490/{db_name}");
-        let pool = present_service::connect(&database_url).await.unwrap();
+        present_service::migrate(&database_url).await.unwrap();
+        let pool = present_service::connect(&database_url, 5).await.unwrap();
         let keys = Arc::new(keys());
         let accounts_url = serve_jwks(keys.jwks.clone()).await;
         let data_dir = std::env::temp_dir().join(format!("present-test-{db_name}"));

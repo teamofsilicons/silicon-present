@@ -49,6 +49,7 @@ try {
  run('node',['tools/ting-standin/server.mjs'],{TING_PORT:'4323',SILICON_ACCOUNTS_BACKEND_URL:stack.accounts_api_url,TING_APP_ID:'ting',TING_APP_SECRET:stack.apps.ting.app_secret},root,'ting');
  run('node',['node_modules/tsx/dist/cli.mjs','src/server.ts'],{CONVERTER_PORT:'4322',CONVERTER_SECRET:converterSecret},`${root}/renderer`,'converter');
  await Promise.all([ready('http://127.0.0.1:4322/health'),ready('http://127.0.0.1:4323/health')]);
+ const migrated=spawnSync(`${data}/bin/present-service`,['migrate'],{cwd:root,env:{...process.env,PRESENT_DATABASE_URL:`postgres://present@127.0.0.1:5490/${database}`},encoding:'utf8'});if(migrated.status!==0)throw new Error(migrated.stdout+migrated.stderr);
  run(`${data}/bin/present-service`,[],{PRESENT_DATABASE_URL:`postgres://present@127.0.0.1:5490/${database}`,PRESENT_BIND:'127.0.0.1:4321',PRESENT_DATA_DIR:data,PRESENT_APP_SECRET:env.APP_SECRET,SILICON_IRIS_URL:'http://127.0.0.1:9745',PRESENT_CONVERTER_URL:'http://127.0.0.1:4322',CONVERTER_SECRET:converterSecret,SILICON_TING_BACKEND_URL:'http://127.0.0.1:4323'},root,'service');
  await ready('http://127.0.0.1:4321/health');
  if(withLiveService){

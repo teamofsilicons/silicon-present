@@ -13,6 +13,7 @@ pub mod config;
 pub mod converter;
 pub mod error;
 pub mod extract;
+pub mod health;
 pub mod ids;
 pub mod mail;
 pub mod rooms;
@@ -43,17 +44,34 @@ fn configure_tls() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }
 
-/// Connects to Postgres and runs the migrations.
-pub async fn connect(database_url: &str) -> anyhow::Result<sqlx::PgPool> {
+/// A pool for Postgres that connects when it is first used. The database may be away when a copy starts: /readyz says so,
+/// and the copy works as soon as it answers.
+fn pool(database_url: &str, max_connections: u32) -> anyhow::Result<sqlx::PgPool> {
     configure_tls();
-    let pool = PgPoolOptions::new()
-        .max_connections(20)
+    PgPoolOptions::new()
+        .max_connections(max_connections)
         .acquire_timeout(Duration::from_secs(10))
-        .connect(database_url)
+        .connect_lazy(database_url)
+        .map_err(|_| anyhow::anyhow!("PRESENT_DATABASE_URL isn't a Postgres URL, e.g. postgres://present@127.0.0.1:5490/present"))
+}
+
+/// Connects to Postgres. Never changes the database: `present-service migrate` does that.
+pub async fn connect(database_url: &str, max_connections: u32) -> anyhow::Result<sqlx::PgPool> {
+    let pool = pool(database_url, max_connections)?;
+    pool.acquire()
         .await
         .with_context(|| "Silicon Present couldn't connect to PRESENT_DATABASE_URL; is Postgres running (scripts/dev-db.sh start)?")?;
-    MIGRATOR.run(&pool).await.context("running the database migrations failed")?;
     Ok(pool)
+}
+
+/// `present-service migrate`: brings the database up to this version. Run it once before an update; a second run changes
+/// nothing, and two at the same time wait for each other.
+pub async fn migrate(database_url: &str) -> anyhow::Result<()> {
+    let pool = connect(database_url, 1).await?;
+    MIGRATOR.run(&pool).await.context("running the database migrations failed")?;
+    tracing::info!("the database has all {} migrations", MIGRATOR.iter().count());
+    pool.close().await;
+    Ok(())
 }
 
 fn accounts_client(cfg: &Config) -> anyhow::Result<AccountsClient> {
@@ -90,29 +108,84 @@ pub fn real_deps(cfg: &Config) -> anyhow::Result<Deps> {
     })
 }
 
-/// Starts the background workers (Ting outbox, presence expiry, idle rooms).
-pub fn spawn_workers(st: &AppState) {
-    tokio::spawn(tings::run_worker(st.clone()));
+/// Starts the background workers (Ting outbox, presence expiry, idle rooms). Returns the ones that finish their current
+/// item and end when this copy is told to stop, so that stopping can wait for them.
+pub fn spawn_workers(st: &AppState) -> Vec<tokio::task::JoinHandle<()>> {
     tokio::spawn(rooms::run_upkeep(st.clone()));
+    vec![tokio::spawn(tings::run_worker(st.clone()))]
 }
 
-/// Serves the API on a bound listener until the process stops.
+/// Serves the API on a bound listener until this copy is told to stop. Then it still answers for `stop_wait`, because
+/// whoever sends requests here needs a moment to notice, and finishes the running requests.
 pub async fn serve(listener: tokio::net::TcpListener, st: AppState) -> std::io::Result<()> {
+    let (stopping, wait) = (st.stopping.clone(), st.cfg.stop_wait);
     let svc = routes::service(st);
-    axum::serve(listener, axum::ServiceExt::<axum::extract::Request>::into_make_service(svc)).await
+    axum::serve(listener, axum::ServiceExt::<axum::extract::Request>::into_make_service(svc))
+        .with_graceful_shutdown(async move {
+            stopping.cancelled().await;
+            tokio::time::sleep(wait).await;
+        })
+        .await
 }
 
-/// Everything `present-service` does: config, database, adapters, workers, listen.
+/// The longest a copy takes to stop, counted from the signal. What still runs then is cut off.
+const STOP_WITHIN: Duration = Duration::from_secs(25);
+
+/// Resolves on SIGTERM (how a pod is stopped) or Ctrl-C.
+async fn told_to_stop() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt())) {
+            tokio::select! { _ = term.recv() => {}, _ = int.recv() => {} }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
+
+/// `present-service serve`: adapters, workers, listen, and a clean stop.
 pub async fn run(cfg: Config) -> anyhow::Result<()> {
     std::fs::create_dir_all(cfg.data_dir.join("assets"))
         .with_context(|| format!("PRESENT_DATA_DIR `{}` can't be created", cfg.data_dir.display()))?;
-    let pool = connect(&cfg.database_url).await?;
+    let pool = pool(&cfg.database_url, cfg.database_connections)?;
     let deps = real_deps(&cfg)?;
     let bind = cfg.bind;
     let st = AppState::new(cfg, pool, deps);
-    spawn_workers(&st);
     let listener = tokio::net::TcpListener::bind(bind).await.with_context(|| format!("can't listen on {bind} (PRESENT_BIND); is something else using it?"))?;
+    let stopping = st.stopping.clone();
+    tokio::spawn({
+        let stopping = stopping.clone();
+        async move {
+            told_to_stop().await;
+            tracing::info!("told to stop: not ready any more, finishing what runs");
+            stopping.cancel();
+        }
+    });
+    let workers = tokio::spawn({
+        let st = st.clone();
+        async move {
+            if health::database_ready(&st).await {
+                futures::future::join_all(spawn_workers(&st)).await;
+            }
+        }
+    });
     tracing::info!("Silicon Present service listening on http://{bind}");
-    serve(listener, st).await?;
+    let work = async {
+        serve(listener, st.clone()).await?;
+        let _ = workers.await;
+        anyhow::Ok(())
+    };
+    let too_long = async {
+        stopping.cancelled().await;
+        tokio::time::sleep(STOP_WITHIN).await;
+    };
+    tokio::select! {
+        done = work => {
+            done?;
+            tracing::info!("stopped");
+        }
+        () = too_long => tracing::warn!("stopped after {} seconds with work still running", STOP_WITHIN.as_secs()),
+    }
     Ok(())
 }

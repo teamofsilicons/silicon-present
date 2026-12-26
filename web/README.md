@@ -22,6 +22,7 @@ TING_PORT=4333 SILICON_ACCOUNTS_BACKEND_URL=http://127.0.0.1:9741 TING_APP_ID=ti
 CARGO_TARGET_DIR=$PWD/target CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 cargo build -p present-service
 mkdir -p .dev/pages/bin && cp target/debug/present-service .dev/pages/bin/present-service.new \
   && mv .dev/pages/bin/present-service.new .dev/pages/bin/present-service
+PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5490/present_pages .dev/pages/bin/present-service migrate   # once, and after every new migration
 PRESENT_DATABASE_URL=postgres://present@127.0.0.1:5490/present_pages PRESENT_BIND=127.0.0.1:4331 \
 SILICON_PRESENT_BACKEND_URL=http://127.0.0.1:4331 SILICON_PRESENT_URL=http://127.0.0.1:4330 PRESENT_DATA_DIR=$PWD/.dev/pages \
 SILICON_ACCOUNTS_BACKEND_URL=http://127.0.0.1:9741 PRESENT_APP_SECRET=<present's secret> \

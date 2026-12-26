@@ -90,8 +90,8 @@ Do not claim general `.key` compatibility for this host. Verify imports and expo
    `https://backend.present.teamofsilicons.com/v1/accounts/webhook`.
 3. Register Present's notification types with Silicon Ting and verify the Accounts proof grants for
    `tings.send` and `subscriptions.register`. Configure the verified mail sender for invitations and reports.
-4. Install a checksum-verified release using `install.py`, preserving revision/build evidence. The service runs
-   additive migrations at startup; retain a PostgreSQL dump and asset backup before changing a running release.
+4. Install a checksum-verified release using `install.py`, preserving revision/build evidence. The service's
+   unit runs `present-service migrate`, which only adds things, before each start; retain a PostgreSQL dump and asset backup before changing a running release.
    The installer restores the previous release, environment files, units and service state if a later install or
    local readiness check fails. It does not rewind the database, so migrations must remain compatible with the
    previous release. A failed first installation leaves the incomplete app stopped.

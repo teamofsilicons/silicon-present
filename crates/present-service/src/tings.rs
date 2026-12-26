@@ -244,6 +244,8 @@ pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
         .execute(&state.pool).await?;
     let mut sent = 0;
     for _ in 0..25 {
+        // A stopping copy finishes the ting it is sending and leaves the rest to another copy.
+        if state.stopping.is_cancelled() { break; }
         // Claim immediately before sending; a slow catalog/send must not let a
         // later row's lease expire before this worker even reaches it.
         let row: Option<(i64, String, String, Uuid, Value, i32, Option<Uuid>, Option<String>)> = sqlx::query_as(
@@ -284,15 +286,19 @@ pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
     Ok(sent)
 }
 
-/// The outbox worker: wakes on every queued ting and at least once a second.
+/// The outbox worker: wakes on every queued ting and at least once a second, until this copy stops.
 pub async fn run_worker(state: AppState) {
-    loop {
+    while !state.stopping.is_cancelled() {
         match deliver_due(&state).await {
             Ok(n) if n > 0 => continue,
             Ok(_) => {}
             Err(e) => tracing::warn!("ting outbox: {e}"),
         }
-        let _ = tokio::time::timeout(Duration::from_secs(1), state.ting_notify.notified()).await;
+        tokio::select! {
+            () = state.stopping.cancelled() => {}
+            () = state.ting_notify.notified() => {}
+            () = tokio::time::sleep(Duration::from_secs(1)) => {}
+        }
     }
 }
 

@@ -169,6 +169,8 @@ pub async fn invite(State(st): State<AppState>, caller: Caller, Path((plural, id
     if account == Some(res.owner) {
         return Err(ApiError::conflict("already_owner", format!("`{to}` owns this {kind}, so it already has every right."), "Invite someone else."));
     }
+    // Looked up before the transaction: a request that holds one connection must never wait for a second.
+    let by = accounts::account_json(&st, me).await;
     let mut tx = st.pool.begin().await?;
     let row: (i64, bool) = if let Some(a) = account {
         sqlx::query_as(
@@ -199,7 +201,6 @@ pub async fn invite(State(st): State<AppState>, caller: Caller, Path((plural, id
     };
     let (row_id, inserted) = row;
     let (deck_ev, folder_ev) = if kind == "deck" { (Some(id.as_str()), None) } else { (None, Some(id.as_str())) };
-    let by = accounts::account_json(&st, me).await;
     if inserted {
         if let Some(a) = account {
             crate::tings::enqueue_in(

@@ -80,7 +80,8 @@ async fn real_accounts_tokens_lookups_and_ting_delivery() {
     ]
     .into();
     let cfg = present_service::Config::from_lookup(|k| env.get(k).cloned()).unwrap();
-    let pool = present_service::connect(&cfg.database_url).await.unwrap();
+    present_service::migrate(&cfg.database_url).await.unwrap();
+    let pool = present_service::connect(&cfg.database_url, 5).await.unwrap();
     let deps = present_service::real_deps(&cfg).unwrap();
     let st = present_service::AppState::new(cfg, pool.clone(), deps);
     present_service::spawn_workers(&st);

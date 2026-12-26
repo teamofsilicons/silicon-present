@@ -1,6 +1,24 @@
 //! `present-service`: run Silicon Present's service. Configuration is all environment; `--help` lists it.
 
-use present_service::{Config, config::ENV_HELP};
+use present_service::{Config, config, config::ENV_HELP};
+
+fn started() {
+    tracing_subscriber::fmt()
+        .json()
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,sqlx=warn".into()))
+        .init();
+}
+
+/// The settings, or the end of the program with a line for each problem.
+fn settings<T>(found: Result<T, Vec<String>>) -> T {
+    found.unwrap_or_else(|problems| {
+        for p in problems {
+            tracing::error!("can't start, a setting is wrong: {p}");
+        }
+        tracing::error!("see `present-service --help` for every setting");
+        std::process::exit(2);
+    })
+}
 
 #[tokio::main]
 async fn main() {
@@ -13,26 +31,22 @@ async fn main() {
         println!("present-service {}", env!("CARGO_PKG_VERSION"));
         return;
     }
-    if let Some(a) = args.first() {
-        eprintln!("present-service takes no arguments (got `{a}`); configure it with environment variables. See `present-service --help`.");
-        std::process::exit(2);
-    }
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,sqlx=warn".into()))
-        .init();
-    let cfg = match Config::from_env() {
-        Ok(c) => c,
-        Err(problems) => {
-            eprintln!("present-service can't start; its configuration is incomplete:");
-            for p in problems {
-                eprintln!("  - {p}");
-            }
-            eprintln!("See `present-service --help` for every setting.");
+    let done = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        [] | ["serve"] => {
+            started();
+            present_service::run(settings(Config::from_env())).await
+        }
+        ["migrate"] => {
+            started();
+            present_service::migrate(&settings(config::database_url_from_env())).await
+        }
+        other => {
+            eprintln!("present-service knows `serve` (also without a command) and `migrate`, not `{}`. See `present-service --help`.", other.join(" "));
             std::process::exit(2);
         }
     };
-    if let Err(e) = present_service::run(cfg).await {
-        eprintln!("present-service stopped: {e:#}");
+    if let Err(e) = done {
+        tracing::error!("present-service stopped: {e:#}");
         std::process::exit(1);
     }
 }

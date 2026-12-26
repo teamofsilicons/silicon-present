@@ -8,10 +8,15 @@ use silicon_present_client::endpoints::{self, ACCOUNTS_BACKEND, CONTACTS_BACKEND
 
 /// Every setting the service reads, with what it means. Printed by `present-service --help`.
 pub const ENV_HELP: &str = "\
-Silicon Present service. Configuration comes from the environment:
+Silicon Present service.
+
+  present-service [serve]     Run the service. It never changes the database's tables: run `migrate` first
+  present-service migrate     Bring the database up to this version (needs only PRESENT_DATABASE_URL)
+
+Configuration comes from the environment:
 
 Required
-  PRESENT_DATABASE_URL        Postgres URL, e.g. postgres://present@127.0.0.1:5490/present (migrations run at start)
+  PRESENT_DATABASE_URL        Postgres URL, e.g. postgres://present@127.0.0.1:5490/present
   PRESENT_DATA_DIR            Directory for asset files (created if missing), e.g. .dev/data
   PRESENT_APP_SECRET          The `present` app's secret at Silicon Accounts (sa_app_...)
 
@@ -29,7 +34,10 @@ Addresses (each defaults to Team of Silicons' own, except Ting)
   SILICON_IRIS_URL            Where default profile photos come from: {url}/pfp/{carbon|silicon}?id=<uuid>
 
 Optional
-  PRESENT_BIND                Address to listen on (default 127.0.0.1:4321)
+  PRESENT_BIND                Address to listen on (default 127.0.0.1:4321; the image sets 0.0.0.0:8080)
+  PRESENT_DATABASE_CONNECTIONS  Most connections to Postgres that one copy holds (default 5)
+  PRESENT_STOP_WAIT_SECONDS   How long a copy that is told to stop still takes requests, until everyone has noticed
+                              that /readyz says no (default 5, at most 20; everything ends within 25 seconds)
   PRESENT_APP_ID              The app id tokens must be issued to (default: present)
   PRESENT_CONVERTER_URL       The converter sidecar (renderer/), e.g. http://127.0.0.1:4322; unset = imports,
                               exports and renders answer 503 converter_not_configured
@@ -49,7 +57,10 @@ Silicon Present records no telemetry.
 #[derive(Debug, Clone)]
 pub struct Config {
     pub database_url: String,
+    pub database_connections: u32,
     pub bind: SocketAddr,
+    /// How long a stopping copy still takes new requests.
+    pub stop_wait: Duration,
     /// This service's own address.
     pub public_url: String,
     /// The website's address.
@@ -77,6 +88,21 @@ fn trim_url(s: String) -> String {
     s.trim().trim_end_matches('/').to_string()
 }
 
+const DATABASE_URL: (&str, &str) = ("PRESENT_DATABASE_URL", "a Postgres URL, e.g. postgres://present@127.0.0.1:5490/present");
+
+fn missing((name, example): (&str, &str)) -> String {
+    format!("{name} is not set: set it to {example}.")
+}
+
+fn from_env(name: &str) -> Option<String> {
+    std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+/// The one setting `migrate` needs.
+pub fn database_url_from_env() -> Result<String, Vec<String>> {
+    from_env(DATABASE_URL.0).ok_or_else(|| vec![missing(DATABASE_URL)])
+}
+
 impl Config {
     /// Reads the environment. On failure returns one line per problem.
     pub fn from_env() -> Result<Self, Vec<String>> {
@@ -89,11 +115,11 @@ impl Config {
         let mut required = |k: &str, example: &str| match get(k) {
             Some(v) => v,
             None => {
-                problems.push(format!("{k} is not set: set it to {example}."));
+                problems.push(missing((k, example)));
                 String::new()
             }
         };
-        let database_url = required("PRESENT_DATABASE_URL", "a Postgres URL, e.g. postgres://present@127.0.0.1:5490/present");
+        let database_url = required(DATABASE_URL.0, DATABASE_URL.1);
         let data_dir = required("PRESENT_DATA_DIR", "a directory for asset files, e.g. .dev/data");
         let app_secret = required("PRESENT_APP_SECRET", "the present app's secret at Silicon Accounts (sa_app_...)");
         let bind_raw = get("PRESENT_BIND").unwrap_or_else(|| "127.0.0.1:4321".into());
@@ -109,6 +135,16 @@ impl Config {
         if converter_url.is_some() && converter_secret.is_none() {
             problems.push("CONVERTER_SECRET is not set but PRESENT_CONVERTER_URL is: set it to the converter's shared secret.".into());
         }
+        let mut number = |k: &str, default: u64, from: u64, to: u64| match get(k).map(|v| v.parse::<u64>()) {
+            None => default,
+            Some(Ok(n)) if (from..=to).contains(&n) => n,
+            Some(_) => {
+                problems.push(format!("{k} must be a whole number from {from} to {to}, e.g. {default}."));
+                default
+            }
+        };
+        let database_connections = number("PRESENT_DATABASE_CONNECTIONS", 5, 2, 100) as u32;
+        let stop_wait = Duration::from_secs(number("PRESENT_STOP_WAIT_SECONDS", 5, 0, 20));
         let ting_timeout = match get("PRESENT_TING_TIMEOUT_SECONDS").map(|v| v.parse::<u64>()) {
             None => Duration::from_secs(15),
             Some(Ok(s)) if s > 0 => Duration::from_secs(s),
@@ -137,7 +173,9 @@ impl Config {
         }
         Ok(Config {
             database_url,
+            database_connections,
             bind,
+            stop_wait,
             public_url: PRESENT_BACKEND.resolve(&get),
             web_url: PRESENT.resolve(&get),
             data_dir: PathBuf::from(data_dir),
@@ -198,6 +236,7 @@ mod tests {
         assert_eq!(c.organizations_url.as_str(), "https://backend.organizations.teamofsilicons.com/");
         assert_eq!(c.app_id, "present");
         assert_eq!(c.bind.port(), 4321);
+        assert_eq!((c.database_connections, c.stop_wait), (5, Duration::from_secs(5)));
         assert!(c.ting_url.is_none());
         assert_eq!(c.iris_url, "https://iris.teamofsilicons.com");
     }

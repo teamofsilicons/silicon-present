@@ -153,7 +153,9 @@ if [[ -f renderer/src/server.ts ]]; then
   wait_http "http://127.0.0.1:$CONVERTER_PORT/" 60 && echo "Converter on :$CONVERTER_PORT" || echo "Converter did not answer; see $LOGS/converter.log"
 fi
 
-# Service.
+# Service. It never migrates by itself.
+PRESENT_DATABASE_URL="postgres://present@127.0.0.1:5490/$DB" "$BIN/present-service" migrate >"$LOGS/migrate.log" 2>&1 \
+  || { echo "The database migrations failed; last log lines:"; tail -30 "$LOGS/migrate.log"; exit 2; }
 env PRESENT_DATABASE_URL="postgres://present@127.0.0.1:5490/$DB" \
   PRESENT_BIND="127.0.0.1:$SERVICE_PORT" SILICON_PRESENT_URL="http://127.0.0.1:4320" \
   PRESENT_DATA_DIR="$DATA/data" PRESENT_APP_SECRET="$APP_SECRET" \

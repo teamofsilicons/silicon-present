@@ -175,6 +175,8 @@ fn request_body_limit(path: &str) -> usize {
 pub fn router(st: AppState) -> Router {
     let r = Router::new()
         .route("/health", get(search::health))
+        .route("/healthz", get(crate::health::healthz))
+        .route("/readyz", get(crate::health::readyz))
         .route("/v1/me", get(search::me))
         .route("/v1/library/events", get(crate::ting_sessions::events))
         .route("/v1/tickets", post(crate::tickets::issue))
@@ -238,6 +240,7 @@ pub fn router(st: AppState) -> Router {
             .allow_methods([Method::GET, Method::HEAD, Method::POST, Method::PUT, Method::PATCH, Method::DELETE, Method::OPTIONS])
             .allow_headers(["authorization","content-type","idempotency-key","x-filename","x-present-viewer-email",crate::tickets::HEADER,"accept","range"].map(axum::http::HeaderName::from_static))
             .expose_headers(["content-disposition","idempotent-replayed","retry-after","content-range"].map(axum::http::HeaderName::from_static)))
+        .layer(middleware::from_fn_with_state(st.clone(), crate::health::close_when_stopping))
         .with_state(st)
 }
 

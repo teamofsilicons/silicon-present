@@ -259,7 +259,7 @@ def main():
         (base / 'current.next').symlink_to(release)
         os.replace(base / 'current.next', current)
         for name, user, command, extra in [
-            ('api', 'present', '/opt/present/current/bin/present-service', 'ReadWritePaths=/var/lib/present/data\n'),
+            ('api', 'present', '/opt/present/current/bin/present-service', 'ExecStartPre=/opt/present/current/bin/present-service migrate\nReadWritePaths=/var/lib/present/data\n'),
             ('converter', 'present-converter', '/opt/present/current/node/bin/node --import tsx src/server.ts',
              'ReadWritePaths=/var/lib/present-converter/tmp\nNoNewPrivileges=false\n'),
         ]:
