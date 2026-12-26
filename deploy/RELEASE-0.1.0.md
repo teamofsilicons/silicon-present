@@ -80,7 +80,7 @@ API: https://backend.present.teamofsilicons.com .
 - Release revision: `6fadfb8a38d9-5e3cc1261ebc`.
 - Source base: `6fadfb8a38d9c90f344f61e0d3aa6c6866733d33` plus the working-tree fixes captured by the bundle manifest. The revision suffix is a content hash, not a Git commit. This checkout has no Git remote.
 - Deployment archive SHA-256: `d575363510a79de3d7783c1cb770d18f9a7b2f4e849bf53bbc0165670c7aac36`.
-- AWS stack `silicon-present-production`, account `234951665042`, region `us-east-2`, instance `i-0ab490828cf8a6d2b`.
+- AWS stack `silicon-present-production`, region `us-east-2`.
 - Host is Ubuntu 24.04 ARM64, one API process, PostgreSQL 16, separate web/converter accounts, Caddy TLS. Only 80/443 are publicly open; administration uses SSM.
 - Web and API use valid Let's Encrypt certificates; TLS 1.3 and hostname validation passed. Public A records agree via Cloudflare and Google DNS.
 - Silicon Apps development and production releases are 0.1.0; published executable target is Linux ARM64. Package `c58de544-67a1-4d5b-b3e0-58abb06bdfd4`, archive SHA-256 `c7548ef5d2f972e062b395ccf3abceea5946f253cc72f45ccc79a9d18e99f6f0`.

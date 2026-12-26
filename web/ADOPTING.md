@@ -16,7 +16,7 @@ new pages exist):
 ```sh
 rsync -a --exclude node_modules --exclude '.next*' --exclude test-results --exclude playwright-report \
   --exclude screens --exclude .mig --exclude .env.local --exclude .git \
-  /Users/codanium/Documents/silicon/.migration/web-kit/ web/
+  PATH_TO_THE_KIT/ web/
 cd web && pnpm install
 ```
 

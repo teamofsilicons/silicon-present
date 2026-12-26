@@ -63,7 +63,7 @@ with its own database on the 5490 cluster (`present_<lane>`) and its own `PRESEN
 
 Web callbacks for 4320/4330/4340/4360 are registered at the Accounts test stack. Only stop processes you started.
 
-Rust builds always use `CARGO_TARGET_DIR=/Users/codanium/Documents/silicon/silicon-present/target`,
+Rust builds always use the repository's own `target` folder (`CARGO_TARGET_DIR`),
 `CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0` and the dev profile with `debug = 0` (disk is tight; never make another
 target dir).
 
@@ -756,8 +756,7 @@ Keynote conversions are separate OS processes and are not covered by that browse
 - `GET /v1/me`.
 - `POST /v1/reports { message (≤ 10,000 chars), pr?: url, context?: object }` (any signed-in Carbon or Silicon;
   `present report`) → `{ id }`. Each report is kept in `reports` (who, when, message, pr, context, service version,
-  User-Agent) and mailed through the mail adapter to saketdev12@gmail.com, shubhastro2@gmail.com and
-  bugs@teamofsilicons.com, the same destinations as the other Silicon apps' report commands.
+  User-Agent), and the maintainers get it by email.
 - `POST /v1/accounts/webhook` — Silicon Accounts' signed webhook (`account.id_changed`, `account.updated`) refreshes
   how that account is shown at once; on only when `PRESENT_ACCOUNTS_WEBHOOK_SECRET` is set.
 
@@ -873,7 +872,7 @@ LibreOffice profile, so several converters (one per lane) run side by side.
 
 ## Web (`web/`)
 
-Copied from the shared web kit (`/Users/codanium/Documents/silicon/.migration/web-kit`, its `ADOPTING.md`): Next.js
+Copied from the shared web kit (how: `web/ADOPTING.md`): Next.js
 BFF with a sealed session cookie, Silicon Accounts sign-in, `/api/*` proxy to the service. It also serves the API's guide
 (`/interface-api`). The look is Silicon
 Accounts': Silicon UI's components and tokens (`@teamofsilicons/silicon-ui`), the Allo typeface, light only
