@@ -151,15 +151,13 @@ async fn library_audience_includes_old_folder_and_removed_members_and_limits_ses
         204
     );
     cam_events.next("library").await;
-    let hints = s
-        .ting
-        .sent
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|t| t.session_id.as_deref() == Some(&address))
-        .count();
-    assert_eq!(hints, 2);
+    let hints = || {
+        let sent = s.ting.sent.lock().unwrap();
+        sent.iter().filter(|t| t.session_id.as_deref() == Some(&address)).count()
+    };
+    // As above: the page can hear a hint before the sender has written it down.
+    s.wait_until("both hints are written down", || hints() >= 2).await;
+    assert_eq!(hints(), 2);
     assert!(s.ting.sent.lock().unwrap().iter().all(|t| t.recipient != other.uuid));
     for _ in 0..8 {
         sqlx::query("insert into ting_library_sessions values($1,$2,now()+interval '45 seconds')")
