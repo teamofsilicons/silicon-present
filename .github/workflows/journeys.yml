@@ -1,0 +1,128 @@
+# The browser and command line journeys: real pages, the real service, converter and command, signed in through a local
+# Silicon Accounts built from its public repository. The pictures of every page are kept as an artifact for two weeks.
+# Nothing is deployed or published, and no secret is used: every key here belongs to this throwaway test server.
+name: Journeys
+
+# Started by hand for now: gh workflow run journeys.yml --ref <branch>
+# To run on every pull request and on main, add these two under `on:`
+#   pull_request:
+#   push: { branches: [main] }
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: journeys-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  NEXT_TELEMETRY_DISABLED: 1
+  # The Accounts to sign in with. Move it on purpose: a change there can then never break a pull request here.
+  ACCOUNTS_COMMIT: 89e686bb60127d305c5dc66aaab32ad4117fcdd2
+  PG_BIN: /usr/lib/postgresql/16/bin
+  PGBIN: /usr/lib/postgresql/16/bin
+  SOFFICE_PATH: /usr/bin/soffice
+  PDFTOPPM_PATH: /usr/bin/pdftoppm
+  PDFTOTEXT_PATH: /usr/bin/pdftotext
+  PDFTOCAIRO_PATH: /usr/bin/pdftocairo
+  PDFINFO_PATH: /usr/bin/pdfinfo
+  FFMPEG_PATH: /usr/bin/ffmpeg
+
+jobs:
+  journeys:
+    name: Browser and command line, against a local Accounts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: silicon-present
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: silicon-present
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: teamofsilicons/silicon-accounts
+          ref: ${{ env.ACCOUNTS_COMMIT }}
+          path: silicon-accounts
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: "1.98.1"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            silicon-present
+            silicon-accounts -> target/integration
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the converter's tools (deploy/bootstrap.sh)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libreoffice-impress-nogui libreoffice-draw-nogui \
+            poppler-utils ffmpeg fonts-dejavu-core fonts-liberation fonts-noto-core fonts-noto-color-emoji
+      - name: Install packages and Chromium
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm install --frozen-lockfile
+          pnpm --filter @silicon-present/web exec playwright install --with-deps chromium
+          pnpm -C ../silicon-accounts/testkit install --frozen-lockfile
+          pnpm -C ../silicon-accounts/web install --frozen-lockfile
+      - name: Build Accounts
+        working-directory: silicon-accounts
+        run: CARGO_TARGET_DIR=target/integration cargo build --locked -p silicon-accounts-server -p silicon-accounts-cli
+      - name: Build Present
+        run: |
+          cargo build --locked -p present-service -p present-cli
+          pnpm --filter @silicon-present/web build
+      # The ports and the two apps come from e2e/stack. The tests find the Accounts checkout through these two paths.
+      - name: Start Accounts
+        working-directory: silicon-accounts
+        run: |
+          export ACCOUNTS_PORT=9740 ACCOUNTS_API_PORT=9741 MOCK_OIDC_PORT=9742 MOCK_MESSAGING_PORT=9743 FAKE_APPS_PORT=9744
+          export MOCK_IRIS_PORT=9745 DEVELOPER_PORT=9746 APPS_API_PORT=9747 ACCOUNTS_PGPORT=5491
+          export ACCOUNTS_PGDATA="$PWD/.dev/pg-present" ACCOUNTS_DB_NAME=accounts_present CARGO_TARGET_DIR=target/integration
+          scripts/dev.sh --detach --prod --developer=off --no-build
+          ( set -a; . .dev/run/9740/accounts-api.env; set +a
+            target/integration/debug/accounts-seed --fake-apps ../silicon-present/e2e/stack/apps.json --force )
+          mkdir -p ~/Documents/silicon && ln -s "$PWD" ~/Documents/silicon/silicon-accounts
+          stack=../silicon-present/e2e/stack/test-stack.json
+          jq --arg dir "$PWD" '.accounts_checkout = $dir' "$stack" > "$RUNNER_TEMP/stack.json" && mv "$RUNNER_TEMP/stack.json" "$stack"
+      - name: Start Present's database
+        run: scripts/dev-db.sh start
+      - name: Command line journey
+        if: ${{ !cancelled() }}
+        run: NO_BUILD=1 bash e2e/cli/run.sh
+      - name: Browser journeys, with pictures of every page
+        if: ${{ !cancelled() }}
+        run: node e2e/final/run-web.mjs --screens --service-live
+      - name: Browser results
+        if: ${{ !cancelled() }}
+        run: |
+          tail -n 40 .dev/final/service-live-tests.log || true
+          cat .dev/final/browser-tests.log || true
+      - name: Logs
+        if: failure()
+        run: tail -n 60 .dev/cli/logs/*.log .dev/final/service.log .dev/final/web.log .dev/final/converter.log ../silicon-accounts/.dev/logs/9740/*.log || true
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pictures
+          path: silicon-present/web/screens
+          retention-days: 14
+      - name: Keep the traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-traces
+          path: silicon-present/web/test-results/run-*
+          retention-days: 7
+          if-no-files-found: ignore
