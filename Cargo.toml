@@ -14,8 +14,7 @@ rust-version = "1.90"
 [workspace.dependencies]
 present-deck = { path = "crates/present-deck" }
 yrs = "0.28.0"
-# Not on crates.io yet. Once it is, `git` and `rev` go away; nothing is published before that.
-silicon-accounts-client = { version = "0.10.0", git = "https://github.com/teamofsilicons/silicon-accounts", rev = "595da90ad98bf89e1e59ab2104083524ed0bb684" }
+silicon-accounts-client = "0.10.0"
 axum = { version = "0.8.9", features = ["macros"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "time", "json", "macros", "migrate"] }
 tokio = { version = "1.53.1", features = ["full"] }

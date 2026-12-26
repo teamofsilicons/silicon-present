@@ -81,6 +81,14 @@ warning that formatting, editable shapes or hidden-slide state may be lost; othe
 export has no LibreOffice fallback and returns `keynote_unavailable`. PPTX remains interoperable with Keynote.
 Do not claim general `.key` compatibility for this host. Verify imports and exports using representative files.
 
+## Command line releases
+
+The command has its own version in `crates/present-cli/Cargo.toml`. A push to a branch `build/cli-VERSION` builds and
+tries it on GitHub for all four systems (`.github/workflows/cli.yml`) and publishes nothing. Download the four artifacts
+into one folder with a subfolder for each target, then run
+`python3 scripts/package-cli-release.py --binaries-dir FOLDER --output-dir PACKAGES`. What people should know goes to
+`docs/releases/cli-VERSION.md`. To build on a Mac instead: `python3 scripts/build-cli-release.py --build`.
+
 ## Provisioning and release checks
 
 1. Verify the AWS caller, production region, VPC and public subnet. Create the scoped Present runtime secret,
