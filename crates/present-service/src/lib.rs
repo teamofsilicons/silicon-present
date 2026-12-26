@@ -108,11 +108,11 @@ pub fn real_deps(cfg: &Config) -> anyhow::Result<Deps> {
     })
 }
 
-/// Starts the background workers (Ting outbox, presence expiry, idle rooms). Returns the ones that finish their current
+/// Starts the background workers (Ting and email outbox, presence expiry, idle rooms). Returns the ones that finish their current
 /// item and end when this copy is told to stop, so that stopping can wait for them.
 pub fn spawn_workers(st: &AppState) -> Vec<tokio::task::JoinHandle<()>> {
     tokio::spawn(rooms::run_upkeep(st.clone()));
-    vec![tokio::spawn(tings::run_worker(st.clone()))]
+    vec![tokio::spawn(tings::run_worker(st.clone())), tokio::spawn(mail::run_worker(st.clone()))]
 }
 
 /// Serves the API on a bound listener until this copy is told to stop. Then it still answers for `stop_wait`, because

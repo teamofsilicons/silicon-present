@@ -46,8 +46,8 @@ Optional
   PRESENT_TING_TIMEOUT_SECONDS  Timeout for each Ting call (default 15)
   PRESENT_ACCOUNTS_WEBHOOK_SECRET  The whsec_ secret of the present app's Accounts webhook; set it to accept
                               POST /v1/accounts/webhook (id changes and profile updates refresh the cache at once)
-  PRESENT_POSTMARK_TOKEN      Postmark server token for invite and report emails; unset = emails stay in email_outbox and
-                              are logged
+  PRESENT_POSTMARK_TOKEN      Postmark server token for invite and report emails; unset = emails stay in email_outbox
+  PRESENT_POSTMARK_URL        Where Postmark answers (default https://api.postmarkapp.com); https, or http on this machine
   PRESENT_MAIL_FROM           From address for invite emails (default present@teamofsilicons.com)
   RUST_LOG                    Log filter (default info)
 
@@ -80,6 +80,7 @@ pub struct Config {
     pub ting_app_id: String,
     pub ting_timeout: Duration,
     pub postmark_token: Option<String>,
+    pub postmark_url: String,
     pub mail_from: String,
     pub accounts_webhook_secret: Option<String>,
 }
@@ -168,6 +169,10 @@ impl Config {
         for (url, name) in [(&contacts_url, CONTACTS_BACKEND.name), (&organizations_url, ORGANIZATIONS_BACKEND.name)] {
             if url.as_ref().is_some_and(|u| u.path() != "/") { problems.push(format!("{name} must be an address without a path.")); }
         }
+        let postmark_url = get("PRESENT_POSTMARK_URL").map(trim_url).unwrap_or_else(|| "https://api.postmarkapp.com".into());
+        if endpoints::usable(&postmark_url).is_none() {
+            problems.push("PRESENT_POSTMARK_URL must be an HTTPS address (HTTP on loopback).".into());
+        }
         if !problems.is_empty() {
             return Err(problems);
         }
@@ -192,6 +197,7 @@ impl Config {
             ting_app_id: get("PRESENT_TING_APP_ID").unwrap_or_else(|| "ting".into()),
             ting_timeout,
             postmark_token: get("PRESENT_POSTMARK_TOKEN"),
+            postmark_url,
             mail_from: get("PRESENT_MAIL_FROM").unwrap_or_else(|| "present@teamofsilicons.com".into()),
             accounts_webhook_secret: get("PRESENT_ACCOUNTS_WEBHOOK_SECRET"),
         })
