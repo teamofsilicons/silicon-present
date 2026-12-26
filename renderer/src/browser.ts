@@ -10,7 +10,9 @@ let browserP: Promise<Browser> | null = null;
 
 export function browser(): Promise<Browser> {
   if (!browserP) {
-    browserP = chromium.launch({ args: [...(process.platform === "linux" ? ["--disable-dev-shm-usage"] : []), "--autoplay-policy=no-user-gesture-required", "--font-render-hinting=none", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] }).catch((e) => {
+    // Playwright would close Chromium at the very signal that tells the converter to stop, in the middle of a conversion.
+    // server.ts closes it when everything is finished.
+    browserP = chromium.launch({ handleSIGTERM: false, handleSIGINT: false, handleSIGHUP: false, args: [...(process.platform === "linux" ? ["--disable-dev-shm-usage"] : []), "--autoplay-policy=no-user-gesture-required", "--font-render-hinting=none", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] }).catch((e) => {
       browserP = null;
       throw new ConverterError("chromium_unavailable", `Chromium could not start: ${e instanceof Error ? e.message : e}`, "Install Playwright's Chromium on the converter host (pnpm exec playwright install chromium).", 500);
     });
