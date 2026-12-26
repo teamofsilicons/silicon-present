@@ -1,6 +1,6 @@
 # From a change to production. How it goes live, and what to do when it is stuck: DEPLOYS.md in
 # teamofsilicons/silicon-infrastructure.
-#   A pull request, or a push to next/pods: the Rust tests, and both images built and tested. No secret is used.
+#   A pull request: the Rust tests, and both images built and tested. No secret is used.
 #   A merge to main: the same, and then the images go live. That last part only happens while the variable SILICON_DEPLOYS
 #   is `on`, and only when every test passed.
 # A change of only the website, the command or a text tests nothing and deploys nothing.
@@ -9,7 +9,7 @@ name: Backend
 on:
   pull_request:
   push:
-    branches: [main, next/pods]
+    branches: [main]
 
 permissions: {}
 
@@ -29,12 +29,9 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  # The jobs below are skipped when nothing in the backend changed, and GitHub counts a skipped job as passed. With
-  # `paths:` above they would never start, and a pull request that needs them could not be merged.
+  # The jobs below are skipped when nothing in the backend changed, and GitHub counts a skipped job as passed.
   changes:
     name: What changed
-    # The push has tested next/pods already.
-    if: ${{ github.head_ref != 'next/pods' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
@@ -53,7 +50,7 @@ jobs:
         run: |
           backend=true
           # Everything counts, except what surely isn't part of the backend. When in doubt, it is tested.
-          if [ "$GITHUB_REF" != refs/heads/next/pods ] && changed=$(git diff --name-only "$BEFORE...HEAD") &&
+          if changed=$(git diff --name-only "$BEFORE...HEAD") &&
             ! grep -qvE '\.md$|^docs/.*\.html$|^(web|e2e|understanding|crates/present-cli)/' <<<"$changed"; then
             backend=false
           fi
@@ -97,6 +94,9 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
       - name: Backend tests
         run: cargo test -p present-service --locked --no-fail-fast 2>&1 | tee /tmp/log
+      - name: Formatting
+        if: ${{ !cancelled() }}
+        run: cargo fmt --all -- --check
       - name: Reconnecting in the website
         if: ${{ !cancelled() }}
         run: pnpm --filter @silicon-present/web exec tsx --test tests/reconnect-pause.test.ts tests/library-events.test.ts 2>&1 | tee -a /tmp/log
