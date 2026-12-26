@@ -40,8 +40,12 @@ async fn main() {
             started();
             present_service::migrate(&settings(config::database_url_from_env())).await
         }
+        ["move-data"] => {
+            started();
+            present_service::move_data::run(settings(config::MoveData::from_env())).await
+        }
         other => {
-            eprintln!("present-service knows `serve` (also without a command) and `migrate`, not `{}`. See `present-service --help`.", other.join(" "));
+            eprintln!("present-service knows `serve` (also without a command), `migrate` and `move-data`, not `{}`. See `present-service --help`.", other.join(" "));
             std::process::exit(2);
         }
     };

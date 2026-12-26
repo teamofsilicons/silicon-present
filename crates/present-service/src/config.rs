@@ -12,6 +12,9 @@ Silicon Present service.
 
   present-service [serve]     Run the service. It never changes the database's tables: run `migrate` first
   present-service migrate     Bring the database up to this version (needs only PRESENT_DATABASE_URL)
+  present-service move-data   Copy the files in PRESENT_DATA_DIR to PRESENT_FILES_BUCKET, then compare every one with
+                              the database. Changes neither the folder nor the database; can run again (needs only
+                              these two and PRESENT_DATABASE_URL)
 
 Configuration comes from the environment:
 
@@ -109,6 +112,23 @@ fn from_env(name: &str) -> Option<String> {
 /// The one setting `migrate` needs.
 pub fn database_url_from_env() -> Result<String, Vec<String>> {
     from_env(DATABASE_URL.0).ok_or_else(|| vec![missing(DATABASE_URL)])
+}
+
+/// What `move-data` needs.
+pub struct MoveData {
+    pub database_url: String,
+    pub from: PathBuf,
+    pub bucket: String,
+    pub endpoint: Option<String>,
+}
+
+impl MoveData {
+    pub fn from_env() -> Result<Self, Vec<String>> {
+        let needed = [DATABASE_URL, ("PRESENT_DATA_DIR", "the folder the files are in today"), ("PRESENT_FILES_BUCKET", "the bucket they are copied to")];
+        let problems: Vec<String> = needed.into_iter().filter(|(name, _)| from_env(name).is_none()).map(missing).collect();
+        let [Some(database_url), Some(from), Some(bucket)] = needed.map(|(name, _)| from_env(name)) else { return Err(problems) };
+        Ok(Self { database_url, from: from.into(), bucket, endpoint: from_env("PRESENT_FILES_ENDPOINT") })
+    }
 }
 
 impl Config {
