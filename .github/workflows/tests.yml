@@ -9,7 +9,7 @@ name: Tests
 #   gh workflow run tests.yml --ref <branch> -f part=rust -f tests='token session sign_in'
 # To run on every pull request and on main, add these two under `on:`
 #   pull_request:
-#   push: { branches: [main] }
+#   push: { branches: [staging] }
 on:
   workflow_dispatch:
     inputs:
