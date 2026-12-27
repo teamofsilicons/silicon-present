@@ -118,36 +118,36 @@ createServer(async (req, res) => {
   // Accounts. What only the app may ask needs the app's secret.
   if (path === "/.well-known/jwks.json") return say(200, { keys: [key] });
   if (path === "/.well-known/openid-configuration")
-    return say(200, { issuer: at, authorization_endpoint: `${at}/authorize`, token_endpoint: `${at}/v1/oauth/token`, jwks_uri: `${at}/.well-known/jwks.json` });
-  if (/^\/v1\/(oauth|proofs|accounts|apps\/present\/users)\//.test(path)) {
+    return say(200, { issuer: at, authorization_endpoint: `${at}/authorize`, token_endpoint: `${at}/oauth/token`, jwks_uri: `${at}/.well-known/jwks.json` });
+  if (/^\/(oauth|proofs|accounts|apps\/present\/users)\//.test(path)) {
     if (req.headers.authorization !== app) return no(401, "invalid_app_credentials");
-    if (path === "/v1/oauth/introspect") {
+    if (path === "/oauth/introspect") {
       const claims = claimsOf(new URLSearchParams(text).get("token"));
       return say(200, { active: true, token_type: "access_token", sub: claims.sub, client_id: claims.aud });
     }
-    if (path === "/v1/proofs/user-verification") return say(201, issue(body.receiving_app, body.scopes, claimsOf(body.subject_token).sub));
-    if (path === "/v1/proofs/app-verification") return say(201, issue(body.receiving_app, body.scopes));
-    if ((found = part("/v1/accounts/by-id/c:") || part("/v1/accounts/by-id/c%3A"))) found = uuid(found);
-    else if ((found = part("/v1/apps/present/users/"))) {
+    if (path === "/proofs/user-verification") return say(201, issue(body.receiving_app, body.scopes, claimsOf(body.subject_token).sub));
+    if (path === "/proofs/app-verification") return say(201, issue(body.receiving_app, body.scopes));
+    if ((found = part("/accounts/by-id/c:") || part("/accounts/by-id/c%3A"))) found = uuid(found);
+    else if ((found = part("/apps/present/users/"))) {
       const p = people.get(found);
       return p?.signedIn ? say(200, { user: { ...account(found), email: `${p.name}@example.test` } }) : no(404, "user_not_found");
-    } else found = part("/v1/accounts/");
+    } else found = part("/accounts/");
     return people.has(found) ? say(200, account(found)) : no(404, "account_not_found");
   }
 
   // Ting.
-  if (path === "/v1/apps/present/types") {
+  if (path === "/apps/present/types") {
     if (!proven(req, "Bearer", "ting", "types.manage")) return no(401, "invalid_proof");
     if (ting.types.includes(body.type)) return no(409, "type_exists");
     ting.types.push(body.type);
     return say(201, {});
   }
-  if (path === "/v1/subscriptions") {
+  if (path === "/subscriptions") {
     if (proven(req, "Bearer", "ting", "subscriptions.register")?.uuid !== body.for) return no(401, "invalid_proof");
     ting.subscribed.add(body.for);
     return say(201, {});
   }
-  if (path === "/v1/tings") {
+  if (path === "/tings") {
     if (!proven(req, "Bearer", "ting", "tings.send")) return no(401, "invalid_proof");
     if (!ting.types.includes(body.type)) return no(404, "type_not_found");
     if (body.session_id ? !ting.receivers.has(body.session_id) : !ting.subscribed.has(body.for)) return no(403, body.session_id ? "session_gone" : "subscription_required");
@@ -161,7 +161,7 @@ createServer(async (req, res) => {
   }
 
   // Organizations: asked with the person's own sign-in.
-  if (path.startsWith("/v1/integrations/present/")) {
+  if (path.startsWith("/integrations/present/")) {
     const id = claimsOf(req.headers.authorization.split(" ")[1]).sub;
     const member = people.get(id)?.name.startsWith("acme.");
     if (path.endsWith("/present/me"))
@@ -169,7 +169,7 @@ createServer(async (req, res) => {
         account_uuid: id, organizations: member ? [{ id: "acme", name: "Acme" }] : [], groups: member ? ["organization:acme", "team:design"] : [],
         share_targets: member ? [{ type: "team", id: "design", name: "Design", org_id: "acme" }] : [],
       });
-    const [org, action] = part("/v1/integrations/present/orgs/", req.method).split("/");
+    const [org, action] = part("/integrations/present/orgs/", req.method).split("/");
     if (org !== "acme") return no(404, "organization_not_found");
     if (!member) return no(403, "not_a_member");
     if (!action) return say(200, { id: "acme", name: "Acme" });
@@ -179,25 +179,25 @@ createServer(async (req, res) => {
   }
 
   // Contacts: asked with a proof of who the person is.
-  if (/^\/v1\/(me|lookup|relationships|contacts|photos)(\/|$)/.test(path)) {
+  if (/^\/(me|lookup|relationships|contacts|photos)(\/|$)/.test(path)) {
     const who = proven(req, "Proof", "silicon-contacts", req.method === "GET" ? "contacts.read" : "contacts.write")?.uuid;
     if (!who) return no(403, "invalid_proof");
     if (!books.has(who)) books.set(who, new Map());
     const book = books.get(who);
-    if (path === "/v1/me") return say(200, account(who));
-    if (path === "/v1/relationships") return say(200, { items: [] });
-    if (path === "/v1/lookup") {
+    if (path === "/me") return say(200, account(who));
+    if (path === "/relationships") return say(200, { items: [] });
+    if (path === "/lookup") {
       const id = url.searchParams.get("q").replace(/^c:(.*)$/, (_, name) => uuid(name));
       return people.has(id) ? say(200, account(id)) : no(404, "account_not_found");
     }
-    if (path === "/v1/contacts" && req.method === "GET") return say(200, { items: [...book.values()], total: book.size });
-    if (path === "/v1/contacts") {
+    if (path === "/contacts" && req.method === "GET") return say(200, { items: [...book.values()], total: book.size });
+    if (path === "/contacts") {
       const { id, name, trust } = body;
       book.set(id, { uuid: id, name, trust, blocked: false, photo_id: uuid("photo"), account: account(id) });
       return say(200, book.get(id));
     }
-    if (path === `/v1/photos/${uuid("photo")}`) return res.writeHead(200, { "content-type": "image/png" }).end(png);
-    found = part("/v1/contacts/", req.method);
+    if (path === `/photos/${uuid("photo")}`) return res.writeHead(200, { "content-type": "image/png" }).end(png);
+    found = part("/contacts/", req.method);
     if (!book.has(found)) return no(404, "contact_not_found");
     found = book.get(found);
     if (req.method === "DELETE") book.delete(found.uuid);

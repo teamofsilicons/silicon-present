@@ -37,7 +37,7 @@ async fn migrating_the_live_versions_database_keeps_every_row() {
     assert_eq!(status, 200, "{r}");
     s.share("decks", &deck, &ada, "c:bob", "editor").await;
     s.share("decks", &deck, &ada, "guest@example.com", "viewer").await;
-    let (status, r) = s.post("/v1/folders", &ada, json!({ "name": "Folder" })).await;
+    let (status, r) = s.post("/folders", &ada, json!({ "name": "Folder" })).await;
     assert_eq!(status, 201, "{r}");
     let before = s.content(&deck, &ada).await;
     // Nothing works on this database any more, and it is taken back to what the live version has.
@@ -66,11 +66,11 @@ async fn migrating_the_live_versions_database_keeps_every_row() {
 
     // The new version shows the old deck, and it can be edited.
     let new = s.another_copy().await;
-    let content = format!("{}/v1/decks/{deck}/content", new.url);
+    let content = format!("{}/decks/{deck}/content", new.url);
     let read = || async { s.http.get(&content).bearer_auth(&ada.token).send().await.unwrap().json::<Value>().await.unwrap() };
     assert_eq!(read().await, before);
     let edit = json!({ "ops": [{ "op": "add_slide", "slide": { "id": "s_after" } }] });
-    let r = s.http.post(format!("{}/v1/decks/{deck}/edits", new.url)).bearer_auth(&ada.token).json(&edit).send().await.unwrap();
+    let r = s.http.post(format!("{}/decks/{deck}/edits", new.url)).bearer_auth(&ada.token).json(&edit).send().await.unwrap();
     assert_eq!(r.status(), 200, "{}", r.text().await.unwrap());
     assert_eq!(read().await["version"], before["version"].as_i64().unwrap() + 1);
     // An email that waited is not sent now: the old version may have sent it.

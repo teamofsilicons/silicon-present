@@ -78,7 +78,7 @@ async fn scoped_proofs_registration_attribution_receipts_and_retries() {
     let (proofs, registered, requests) = (issued.clone(), types.clone(), sends.clone());
     let router = Router::new()
         .route(
-            "/v1/proofs/app-verification",
+            "/proofs/app-verification",
             post(move |Json(body): Json<Value>| {
                 let proofs = proofs.clone();
                 async move {
@@ -92,7 +92,7 @@ async fn scoped_proofs_registration_attribution_receipts_and_retries() {
             }),
         )
         .route(
-            "/v1/apps/present/types",
+            "/apps/present/types",
             post(move |headers: HeaderMap, Json(body): Json<Value>| {
                 let registered = registered.clone();
                 async move {
@@ -106,7 +106,7 @@ async fn scoped_proofs_registration_attribution_receipts_and_retries() {
             }),
         )
         .route(
-            "/v1/tings",
+            "/tings",
             post(move |headers: HeaderMap, Json(body): Json<Value>| {
                 let requests = requests.clone();
                 async move {

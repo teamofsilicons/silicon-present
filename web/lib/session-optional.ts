@@ -5,7 +5,7 @@
  *   import { getOptionalSession, optionalApiFetch } from "@/lib/session-optional";
  *
  *   const session = await getOptionalSession();                // PublicSession | null (no redirect)
- *   const { data, error, signedIn } = await optionalApiFetch<unknown>(`/v1/decks/${id}`);
+ *   const { data, error, signedIn } = await optionalApiFetch<unknown>(`/decks/${id}`);
  *   if (error?.status === 401 || error?.status === 403 && !signedIn) redirect(signInHref(`/decks/${id}`));
  *
  * How the rest fits together:

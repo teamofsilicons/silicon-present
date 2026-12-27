@@ -51,7 +51,7 @@ fn kind_of(plural: &str) -> ApiResult<&'static str> {
     match plural {
         "decks" => Ok("deck"),
         "folders" => Ok("folder"),
-        _ => Err(ApiError::not_found("not_found", "There is no such endpoint.", "Use /v1/decks/{id}/… or /v1/folders/{id}/….")),
+        _ => Err(ApiError::not_found("not_found", "There is no such endpoint.", "Use /decks/{id}/… or /folders/{id}/….")),
     }
 }
 
@@ -153,7 +153,7 @@ pub async fn invite(State(st): State<AppState>, caller: Caller, Path((plural, id
                 return Err(ApiError::not_found(
                     "account_not_found",
                     format!("There is no Carbon or Silicon `{to}` on Silicon Accounts."),
-                    "Check the c:id or si:id (GET /v1/accounts/resolve?q=…), or invite them by email.",
+                    "Check the c:id or si:id (GET /accounts/resolve?q=…), or invite them by email.",
                 ));
             }
         }
@@ -413,7 +413,7 @@ pub async fn start_transfer(State(st): State<AppState>, caller: Caller, Path((pl
         return Err(ApiError::conflict(
             "transfer_pending",
             format!("This {kind} already has a transfer waiting to be accepted."),
-            "Cancel it first (POST /v1/transfers/{id}/cancel), then start a new one.",
+            "Cancel it first (POST /transfers/{id}/cancel), then start a new one.",
         ));
     };
     crate::tings::enqueue_in(&mut tx,&st,"present.transferChanged",to_uuid,Some(me),&format!("present.transferChanged:{tid}:pending"),
@@ -454,7 +454,7 @@ pub async fn decide_transfer(State(st): State<AppState>, caller: Caller, Path((t
         .fetch_optional(&st.pool)
         .await?
         .filter(|t| t.from_account == me || t.to_account == me)
-        .ok_or_else(|| ApiError::not_found("transfer_not_found", format!("There is no transfer `{tid}` to or from you."), "List yours with GET /v1/transfers."))?;
+        .ok_or_else(|| ApiError::not_found("transfer_not_found", format!("There is no transfer `{tid}` to or from you."), "List yours with GET /transfers."))?;
     if t.state != "pending" {
         return Err(ApiError::conflict("transfer_decided", format!("Transfer `{tid}` was already {}.", t.state), "Start a new transfer if one is still needed."));
     }

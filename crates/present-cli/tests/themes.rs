@@ -55,13 +55,13 @@ async fn saved_themes_list_apply_save_rename_and_delete() {
     let server = MockServer::start().await;
     let mut deck_theme = brand();
     deck_theme["customFonts"] = json!([{ "family": "Brand Sans", "src": "asset:as7Hq2mP9xRt" }]);
-    Mock::given(method("GET")).and(path("/v1/themes")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "themes": [brand()] }))).mount(&server).await;
-    Mock::given(method("GET")).and(path(format!("/v1/decks/{DECK}/content"))).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "theme": { "name": "Paper" }, "slides": [] }))).mount(&server).await;
-    Mock::given(method("POST")).and(path("/v1/themes/th7Hq2mP9xRt/use")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "theme": deck_theme, "deck": DECK }))).mount(&server).await;
-    Mock::given(method("POST")).and(path(format!("/v1/decks/{DECK}/edits"))).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "version": 3 }))).mount(&server).await;
-    Mock::given(method("POST")).and(path("/v1/themes")).respond_with(ResponseTemplate::new(201).set_body_json(json!({ "id": "th2", "name": "Launch" }))).mount(&server).await;
-    Mock::given(method("PATCH")).and(path("/v1/themes/th7Hq2mP9xRt")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": "th7Hq2mP9xRt", "name": "Brand 2" }))).mount(&server).await;
-    Mock::given(method("DELETE")).and(path("/v1/themes/th7Hq2mP9xRt")).respond_with(ResponseTemplate::new(204)).mount(&server).await;
+    Mock::given(method("GET")).and(path("/themes")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "themes": [brand()] }))).mount(&server).await;
+    Mock::given(method("GET")).and(path(format!("/decks/{DECK}/content"))).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "theme": { "name": "Paper" }, "slides": [] }))).mount(&server).await;
+    Mock::given(method("POST")).and(path("/themes/th7Hq2mP9xRt/use")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "theme": deck_theme, "deck": DECK }))).mount(&server).await;
+    Mock::given(method("POST")).and(path(format!("/decks/{DECK}/edits"))).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "version": 3 }))).mount(&server).await;
+    Mock::given(method("POST")).and(path("/themes")).respond_with(ResponseTemplate::new(201).set_body_json(json!({ "id": "th2", "name": "Launch" }))).mount(&server).await;
+    Mock::given(method("PATCH")).and(path("/themes/th7Hq2mP9xRt")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": "th7Hq2mP9xRt", "name": "Brand 2" }))).mount(&server).await;
+    Mock::given(method("DELETE")).and(path("/themes/th7Hq2mP9xRt")).respond_with(ResponseTemplate::new(204)).mount(&server).await;
     let home = signed_in(&server).await;
 
     // The list has the seven built-in themes and yours.
@@ -73,8 +73,8 @@ async fn saved_themes_list_apply_save_rename_and_delete() {
     // A saved theme by name (any case): the service copies its fonts, the CLI sets the returned theme.
     let (ok, _) = cli(home.path(), &["theme", DECK, "brand", "--color", "muted=#777777"]).await;
     assert!(ok);
-    assert_eq!(bodies(&server, "POST", "/v1/themes/th7Hq2mP9xRt/use").await, vec![json!({ "deck": DECK })]);
-    let edits = bodies(&server, "POST", &format!("/v1/decks/{DECK}/edits")).await;
+    assert_eq!(bodies(&server, "POST", "/themes/th7Hq2mP9xRt/use").await, vec![json!({ "deck": DECK })]);
+    let edits = bodies(&server, "POST", &format!("/decks/{DECK}/edits")).await;
     let theme = &edits[0]["ops"][0]["set"]["theme"];
     assert_eq!(theme["name"], "Brand");
     assert_eq!(theme["customFonts"][0]["src"], "asset:as7Hq2mP9xRt");
@@ -90,12 +90,12 @@ async fn saved_themes_list_apply_save_rename_and_delete() {
     let (ok, saved) = cli(home.path(), &["theme", DECK, "--save", "Launch"]).await;
     assert!(ok);
     assert_eq!(saved["name"], "Launch");
-    assert_eq!(bodies(&server, "POST", "/v1/themes").await, vec![json!({ "deck": DECK, "name": "Launch" })]);
-    assert_eq!(bodies(&server, "POST", &format!("/v1/decks/{DECK}/edits")).await.len(), 1);
+    assert_eq!(bodies(&server, "POST", "/themes").await, vec![json!({ "deck": DECK, "name": "Launch" })]);
+    assert_eq!(bodies(&server, "POST", &format!("/decks/{DECK}/edits")).await.len(), 1);
 
     let (ok, _) = cli(home.path(), &["theme", "--rename", "Brand", "--to", "Brand 2"]).await;
     assert!(ok);
-    assert_eq!(bodies(&server, "PATCH", "/v1/themes/th7Hq2mP9xRt").await, vec![json!({ "name": "Brand 2" })]);
+    assert_eq!(bodies(&server, "PATCH", "/themes/th7Hq2mP9xRt").await, vec![json!({ "name": "Brand 2" })]);
     let (ok, deleted) = cli(home.path(), &["theme", "--delete", "th7Hq2mP9xRt"]).await;
     assert!(ok);
     assert_eq!(deleted["deleted"], "th7Hq2mP9xRt");

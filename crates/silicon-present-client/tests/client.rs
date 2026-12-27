@@ -23,14 +23,14 @@ fn deck(id: &str, title: &str) -> Value {
 async fn decks_are_listed_created_and_read_with_the_token() {
     let (server, c) = setup().await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks"))
+        .and(path("/decks"))
         .and(query_param("scope", "shared"))
         .and(header("authorization", "Bearer tok"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "decks": [deck("dk7Hq2mP9xRt", "Q4")] })))
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/v1/decks"))
+        .and(path("/decks"))
         .and(body_json(json!({ "title": "New", "from": { "deck": "dk7Hq2mP9xRt", "version": 2 } })))
         .respond_with(ResponseTemplate::new(201).set_body_json(deck("dkNEWdeck123", "New")))
         .mount(&server)
@@ -55,7 +55,7 @@ async fn decks_are_listed_created_and_read_with_the_token() {
 async fn errors_carry_code_message_hint_and_request_id() {
     let (server, c) = setup().await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/missingdeck1"))
+        .and(path("/decks/missingdeck1"))
         .respond_with(
             ResponseTemplate::new(404)
                 .insert_header("x-request-id", "req-9")
@@ -82,14 +82,14 @@ async fn unreachable_service_is_a_transport_error_with_a_hint() {
 async fn content_comes_as_json_or_text() {
     let (server, c) = setup().await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/content"))
+        .and(path("/decks/dk7Hq2mP9xRt/content"))
         .and(query_param("format", "json"))
         .and(query_param("version", "2"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": "dk7Hq2mP9xRt", "version": 2, "slides": [] })))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/content"))
+        .and(path("/decks/dk7Hq2mP9xRt/content"))
         .and(query_param("format", "text"))
         .and(query_param("comments", "false"))
         .respond_with(ResponseTemplate::new(200).insert_header("content-type", "text/plain; charset=utf-8").set_body_string("Slide 1\n"))
@@ -103,7 +103,7 @@ async fn content_comes_as_json_or_text() {
 async fn edits_send_ops_with_base_and_read_the_outcome() {
     let (server, c) = setup().await;
     Mock::given(method("POST"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/edits"))
+        .and(path("/decks/dk7Hq2mP9xRt/edits"))
         .and(body_json(json!({ "base": 4, "summary": "Fix", "ops": [
             { "op": "update_slide", "slide": "s_aaaaaa", "set": { "skipped": true } },
             { "op": "delete_element", "slide": "s_aaaaaa", "element": "e_bbbbbb" }
@@ -132,7 +132,7 @@ async fn retryable_edits_send_the_supplied_key_with_the_exact_body() {
     let (server, c) = setup().await;
     let request = EditRequest::new(vec![Op::DeleteSlide { slide: "s_aaaaaa".into() }]).on(4);
     Mock::given(method("POST"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/edits"))
+        .and(path("/decks/dk7Hq2mP9xRt/edits"))
         .and(header("idempotency-key", "push:stable"))
         .and(body_json(serde_json::to_value(&request).unwrap()))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"version":5,"changed":true})))
@@ -146,12 +146,12 @@ async fn retryable_edits_send_the_supplied_key_with_the_exact_body() {
 async fn uploads_send_raw_bytes_with_type_and_name() {
     let (server, c) = setup().await;
     Mock::given(method("POST"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/assets"))
+        .and(path("/decks/dk7Hq2mP9xRt/assets"))
         .and(header("content-type", "image/png"))
         .and(header("x-filename", "my%20photo.png"))
         .respond_with(|req: &Request| {
             assert_eq!(req.body, b"\x89PNG");
-            ResponseTemplate::new(201).set_body_json(json!({ "id": "as1234567890", "url": "/v1/assets/as1234567890", "contentType": "image/png", "size": 4 }))
+            ResponseTemplate::new(201).set_body_json(json!({ "id": "as1234567890", "url": "/assets/as1234567890", "contentType": "image/png", "size": 4 }))
         })
         .mount(&server)
         .await;
@@ -164,7 +164,7 @@ async fn uploads_send_raw_bytes_with_type_and_name() {
 async fn exports_and_renders_download_files() {
     let (server, c) = setup().await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/export"))
+        .and(path("/decks/dk7Hq2mP9xRt/export"))
         .and(query_param("format", "pdf"))
         .and(query_param("version", "3"))
         .respond_with(
@@ -176,7 +176,7 @@ async fn exports_and_renders_download_files() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/slides/s_aaaaaa/render"))
+        .and(path("/decks/dk7Hq2mP9xRt/slides/s_aaaaaa/render"))
         .and(query_param("format", "png"))
         .and(query_param("width", "960"))
         .and(query_param("at", "3000"))
@@ -197,7 +197,7 @@ async fn exports_and_renders_download_files() {
 async fn comments_send_anchors_exactly() {
     let (server, c) = setup().await;
     Mock::given(method("POST"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/threads"))
+        .and(path("/decks/dk7Hq2mP9xRt/threads"))
         .and(body_json(json!({ "body": "@si:designer simpler", "anchor": {
             "kind": "area", "slide": "s_aaaaaa", "x": 100.0, "y": 100.0, "w": 600.0, "h": 400.0, "element": "e_cccccc", "ex": 0.0, "ey": 0.0, "ew": 1.0, "eh": 1.0
         }})))
@@ -208,12 +208,12 @@ async fn comments_send_anchors_exactly() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/v1/comments/cm1234567890/reactions/%F0%9F%91%8D"))
+        .and(path("/comments/cm1234567890/reactions/%F0%9F%91%8D"))
         .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/threads"))
+        .and(path("/decks/dk7Hq2mP9xRt/threads"))
         .and(query_param("state", "all"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "threads": [{ "id": "th1234567890", "state": "resolved", "snapshot": { "label": "Chart" },
             "comments": [{ "id": "cm0000000001", "body": null, "deleted": true, "author": null, "reactions": [] }] }] })))
@@ -245,7 +245,7 @@ async fn comments_send_anchors_exactly() {
 async fn sharing_public_and_transfers() {
     let (server, c) = setup().await;
     Mock::given(method("POST"))
-        .and(path("/v1/folders/fd1234567890/access"))
+        .and(path("/folders/fd1234567890/access"))
         .and(body_json(json!({ "to": "ada@example.test", "role": "viewer" })))
         .respond_with(ResponseTemplate::new(201).set_body_json(json!({
             "member": "email:ada@example.test", "account": null, "email": "ada@example.test", "pending": true, "role": "viewer", "via": null
@@ -253,7 +253,7 @@ async fn sharing_public_and_transfers() {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/access"))
+        .and(path("/decks/dk7Hq2mP9xRt/access"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "owner": { "uuid": "u1", "id": "si:writer", "kind": "silicon" }, "publicMode": "view", "role": "owner",
             "members": [{ "member": "u2", "account": { "uuid": "u2", "id": "c:ada", "kind": "carbon" }, "role": "editor", "via": { "kind": "folder", "id": "fd1", "name": "Clients" } }]
@@ -261,13 +261,13 @@ async fn sharing_public_and_transfers() {
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/public"))
+        .and(path("/decks/dk7Hq2mP9xRt/public"))
         .and(body_json(json!({ "mode": "comment" })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "publicMode": "comment", "link": "x" })))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/v1/transfers"))
+        .and(path("/transfers"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "incoming": [{ "id": "tr1234567890", "resource": { "kind": "deck", "id": "dk7Hq2mP9xRt", "name": "Q4" }, "state": "pending" }],
             "outgoing": []
@@ -289,7 +289,7 @@ async fn sharing_public_and_transfers() {
 async fn versions_restore_and_undo() {
     let (server, c) = setup().await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/versions"))
+        .and(path("/decks/dk7Hq2mP9xRt/versions"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "versions": [{ "version": 9, "from": 7, "author": { "uuid": "u", "id": "si:writer", "kind": "silicon" }, "summary": "si:writer changed slide 2", "change": "changed slide 2", "name": "Sent" }],
             "events": [{ "id": 1, "kind": "deck.renamed" }]
@@ -297,19 +297,19 @@ async fn versions_restore_and_undo() {
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/restore"))
+        .and(path("/decks/dk7Hq2mP9xRt/restore"))
         .and(body_json(json!({ "version": 3, "slide": "s_aaaaaa" })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "version": 10 })))
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/undo-account"))
+        .and(path("/decks/dk7Hq2mP9xRt/undo-account"))
         .and(body_json(json!({ "account": "si:intern", "since": 5 })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "version": 11 })))
         .mount(&server)
         .await;
     Mock::given(method("POST"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/versions/9/name"))
+        .and(path("/decks/dk7Hq2mP9xRt/versions/9/name"))
         .and(body_partial_json(json!({ "name": "Sent" })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "version": 9, "name": "Sent" })))
         .mount(&server)
@@ -325,18 +325,18 @@ async fn versions_restore_and_undo() {
 async fn presentations_start_move_and_stream() {
     let (server, c) = setup().await;
     Mock::given(method("POST"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/presentations"))
+        .and(path("/decks/dk7Hq2mP9xRt/presentations"))
         .respond_with(ResponseTemplate::new(201).set_body_json(json!({ "id": "pr1234567890", "followUrl": "http://x/p/pr1234567890", "slide": "s_aaaaaa", "step": 0, "deck": "dk7Hq2mP9xRt" })))
         .mount(&server)
         .await;
     Mock::given(method("PUT"))
-        .and(path("/v1/presentations/pr1234567890"))
+        .and(path("/presentations/pr1234567890"))
         .and(body_json(json!({ "slide": "s_bbbbbb", "step": 1 })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": "pr1234567890", "slide": "s_bbbbbb", "step": 1 })))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/v1/presentations/pr1234567890/live"))
+        .and(path("/presentations/pr1234567890/live"))
         .respond_with(
             ResponseTemplate::new(200)
                 .insert_header("content-type", "text/event-stream")
@@ -360,7 +360,7 @@ async fn presentations_start_move_and_stream() {
 async fn the_live_stream_sends_the_session_and_parses_events() {
     let (server, c) = setup().await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt/live"))
+        .and(path("/decks/dk7Hq2mP9xRt/live"))
         .and(query_param("session", "cli-1"))
         .respond_with(ResponseTemplate::new(200).insert_header("content-type", "text/event-stream").set_body_string(
             "event: sync\ndata: {\"update\":\"AAA=\",\"sv\":\"AA==\",\"version\":3}\n\nevent: update\ndata: {\"version\":4,\"author\":{\"id\":\"c:ada\"},\"touched\":[\"s_aaaaaa\"]}\n\n",
@@ -378,7 +378,7 @@ async fn the_live_stream_sends_the_session_and_parses_events() {
 async fn public_decks_are_read_without_a_token() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path("/v1/decks/dk7Hq2mP9xRt"))
+        .and(path("/decks/dk7Hq2mP9xRt"))
         .respond_with(|req: &Request| {
             assert!(!req.headers.contains_key("authorization"));
             ResponseTemplate::new(200).set_body_json(deck("dk7Hq2mP9xRt", "Public"))

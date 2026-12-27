@@ -7,7 +7,7 @@ mode, thumbnails, the converter's screenshots/PDF and HTML export all use it, so
 import { renderSlideHtml, renderSlideDocument, renderDeckHtml, slideCss, fontCss, scaleToFit, slideSteps, transitionCss } from "@silicon-present/render";
 
 renderSlideHtml(deck, slideId, {
-  assetUrl: (id) => `/api/v1/assets/${id}`, // default
+  assetUrl: (id) => `/api/assets/${id}`, // default
   step: "all" | 0 | 1 | ...,   // click-step to show; "all" (default) = final state
   animate: false,              // true: play the shown step's animations (present mode)
   html: "live" | "static",     // HTML elements as sandboxed iframes, or a cheap placeholder (thumbnails)

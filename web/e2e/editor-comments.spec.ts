@@ -37,7 +37,7 @@ test("comments on every kind of anchor, live, with mentions, replies, reactions 
   const ada = await signedIn(browser, "carbon");
   const bo = await signedIn(browser, "friend");
   const deck = await createDeck(ada.context, "Review me");
-  const first = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+  const first = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
   await edit(ada.context, deck, [
     {
       op: "add_slide",
@@ -136,7 +136,7 @@ test("comments on every kind of anchor, live, with mentions, replies, reactions 
   // Every anchor kind reached the service, and each page shows the other's threads live.
   let threads: Array<{ id: string; anchor: { kind: string; element?: string; ex?: number }; comments: Array<{ id: string; body: string }> }> = [];
   await eventually(async () => {
-    threads = (await call<{ threads: typeof threads }>(ada.context, "GET", `/v1/decks/${deck}/threads?state=all`)).body.threads;
+    threads = (await call<{ threads: typeof threads }>(ada.context, "GET", `/decks/${deck}/threads?state=all`)).body.threads;
     expect(threads.map(x => x.anchor.kind).sort()).toEqual(["area", "deck", "element", "point", "slide", "text"]);
   });
   expect(threads.find(x => x.anchor.kind === "area")!.anchor).toMatchObject({ element: "e_cmchrt" });
@@ -169,7 +169,7 @@ test("comments on every kind of anchor, live, with mentions, replies, reactions 
   await list.getByRole("button", { name: "Save" }).click();
   await expect(list.getByText("North and South, mostly")).toBeVisible();
   await eventually(async () => {
-    const all = (await call<{ threads: Array<{ comments: Array<{ body: string; editedAt: string | null }> }> }>(bo.context, "GET", `/v1/decks/${deck}/threads?state=all`)).body.threads;
+    const all = (await call<{ threads: Array<{ comments: Array<{ body: string; editedAt: string | null }> }> }>(bo.context, "GET", `/decks/${deck}/threads?state=all`)).body.threads;
     expect(all.flatMap(x => x.comments).find(c => c.body === "North and South, mostly")?.editedAt).toBeTruthy();
   });
   await list.getByRole("button", { name: "Resolve thread" }).click();
@@ -223,9 +223,9 @@ test("a viewer can't edit or comment; a signed-out visitor is asked to sign in",
   await expect(bo.page.getByTestId("text-editor")).toHaveCount(0);
   await bo.page.keyboard.press("Delete");
   // The service refuses a viewer's comment and edit too.
-  const comment = await call(bo.context, "POST", `/v1/decks/${deck}/threads`, { anchor: { kind: "deck" }, body: "sneaky" }, [403]);
+  const comment = await call(bo.context, "POST", `/decks/${deck}/threads`, { anchor: { kind: "deck" }, body: "sneaky" }, [403]);
   expect(comment.status).toBe(403);
-  const update = await call(bo.context, "POST", `/v1/decks/${deck}/updates`, { update: "AAA=" }, [403]);
+  const update = await call(bo.context, "POST", `/decks/${deck}/updates`, { update: "AAA=" }, [403]);
   expect(update.status).toBe(403);
 
   // Public with comments on: a signed-out visitor can choose Comment, which asks them to sign in.
@@ -249,9 +249,9 @@ test("a viewer can't edit or comment; a signed-out visitor is asked to sign in",
 test("a ting's link opens the deck at the thread", async ({ browser }) => {
   const ada = await signedIn(browser, "carbon");
   const deck = await createDeck(ada.context, "Linked thread");
-  const first = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+  const first = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
   await edit(ada.context, deck, [{ op: "add_slide", after: first, slide: { id: "s_link02", layout: "blank", elements: [] } }]);
-  const created = await call<{ id: string }>(ada.context, "POST", `/v1/decks/${deck}/threads`, { anchor: { kind: "point", slide: "s_link02", x: 300, y: 300 }, body: "Look at this one" });
+  const created = await call<{ id: string }>(ada.context, "POST", `/decks/${deck}/threads`, { anchor: { kind: "point", slide: "s_link02", x: 300, y: 300 }, body: "Look at this one" });
   await ada.page.goto(`/decks/${deck}?thread=${created.body.id}`);
   await ada.page.getByTestId("slide-canvas").waitFor();
   await expect(ada.page.getByTestId("slide-canvas")).toHaveAttribute("data-slide-id", "s_link02");

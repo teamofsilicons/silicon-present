@@ -49,7 +49,7 @@ Every setting:
 | `SILICON_TING_BACKEND_URL` | no | Silicon Ting; without it tings stay in `ting_outbox` as `ting_not_configured` |
 | `PRESENT_TING_APP_ID` | no (`ting`) | Ting's app id (receiving app of the proofs) |
 | `PRESENT_TING_TIMEOUT_SECONDS` | no (15) | Timeout per Ting call |
-| `PRESENT_ACCOUNTS_WEBHOOK_SECRET` | no | The present app's Accounts webhook secret; enables `POST /v1/accounts/webhook` (id changes, profile updates) |
+| `PRESENT_ACCOUNTS_WEBHOOK_SECRET` | no | The present app's Accounts webhook secret; enables `POST /accounts/webhook` (id changes, profile updates) |
 | `PRESENT_POSTMARK_TOKEN`, `PRESENT_MAIL_FROM` | no | Invite and report emails; without a token they stay in `email_outbox` |
 | `PRESENT_POSTMARK_URL` | no (Postmark's) | Where Postmark answers |
 | `RUST_LOG` | no (`info`) | Log filter |
@@ -77,7 +77,7 @@ subscription; tests read them at `GET /_tings` and `GET /_subscriptions`. See it
 
 The service uses `silicon-ting-client` 0.4 for ephemeral receivers. Account notifications
 use two-part names, registered payload schemas and verified `from` attribution.
-`GET /v1/library/events` supplies authenticated, content-free refresh hints through
+`GET /library/events` supplies authenticated, content-free refresh hints through
 server-bound Ting sessions; clients reconcile on `ready` and periodically.
 
 Migration 0006 preserves unsent legacy notifications as failed rows rather than

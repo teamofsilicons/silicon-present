@@ -53,7 +53,7 @@ if (!sil) {
   writeFileSync(cachePath, JSON.stringify(cache, null, 2), { mode: 0o600 });
 }
 const siliconTokens = await accounts.siliconLogin(siliconId, sil.stk, 'present service tests');
-const sltRes = await fetch(`${accounts.url}/v1/me/short-lived-tokens`, {
+const sltRes = await fetch(`${accounts.url}/me/short-lived-tokens`, {
   method: 'POST',
   headers: { authorization: `Bearer ${siliconTokens.access_token}`, 'content-type': 'application/json' },
   body: JSON.stringify({ app_id: 'present' }),

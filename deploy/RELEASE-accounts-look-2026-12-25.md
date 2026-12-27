@@ -2,7 +2,7 @@
 
 The landing page, sign-in, workspace, editor, present mode and social image use Silicon UI's components and tokens with the Allo typeface, as Silicon Accounts does (`web/DESIGN.md`). The vendored Arc components, their squircle and theme code, and BDO Grotesk are gone.
 
-Deck cards load the first slide only (`GET /api/v1/decks/{id}/preview` on the site) instead of the whole deck. Links prefetch on hover or focus, listings the server just rendered are not fetched again, the slide renderer and Share dialog load after the page is ready, and each page gets close to only its own CSS (`cssChunking: "graph"`).
+Deck cards load the first slide only (`GET /api/decks/{id}/preview` on the site) instead of the whole deck. Links prefetch on hover or focus, listings the server just rendered are not fetched again, the slide renderer and Share dialog load after the page is ready, and each page gets close to only its own CSS (`cssChunking: "graph"`).
 
 A 401 from Organizations is now a 403 from Present, so it no longer ends the caller's Present session. A failed organization lookup is a quiet line in the Share dialog.
 

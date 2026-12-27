@@ -20,7 +20,7 @@ async fn exports_renders_and_imports_through_the_real_converter() {
     let id = s.deck(&ada, "Converter check").await;
     // A real PNG asset (1×1) on the slide, plus text, a chart, a table and an HTML element.
     let png = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==").unwrap();
-    let r = s.http.post(format!("{}/v1/decks/{id}/assets", s.url)).bearer_auth(&ada.token).header("Content-Type", "image/png").header("X-Filename", "dot.png").body(png).send().await.unwrap();
+    let r = s.http.post(format!("{}/decks/{id}/assets", s.url)).bearer_auth(&ada.token).header("Content-Type", "image/png").header("X-Filename", "dot.png").body(png).send().await.unwrap();
     assert_eq!(r.status().as_u16(), 201);
     let asset: Value = r.json().await.unwrap();
     let c = s.content(&id, &ada).await;
@@ -36,12 +36,12 @@ async fn exports_renders_and_imports_through_the_real_converter() {
     ])).await;
     assert_eq!(st, 200, "{r}");
     let get = |path: String| s.http.get(format!("{}{path}", s.url)).bearer_auth(&ada.token).send();
-    let r = get(format!("/v1/decks/{id}/slides/{slide}/render?width=640")).await.unwrap();
+    let r = get(format!("/decks/{id}/slides/{slide}/render?width=640")).await.unwrap();
     assert_eq!(r.status().as_u16(), 200, "{}", r.text().await.unwrap_or_default());
     let img = r.bytes().await.unwrap();
     assert_eq!(&img[..4], &[0x89, b'P', b'N', b'G']);
     for (format, magic) in [("pdf", b"%PDF".to_vec()), ("pptx", b"PK".to_vec()), ("txt", Vec::new())] {
-        let r = get(format!("/v1/decks/{id}/export?format={format}")).await.unwrap();
+        let r = get(format!("/decks/{id}/export?format={format}")).await.unwrap();
         let status = r.status().as_u16();
         let body = r.bytes().await.unwrap();
         assert_eq!(status, 200, "{format}: {}", String::from_utf8_lossy(&body[..body.len().min(400)]));
@@ -50,21 +50,21 @@ async fn exports_renders_and_imports_through_the_real_converter() {
     }
     // Formats Present no longer downloads are refused before the converter is asked.
     for format in ["ppt", "key", "html"] {
-        let r = get(format!("/v1/decks/{id}/export?format={format}")).await.unwrap();
+        let r = get(format!("/decks/{id}/export?format={format}")).await.unwrap();
         assert_eq!(r.status().as_u16(), 400, "{format}");
         assert!(r.text().await.unwrap().contains("invalid_format"), "{format}");
     }
     // One slide as an image is the image itself (not a zip of one).
-    let r = get(format!("/v1/decks/{id}/export?format=png&slide=s_second")).await.unwrap();
+    let r = get(format!("/decks/{id}/export?format=png&slide=s_second")).await.unwrap();
     assert_eq!(r.status().as_u16(), 200);
     assert!(r.headers()["content-disposition"].to_str().unwrap().contains(".png"));
     assert_eq!(&r.bytes().await.unwrap()[..4], &[0x89, b'P', b'N', b'G']);
-    let r = get(format!("/v1/decks/{id}/export?format=png")).await.unwrap();
+    let r = get(format!("/decks/{id}/export?format=png")).await.unwrap();
     assert!(r.headers()["content-disposition"].to_str().unwrap().contains(".zip"));
     assert_eq!(&r.bytes().await.unwrap()[..2], b"PK");
     // Open the pptx we just made as a new deck.
-    let pptx = get(format!("/v1/decks/{id}/export?format=pptx")).await.unwrap().bytes().await.unwrap();
-    let r = s.http.post(format!("{}/v1/imports", s.url)).bearer_auth(&ada.token)
+    let pptx = get(format!("/decks/{id}/export?format=pptx")).await.unwrap().bytes().await.unwrap();
+    let r = s.http.post(format!("{}/imports", s.url)).bearer_auth(&ada.token)
         .header("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation")
         .header("X-Filename", "round%20trip.pptx").body(pptx.to_vec()).send().await.unwrap();
     let status = r.status().as_u16();

@@ -41,9 +41,9 @@ test("changing public mode preserves the email setting unless explicitly supplie
   await setPublic("deck/one", "comment", true);
   await setPublic("deck/one", "edit", false);
   assert.deepEqual(requests, [
-    { url: "/api/v1/decks/deck%2Fone/public", method: "PUT", body: { mode: "off" } },
-    { url: "/api/v1/decks/deck%2Fone/public", method: "PUT", body: { mode: "comment", requireEmail: true } },
-    { url: "/api/v1/decks/deck%2Fone/public", method: "PUT", body: { mode: "edit", requireEmail: false } },
+    { url: "/api/decks/deck%2Fone/public", method: "PUT", body: { mode: "off" } },
+    { url: "/api/decks/deck%2Fone/public", method: "PUT", body: { mode: "comment", requireEmail: true } },
+    { url: "/api/decks/deck%2Fone/public", method: "PUT", body: { mode: "edit", requireEmail: false } },
   ]);
 });
 
@@ -51,7 +51,7 @@ test("viewer history uses the protected same-origin endpoint and propagates owne
   const controller = new AbortController();
   let allowed = true;
   context.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-    assert.equal(String(input), "/api/v1/decks/deck%2Fone/viewers");
+    assert.equal(String(input), "/api/decks/deck%2Fone/viewers");
     assert.equal(init?.method, "GET");
     assert.equal(init?.credentials, "same-origin");
     assert.equal(init?.cache, "no-store");

@@ -41,18 +41,18 @@ test.beforeAll(async ({ browser }) => {
     { id: "s_scr002", title: "Revenue grew 40%", html: true, transition: true },
     { id: "s_scr003", title: "Next quarter" },
   ]);
-  await call(owner.context, "POST", `/v1/decks/${deck}/access`, { to: friend.id, role: "editor" });
-  await call(friend.context, "POST", `/v1/decks/${deck}/edits`, { ops: [{ op: "update_slide", slide: "s_scr003", set: { notes: "Friend's note" } }] });
-  await call(owner.context, "POST", `/v1/decks/${deck}/access`, { to: `screens-${run}@example.test`, role: "commenter" });
+  await call(owner.context, "POST", `/decks/${deck}/access`, { to: friend.id, role: "editor" });
+  await call(friend.context, "POST", `/decks/${deck}/edits`, { ops: [{ op: "update_slide", slide: "s_scr003", set: { notes: "Friend's note" } }] });
+  await call(owner.context, "POST", `/decks/${deck}/access`, { to: `screens-${run}@example.test`, role: "commenter" });
   const shared = await createDeck(friend.context, `Shared by a friend ${run}`);
-  await call(friend.context, "POST", `/v1/decks/${shared}/access`, { to: owner.id, role: "commenter" });
+  await call(friend.context, "POST", `/decks/${shared}/access`, { to: owner.id, role: "commenter" });
   const old = await createDeck(owner.context, `Old draft ${run}`);
-  await call(owner.context, "DELETE", `/v1/decks/${old}`);
+  await call(owner.context, "DELETE", `/decks/${old}`);
   const gift = await createDeck(friend.context, `A deck offered to you ${run}`);
-  await call(friend.context, "POST", `/v1/decks/${gift}/transfer`, { to: owner.id });
-  const started = await call<{ id: string }>(owner.context, "POST", `/v1/decks/${deck}/presentations`, {});
+  await call(friend.context, "POST", `/decks/${gift}/transfer`, { to: owner.id });
+  const started = await call<{ id: string }>(owner.context, "POST", `/decks/${deck}/presentations`, {});
   presentation = started.body.id;
-  await call(owner.context, "PUT", `/v1/decks/${deck}/public`, { mode: "view" });
+  await call(owner.context, "PUT", `/decks/${deck}/public`, { mode: "view" });
 });
 
 test.afterAll(async () => {
@@ -81,8 +81,8 @@ for (const [width, height, tag] of [[1440, 900, "desktop"], [390, 844, "phone"]]
     ];
     // The local stack has no Silicon Organizations; the real one would refuse its test sign-in and end the session.
     const org = { org_id: "acme", name: "Acme", capabilities: { admin: true, owner: true, team_structure: true, team_members: true, team_admins: [] } };
-    await page.route("**/api/v1/organizations", route => route.fulfill({ json: { organizations: [org], share_targets: [] } }));
-    await page.route("**/api/v1/organizations/acme", route => route.fulfill({ json: { org, capabilities: org.capabilities, teams: [{ id: "design", name: "Design", members: [] }], members: [] } }));
+    await page.route("**/api/organizations", route => route.fulfill({ json: { organizations: [org], share_targets: [] } }));
+    await page.route("**/api/organizations/acme", route => route.fulfill({ json: { org, capabilities: org.capabilities, teams: [{ id: "design", name: "Design", members: [] }], members: [] } }));
     for (const [name, path] of pages) {
       await page.goto(path);
       await shoot(page, `${name}-${tag}`);

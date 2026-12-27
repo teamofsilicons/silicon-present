@@ -110,8 +110,11 @@ pub(crate) fn default_pfp(state: &AppState, kind: &str, uuid: Uuid) -> String {
 /// Photo links that were saved before Accounts' backend had its own address still name the old one. They stay as they are
 /// in the database, where an earlier version may read them too, and are put right here.
 pub(crate) fn photo_link(saved: &str) -> String {
-    match saved.strip_prefix(ACCOUNTS_ISSUER).filter(|rest| rest.starts_with("/v1/photos/")) {
-        Some(rest) => format!("{}{rest}", ACCOUNTS_BACKEND.address),
+    match saved
+        .strip_prefix(ACCOUNTS_ISSUER)
+        .and_then(|rest| rest.strip_prefix("/v1/photos/").or_else(|| rest.strip_prefix("/photos/")))
+    {
+        Some(photo) => format!("{}/photos/{photo}", ACCOUNTS_BACKEND.address),
         None => saved.to_owned(),
     }
 }
@@ -328,7 +331,7 @@ mod tests {
     fn a_photo_saved_with_the_old_address_is_still_found() {
         assert_eq!(
             photo_link("https://accounts.teamofsilicons.com/v1/photos/abc.webp"),
-            "https://backend.accounts.teamofsilicons.com/v1/photos/abc.webp"
+            "https://backend.accounts.teamofsilicons.com/photos/abc.webp"
         );
         for as_it_is in [
             "https://backend.accounts.teamofsilicons.com/v1/photos/abc.webp",

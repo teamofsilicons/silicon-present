@@ -95,7 +95,7 @@ into one folder with a subfolder for each target, then run
    provision the stack, record all outputs, and wait for bootstrap and SSM readiness.
 2. Register or confirm the Silicon Accounts `present` app and owner. Enable device flow and public client, set
    `https://present.teamofsilicons.com/auth/callback` as a redirect URI, and configure the webhook at
-   `https://backend.present.teamofsilicons.com/v1/accounts/webhook`.
+   `https://backend.present.teamofsilicons.com/accounts/webhook`.
 3. Register Present's notification types with Silicon Ting and verify the Accounts proof grants for
    `tings.send` and `subscriptions.register`. Configure the verified mail sender for invitations and reports.
 4. Install a checksum-verified release using `install.py`, preserving revision/build evidence. The service's

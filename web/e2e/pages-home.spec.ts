@@ -19,7 +19,7 @@ test.beforeAll(async ({ browser }) => {
   sharedDeck = await createDeck(owner.context, sharedTitle);
   await deckWithSlides(owner.context, sharedDeck, [{ id: "s_hom001", title: "Shared with you" }]);
   await createDeck(owner.context, privateTitle);
-  await call(owner.context, "POST", `/v1/decks/${sharedDeck}/access`, { to: recipient.id, role: "viewer" });
+  await call(owner.context, "POST", `/decks/${sharedDeck}/access`, { to: recipient.id, role: "viewer" });
 });
 
 test.afterAll(async () => {
@@ -76,7 +76,7 @@ test("home shows shared decks immediately, alongside owned decks, with working f
 test("shared folders open from home with their existing permissions and a path back", async () => {
   const folder = await createFolder(owner.context, folderTitle);
   await createDeck(owner.context, insideTitle, folder);
-  await call(owner.context, "POST", `/v1/folders/${folder}/access`, { to: recipient.id, role: "viewer" });
+  await call(owner.context, "POST", `/folders/${folder}/access`, { to: recipient.id, role: "viewer" });
   const { page } = recipient;
   await page.goto("/decks");
   await page.getByRole("link", { name: folderTitle, exact: true }).click();
@@ -88,10 +88,10 @@ test("shared folders open from home with their existing permissions and a path b
 });
 
 test("revoked shares leave the home listing on refresh", async () => {
-  const { body } = await call<{ members: Array<{ member: string; account?: { id: string } }> }>(owner.context, "GET", `/v1/decks/${sharedDeck}/access`);
+  const { body } = await call<{ members: Array<{ member: string; account?: { id: string } }> }>(owner.context, "GET", `/decks/${sharedDeck}/access`);
   const member = body.members.find(entry => entry.account?.id === recipient.id)!;
   expect(member).toBeTruthy();
-  await call(owner.context, "DELETE", `/v1/decks/${sharedDeck}/access/${encodeURIComponent(member.member)}`);
+  await call(owner.context, "DELETE", `/decks/${sharedDeck}/access/${encodeURIComponent(member.member)}`);
   await recipient.page.reload();
   await expect(recipient.page.getByRole("link", { name: sharedTitle, exact: true })).toHaveCount(0);
   await expect(recipient.page.getByRole("link", { name: ownTitle, exact: true })).toBeVisible();

@@ -157,29 +157,29 @@ async fn authority() -> (String, Store) {
     }
     let app = Router::new()
         .route(
-            "/v1/me",
+            "/me",
             get(|h: HeaderMap| async move { Json(json!({"uuid":who(&h,"Proof test-read-")})) }),
         )
-        .route("/v1/lookup", get(lookup))
-        .route("/v1/contacts", get(list).post(save))
-        .route("/v1/contacts/{id}", get(get_contact).delete(remove))
+        .route("/lookup", get(lookup))
+        .route("/contacts", get(list).post(save))
+        .route("/contacts/{id}", get(get_contact).delete(remove))
         .route(
-            "/v1/relationships",
+            "/relationships",
             get(|h: HeaderMap| async move {
                 who(&h, "Proof test-read-");
                 Json(json!({"items":[]}))
             }),
         )
         .route(
-            "/v1/photos/{id}",
+            "/photos/{id}",
             get(|h: HeaderMap| async move {
                 who(&h, "Proof test-read-");
                 common::PNG
             }),
         )
-        .route("/v1/integrations/present/me", get(org_me))
+        .route("/integrations/present/me", get(org_me))
         .route(
-            "/v1/integrations/present/orgs/acme/actions",
+            "/integrations/present/orgs/acme/actions",
             axum::routing::post(org_action),
         )
         .with_state(data.clone());
@@ -209,7 +209,7 @@ async fn standalone_people_team_sharing_and_ting() {
     }
     let resp = s
         .http
-        .request(reqwest::Method::OPTIONS, format!("{}/v1/decks", s.url))
+        .request(reqwest::Method::OPTIONS, format!("{}/decks", s.url))
         .header("origin", "https://interface.example")
         .header("access-control-request-method", "POST")
         .header(
@@ -224,28 +224,28 @@ async fn standalone_people_team_sharing_and_ting() {
     let doc = s.get("/openapi.json", None).await;
     assert_eq!(doc.1["openapi"], "3.1.0");
     for kind in ["decks", "folders"] {
-        let resource = format!("/v1/{kind}/{{id}}");
+        let resource = format!("/{kind}/{{id}}");
         let deletion = &doc.1["paths"][&resource]["delete"]["responses"];
         assert!(deletion.get("200").is_some() && deletion.get("204").is_some());
         let invitation = &doc.1["paths"][format!("{resource}/access")]["post"]["responses"];
         assert!(invitation.get("201").is_some() && invitation.get("200").is_some());
     }
-    assert_eq!(s.get("/v1/people", None).await.0, 401);
+    assert_eq!(s.get("/people", None).await.0, 401);
     let revoked = s.person("c:revoked");
     let wrong = s.person("c:wrongtype");
     for p in [&revoked, &wrong] {
         assert_eq!(
-            s.get("/v1/me", Some(p)).await.1["error"]["code"],
+            s.get("/me", Some(p)).await.1["error"]["code"],
             "token_inactive"
         );
     }
     assert_eq!(
-        s.get("/v1/organizations", Some(&owner)).await.1["organizations"][0]["capabilities"]["admin"],
+        s.get("/organizations", Some(&owner)).await.1["organizations"][0]["capabilities"]["admin"],
         true
     );
     assert_eq!(
         s.post(
-            "/v1/contacts",
+            "/contacts",
             &owner,
             json!({"id":member.handle,"name":"Review partner","trust":190})
         )
@@ -256,7 +256,7 @@ async fn standalone_people_team_sharing_and_ting() {
     assert_eq!(
         s.req(
             "PUT",
-            "/v1/contacts/connection",
+            "/contacts/connection",
             Some(&owner),
             Some(json!({"connected":true}))
         )
@@ -270,7 +270,7 @@ async fn standalone_people_team_sharing_and_ting() {
     ] {
         assert_eq!(
             s.post(
-                "/v1/contacts",
+                "/contacts",
                 &owner,
                 json!({"id":p.handle,"name":name,"trust":trust})
             )
@@ -290,34 +290,34 @@ async fn standalone_people_team_sharing_and_ting() {
     }
     let result = s
         .post(
-            "/v1/contacts",
+            "/contacts",
             &owner,
             json!({"id":member.uuid,"name":"Review partner","trust":255}),
         )
         .await
         .1;
-    assert_eq!(result["pfp"], format!("/v1/contacts/photos/{photo}"));
+    assert_eq!(result["pfp"], format!("/contacts/photos/{photo}"));
     assert_eq!(
         authority.lock().unwrap().books[&(owner.uuid.to_string(), member.uuid.to_string())]["note"],
         "Private note kept across edits"
     );
-    let ranked = s.get("/v1/people?q=rvw", Some(&owner)).await.1;
+    let ranked = s.get("/people?q=rvw", Some(&owner)).await.1;
     assert_eq!(ranked["total"], 2);
     assert_eq!(ranked["items"][0]["uuid"], member.uuid.to_string());
     assert_eq!(
-        s.get("/v1/people?q=rvw", Some(&outsider)).await.1["total"],
+        s.get("/people?q=rvw", Some(&outsider)).await.1["total"],
         0
     );
     assert_eq!(
         s.get(
-            &format!("/v1/accounts/resolve?q={}", member.handle),
+            &format!("/accounts/resolve?q={}", member.handle),
             Some(&owner)
         )
         .await
         .1["account"]["displayName"],
         "Review partner"
     );
-    let action_path = "/v1/organizations/acme/actions";
+    let action_path = "/organizations/acme/actions";
     let team_action = json!({"action":"team_create","name":"Product"});
     assert_eq!(
         s.post(action_path, &owner, team_action.clone()).await.0,
@@ -336,7 +336,7 @@ async fn standalone_people_team_sharing_and_ting() {
         assert_eq!(status, expected);
     }
     let folder = s
-        .post("/v1/folders", &owner, json!({"name":"Interface folder"}))
+        .post("/folders", &owner, json!({"name":"Interface folder"}))
         .await
         .1["id"]
         .as_str()
@@ -344,7 +344,7 @@ async fn standalone_people_team_sharing_and_ting() {
         .to_owned();
     let id = s
         .post(
-            "/v1/decks",
+            "/decks",
             &owner,
             json!({"title":"Interface deck","folder":folder}),
         )
@@ -353,8 +353,8 @@ async fn standalone_people_team_sharing_and_ting() {
         .as_str()
         .unwrap()
         .to_owned();
-    let deck = format!("/v1/decks/{id}");
-    let team_path = format!("/v1/folders/{folder}/groups");
+    let deck = format!("/decks/{id}");
+    let team_path = format!("/folders/{folder}/groups");
     assert_ne!(s.get(&deck, Some(&member)).await.0, 200);
     let grant = json!({"principal":"team:acme/design","role":"editor"});
     assert_eq!(
@@ -363,11 +363,11 @@ async fn standalone_people_team_sharing_and_ting() {
     );
     assert_eq!(s.get(&deck, Some(&member)).await.1["role"], "editor");
     assert_eq!(
-        s.get("/v1/decks?scope=shared", Some(&member)).await.1["decks"][0]["id"],
+        s.get("/decks?scope=shared", Some(&member)).await.1["decks"][0]["id"],
         id
     );
     assert_eq!(
-        s.get("/v1/search?q=Interface", Some(&member)).await.1["results"][0]["deck"]["id"],
+        s.get("/search?q=Interface", Some(&member)).await.1["results"][0]["deck"]["id"],
         id
     );
     assert_eq!(
@@ -411,7 +411,7 @@ async fn standalone_people_team_sharing_and_ting() {
     assert_eq!(offer.0, 201, "{offer:?}");
     let tid = offer.1["id"].as_str().unwrap();
     assert_eq!(
-        s.post(&format!("/v1/transfers/{tid}/decline"), &member, json!({}))
+        s.post(&format!("/transfers/{tid}/decline"), &member, json!({}))
             .await
             .0,
         200
@@ -423,20 +423,20 @@ async fn standalone_people_team_sharing_and_ting() {
     let deletion = s
         .req(
             "DELETE",
-            &format!("/v1/contacts/{}", member.uuid),
+            &format!("/contacts/{}", member.uuid),
             Some(&owner),
             None,
         )
         .await;
     assert_eq!(deletion.0, 200);
     assert_eq!(
-        s.get("/v1/contacts?q=rvw", Some(&owner)).await.1["total"],
+        s.get("/contacts?q=rvw", Some(&owner)).await.1["total"],
         1
     );
     assert_eq!(
         s.req(
             "PUT",
-            "/v1/contacts/connection",
+            "/contacts/connection",
             Some(&owner),
             Some(json!({"connected":false}))
         )
@@ -445,7 +445,7 @@ async fn standalone_people_team_sharing_and_ting() {
         200
     );
     assert_eq!(
-        s.get(&format!("/v1/contacts/photos/{photo}"), Some(&owner))
+        s.get(&format!("/contacts/photos/{photo}"), Some(&owner))
             .await
             .0,
         403
@@ -456,7 +456,7 @@ async fn standalone_people_team_sharing_and_ting() {
 #[tokio::test]
 async fn organizations_refusing_the_caller_does_not_end_their_present_session() {
     let app = Router::new().route(
-        "/v1/integrations/present/me",
+        "/integrations/present/me",
         get(|| async {
             (
                 StatusCode::UNAUTHORIZED,
@@ -469,7 +469,7 @@ async fn organizations_refusing_the_caller_does_not_end_their_present_session() 
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let s = Stack::with_integrations(&origin).await;
     let (status, body) = s
-        .get("/v1/organizations", Some(&s.person("c:owner.acme")))
+        .get("/organizations", Some(&s.person("c:owner.acme")))
         .await;
     assert_eq!((status, &body["error"]["code"]), (403, &json!("token_invalid")));
 }

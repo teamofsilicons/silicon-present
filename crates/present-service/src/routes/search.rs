@@ -1,5 +1,5 @@
-//! Search every deck the caller can view by title, slide text, notes and table text; plus `/v1/me`,
-//! `/v1/accounts/resolve` and `/health`.
+//! Search every deck the caller can view by title, slide text, notes and table text; plus `/me`,
+//! `/accounts/resolve` and `/health`.
 
 use axum::extract::State;
 use axum::{Extension, Json};
@@ -143,7 +143,7 @@ pub async fn health(State(st): State<AppState>) -> Json<Value> {
     }))
 }
 
-/// `POST /v1/accounts/webhook`: Silicon Accounts tells Present about id changes and profile updates, so names and
+/// `POST /accounts/webhook`: Silicon Accounts tells Present about id changes and profile updates, so names and
 /// photos refresh at once instead of within the cache's hour.
 pub async fn accounts_webhook(State(st): State<AppState>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> ApiResult<Json<Value>> {
     let Some(secret) = st.cfg.accounts_webhook_secret.clone() else {

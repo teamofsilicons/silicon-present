@@ -203,7 +203,7 @@ export const can = {
   own: (role: MyRole | null | undefined) => role === "owner",
 };
 
-/** Export formats (UNDERSTANDING.md "Formats"; docs/architecture.md `GET /v1/decks/{id}/export`). */
+/** Export formats (UNDERSTANDING.md "Formats"; docs/architecture.md `GET /decks/{id}/export`). */
 export type ExportFormat = "pptx" | "odp" | "pdf" | "txt" | "jpg" | "png" | "svg";
 
 export const EXPORT_FORMATS: ReadonlyArray<{ format: ExportFormat; label: string; extension: string; currentSlide?: boolean }> = [

@@ -5,7 +5,7 @@ Deployed on 29 October 2026 (IST) to https://present.teamofsilicons.com, with Pr
 ## What changed
 
 - **Custom themes.** A theme saved from a deck belongs to its account and can be used in any deck that account edits
-  (`/v1/themes`, migration `0005_themes.sql`). Saving keeps copies of fonts uploaded to the deck. Editors of a shared deck
+  (`/themes`, migration `0005_themes.sql`). Saving keeps copies of fonts uploaded to the deck. Editors of a shared deck
   can add its theme to their own themes as a separate copy; commenters and viewers can't. Web: "Your themes" and
   "Save to my themes" / "Add to my themes" in the Theme panel. CLI: `present theme <deck> --save NAME`,
   `present theme <deck> NAME`, `--list`, `--rename`, `--delete`.

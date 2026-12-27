@@ -26,7 +26,7 @@ async function shoot(page: Page, name: string) {
 }
 
 async function upload(context: BrowserContext, deckId: string, file: string, type: string): Promise<string> {
-  const response = await context.request.post(`${BASE}/api/v1/decks/${deckId}/assets`, {
+  const response = await context.request.post(`${BASE}/api/decks/${deckId}/assets`, {
     headers: { Origin: BASE, "Sec-Fetch-Site": "same-origin", "Content-Type": type, "X-Filename": file },
     data: readFileSync(resolve(__dirname, "../../renderer/test/fixtures", file)),
   });
@@ -40,7 +40,7 @@ test.beforeAll(async ({ browser }) => {
   ada = await signedIn(browser, "carbon", { reducedMotion: "reduce" });
   bo = await signedIn(browser, "friend", { reducedMotion: "reduce" });
   deck = await createDeck(ada.context, "Q4 review");
-  const first = (await call<{ slides: Array<{ id: string; elements: Array<{ id: string }> }> }>(ada.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!;
+  const first = (await call<{ slides: Array<{ id: string; elements: Array<{ id: string }> }> }>(ada.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!;
   const picture = await upload(ada.context, deck, "picture.png", "image/png");
   await edit(ada.context, deck, [
     { op: "update_element", slide: first.id, element: first.elements[0]!.id, set: { text: rt("Q4 review", { heading: 1 }) } },
@@ -78,9 +78,9 @@ test.beforeAll(async ({ browser }) => {
     },
   ]);
   await share(ada.context, deck, runAccounts().friend.id, "commenter");
-  await call(bo.context, "POST", `/v1/decks/${deck}/threads`, { anchor: { kind: "area", slide: "s_scrn02", x: 1000, y: 320, w: 500, h: 300, element: "e_s2chrt", ex: 0.025, ey: 0.06, ew: 0.625, eh: 0.625 }, body: "Can the 2025 bars be lighter?" });
-  await call(bo.context, "POST", `/v1/decks/${deck}/threads`, { anchor: { kind: "point", slide: "s_scrn02", x: 600, y: 420 }, body: "Add the West numbers here" });
-  await call(bo.context, "POST", `/v1/decks/${deck}/threads`, { anchor: { kind: "deck" }, body: "Looks good overall. Brand colours on the last slide?" });
+  await call(bo.context, "POST", `/decks/${deck}/threads`, { anchor: { kind: "area", slide: "s_scrn02", x: 1000, y: 320, w: 500, h: 300, element: "e_s2chrt", ex: 0.025, ey: 0.06, ew: 0.625, eh: 0.625 }, body: "Can the 2025 bars be lighter?" });
+  await call(bo.context, "POST", `/decks/${deck}/threads`, { anchor: { kind: "point", slide: "s_scrn02", x: 600, y: 420 }, body: "Add the West numbers here" });
+  await call(bo.context, "POST", `/decks/${deck}/threads`, { anchor: { kind: "deck" }, body: "Looks good overall. Brand colours on the last slide?" });
 });
 
 test.afterAll(async () => {
@@ -127,7 +127,7 @@ test("others in the deck: a Carbon's cursor and a Silicon's change", async () =>
   const box = (await bo.page.getByTestId("slide-canvas").boundingBox())!;
   await bo.page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.3, { steps: 4 });
   await expect(ada.page.getByTestId("remote-cursor")).toBeVisible();
-  await si.call("POST", `/v1/decks/${deck}/edits`, {
+  await si.call("POST", `/decks/${deck}/edits`, {
     summary: "Made the takeaway stand out",
     ops: [{ op: "update_element", slide: "s_scrn02", element: "e_s2shap", set: { style: { fill: "#12a594" } } }, { op: "update_element", slide: "s_scrn02", element: "e_s2titl", set: { text: rt("Revenue grew in every region, led by the North", { heading: 2 }) } }],
   });

@@ -44,8 +44,8 @@ async fn setup(n: usize) -> (MockServer, tempfile::TempDir) {
         "master": { "id": "master", "elements": [] },
         "slides": [{ "id": "s_one111", "layout": "blank", "elements": [text_element("e_body11", &words(n))] }],
     });
-    Mock::given(method("GET")).and(path(format!("/v1/decks/{DECK}/content"))).respond_with(ResponseTemplate::new(200).set_body_json(content)).mount(&server).await;
-    Mock::given(method("POST")).and(path(format!("/v1/decks/{DECK}/edits"))).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "version": 4 }))).mount(&server).await;
+    Mock::given(method("GET")).and(path(format!("/decks/{DECK}/content"))).respond_with(ResponseTemplate::new(200).set_body_json(content)).mount(&server).await;
+    Mock::given(method("POST")).and(path(format!("/decks/{DECK}/edits"))).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "version": 4 }))).mount(&server).await;
     let root = tempfile::tempdir().unwrap();
     let api = server.uri();
     std::fs::create_dir(root.path().join(".present")).unwrap();

@@ -64,7 +64,7 @@ logged, which is what the tests read).
 - Carbons: device flow: `client.app_device_authorize("present", scope, label)` → show `user_code` +
   `verification_uri`; poll `app_device_poll` (`Pending`, `SlowDown`, `Denied`, `Expired`, `Tokens`).
 - Refresh: `client.refresh_app_public_client("present", refresh)` (rotates; never reuse). Logout: revoke
-  (`revoke_public_client` or `POST /v1/oauth/revoke` with `token` + `client_id`).
+  (`revoke_public_client` or `POST /oauth/revoke` with `token` + `client_id`).
 - State: `{home}/.present/state.json`, `{home}` = `$SILICON_HOME` else `$HOME` (configurable with
   `present config home <dir>`, error if not a directory); dir 0700, files 0600, atomic writes, `state.lock` only
   around read-modify-write. Stores accounts_url, app_id, access_token, refresh_token, expires_at,
@@ -76,8 +76,8 @@ logged, which is what the tests read).
   env `SILICON_ACCOUNTS_BACKEND_URL`, `--present-backend-url` / env `SILICON_PRESENT_BACKEND_URL`.
 
 Getting an SLT for a test Silicon (DM's `tests/e2e/mint.mts`): a Carbon gets a first-party token (testkit
-`accounts.cliLogin(messaging, { email })` or `signUpCarbon`), `POST /v1/me/silicons { id: "si:…", display_name }` →
-`silicon.uuid` + `stk`; `accounts.siliconLogin(id, stk)`; `POST /v1/me/short-lived-tokens { app_id: "present" }` →
+`accounts.cliLogin(messaging, { email })` or `signUpCarbon`), `POST /me/silicons { id: "si:…", display_name }` →
+`silicon.uuid` + `stk`; `accounts.siliconLogin(id, stk)`; `POST /me/short-lived-tokens { app_id: "present" }` →
 `{ slt }`. Testkit library: `~/Documents/silicon/silicon-accounts/testkit/lib/index.ts`, run with
 `testkit/node_modules/.bin/tsx`.
 
@@ -104,7 +104,7 @@ sessions and remain in Ting history. They never carry `session_id`. Names are
 `present.threadResolved`, and `present.deckShared`.
 
 Each recipient is enrolled lazily, using a User verification proof scoped to
-`subscriptions.register`, then `POST /v1/subscriptions {app_id, for}`. Sends use
+`subscriptions.register`, then `POST /subscriptions {app_id, for}`. Sends use
 an App verification proof scoped to `tings.send`. Proofs are cached independently
 by scope, replaced 60 seconds before expiry, and invalidated only if the rejected
 credential is still the cached one. New proof issuances never reuse a stable
@@ -126,7 +126,7 @@ notification, not that the recipient read it.
 
 ### Live library sessions
 
-`GET /v1/library/events` requires Present authentication and opens one anonymous
+`GET /library/events` requires Present authentication and opens one anonymous
 Ting WebSocket, registers `app_ids: ["present"]`, and binds the returned receiver
 address to the caller on the backend. The caller cannot provide or adopt a Ting
 session address. There is no extra Ting sign-in, no browser credential, and no

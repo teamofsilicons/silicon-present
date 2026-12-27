@@ -300,7 +300,7 @@ impl SignIn {
 
     /// Ends this sign-in at Silicon Accounts (RFC 7009 revoke with `client_id` alone).
     pub async fn revoke(&self, refresh_token: &Secret) -> Result<()> {
-        let url = self.base.join("v1/oauth/revoke").map_err(|_| Error::invalid("invalid Silicon Accounts URL", ""))?;
+        let url = self.base.join("oauth/revoke").map_err(|_| Error::invalid("invalid Silicon Accounts URL", ""))?;
         let form = [
             ("token", refresh_token.expose().trim()),
             ("token_type_hint", "refresh_token"),

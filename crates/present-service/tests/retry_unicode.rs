@@ -12,7 +12,7 @@ async fn concurrent_retries_commit_one_edit_and_reject_changed_bodies() {
     let original = s.content(&id, &owner).await;
     let base = original["version"].as_i64().unwrap();
     let body = json!({"base":base,"ops":[{"op":"add_slide","slide":{"id":"s_retry1","notes":"Only once"}}]});
-    let url = format!("{}/v1/decks/{id}/edits", s.url);
+    let url = format!("{}/decks/{id}/edits", s.url);
     let mut jobs = Vec::new();
     for _ in 0..8 {
         let http=s.http.clone(); let url=url.clone(); let token=owner.token.clone(); let body=body.clone();
@@ -41,7 +41,7 @@ async fn a_change_is_finished_when_its_caller_hangs_up() {
     let id = s.deck(&owner, "Hanging up").await;
     let base = s.content(&id, &owner).await["version"].as_i64().unwrap();
     let body = json!({"base":base,"ops":[{"op":"add_slide","slide":{"id":"s_hung_up"}}]});
-    let send = |wait| s.http.post(format!("{}/v1/decks/{id}/edits", s.url)).bearer_auth(&owner.token).header("idempotency-key", "hung-up").json(&body).timeout(wait).send();
+    let send = |wait| s.http.post(format!("{}/decks/{id}/edits", s.url)).bearer_auth(&owner.token).header("idempotency-key", "hung-up").json(&body).timeout(wait).send();
     // The change is under way and waits for the deck when its caller gives up.
     let mut held = s.pool.begin().await.unwrap();
     sqlx::query("select 1 from decks where id = $1 for update").bind(&id).execute(&mut *held).await.unwrap();
@@ -70,7 +70,7 @@ async fn a_raw_update_cutting_an_emoji_is_rejected_without_changing_history() {
     let slide=first_slide(&content);
     assert_eq!(s.edits(&id,&owner,json!([{"op":"update_slide","slide":slide,"set":{"notes":"A😀B"}}])).await.0,200);
     let before=s.content(&id,&owner).await;
-    let mut stream=Sse::connect(&format!("{}/v1/decks/{id}/live",s.url),Some(&owner.token)).await;
+    let mut stream=Sse::connect(&format!("{}/decks/{id}/live",s.url),Some(&owner.token)).await;
     let sync=stream.next("sync").await;
     let doc=present_deck::decode_doc(&unb64(sync.data["update"].as_str().unwrap())).unwrap();
     let state=doc.transact().state_vector();
@@ -83,7 +83,7 @@ async fn a_raw_update_cutting_an_emoji_is_rejected_without_changing_history() {
     };
     notes.remove_range(&mut doc.transact_mut(),2,1);
     let update=doc.transact().encode_state_as_update_v1(&state);
-    let (status,error)=s.post(&format!("/v1/decks/{id}/updates"),&owner,json!({"session":"invalid-emoji","update":b64(&update)})).await;
+    let (status,error)=s.post(&format!("/decks/{id}/updates"),&owner,json!({"session":"invalid-emoji","update":b64(&update)})).await;
     assert_eq!(status,422,"{error}");
     assert_eq!(error["error"]["code"],"invalid_update");
     assert_eq!(s.content(&id,&owner).await,before);
@@ -97,7 +97,7 @@ async fn ordinary_and_presence_requests_have_small_body_limits() {
     let owner=s.person("c:writer");
     let id=s.deck(&owner,"Limits").await;
     for key in [None,Some("with-key")] {
-        let mut request=s.http.post(format!("{}/v1/decks/{id}/presence",s.url)).bearer_auth(&owner.token).json(&json!({"session":"large","blob":"x".repeat(17*1024)}));
+        let mut request=s.http.post(format!("{}/decks/{id}/presence",s.url)).bearer_auth(&owner.token).json(&json!({"session":"large","blob":"x".repeat(17*1024)}));
         if let Some(key)=key {request=request.header("idempotency-key",key);}
         assert_eq!(request.send().await.unwrap().status(),413);
     }

@@ -535,7 +535,7 @@ impl Presentation {
     }
 }
 
-/// The result of an edit (`POST /v1/decks/{id}/edits`).
+/// The result of an edit (`POST /decks/{id}/edits`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditOutcome {

@@ -163,7 +163,7 @@ env PRESENT_DATABASE_URL="postgres://present@127.0.0.1:5490/$DB" \
   ${TING_URL:+SILICON_TING_BACKEND_URL="$TING_URL"} RUST_LOG="${RUST_LOG:-info}" RUST_BACKTRACE=1 \
   "$BIN/present-service" >"$LOGS/service.log" 2>&1 &
 PIDS+=($!)
-wait_http "$API/v1/me" 60 || { echo "The service did not start; last log lines:"; tail -30 "$LOGS/service.log"; exit 2; }
+wait_http "$API/me" 60 || { echo "The service did not start; last log lines:"; tail -30 "$LOGS/service.log"; exit 2; }
 echo "Service on $API"
 
 # Fixtures: a PNG, an MP4, an MP3, a CSV, an HTML element.

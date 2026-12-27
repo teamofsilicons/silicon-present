@@ -12,7 +12,7 @@ use serde_json::json;
 
 async fn upload(s: &Stack, who: &Person, deck: &str, name: &str, bytes: Vec<u8>) -> String {
     let name: String = name.bytes().map(|b| format!("%{b:02X}")).collect();
-    let r = s.http.post(format!("{}/v1/decks/{deck}/assets", s.url)).bearer_auth(&who.token).header("x-filename", name).header("content-type", "font/woff2").body(bytes).send().await.unwrap();
+    let r = s.http.post(format!("{}/decks/{deck}/assets", s.url)).bearer_auth(&who.token).header("x-filename", name).header("content-type", "font/woff2").body(bytes).send().await.unwrap();
     assert_eq!(r.status(), 201);
     r.json::<serde_json::Value>().await.unwrap()["id"].as_str().unwrap().to_string()
 }
@@ -55,7 +55,7 @@ async fn copies_everything_once_and_stops_at_a_difference() {
     theme["customFonts"] = json!([{ "family": "Brand", "src": format!("asset:{font}") }]);
     let (status, body) = s.edits(&deck, &ada, json!([{ "op": "update_deck", "set": { "theme": theme } }])).await;
     assert_eq!(status, 200, "{body}");
-    let (status, body) = s.post("/v1/themes", &ada, json!({ "deck": deck, "name": "Brand" })).await;
+    let (status, body) = s.post("/themes", &ada, json!({ "deck": deck, "name": "Brand" })).await;
     assert_eq!(status, 201, "{body}");
     // Files nobody mentions stay where they are.
     std::fs::write(old.join("assets/leftOver1111"), b"of a deleted deck").unwrap();

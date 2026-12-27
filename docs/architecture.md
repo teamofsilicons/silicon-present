@@ -333,10 +333,10 @@ that isn't canonical is rewritten and a key that doesn't belong there is removed
 `trigger: "click"`; `with-previous` starts with the animation before it, `after-previous` after everything before it
 in that step.
 
-Assets are referenced as `"asset:<id>"`. Whoever renders resolves them: the web to `/api/v1/assets/<id>`, the
+Assets are referenced as `"asset:<id>"`. Whoever renders resolves them: the web to `/api/assets/<id>`, the
 converter to the URL the service hands it.
 
-### Edit ops (`POST /v1/decks/{id}/edits`)
+### Edit ops (`POST /decks/{id}/edits`)
 
 Silicons edit through ops, never by overwriting the deck. All ops in one request are one Yjs transaction: they apply
 in order, each seeing the ones before it, and either all of them apply or none does (the document is left exactly as
@@ -577,7 +577,7 @@ doesn't take the lock and doesn't notice their changes, so its own edits would f
 
 ### Live editing over HTTP and server-sent events
 
-- `GET /v1/decks/{id}/live?sv=<base64 state vector>` is a server-sent event stream. First event `sync`:
+- `GET /decks/{id}/live?sv=<base64 state vector>` is a server-sent event stream. First event `sync`:
   `{ update: base64 (everything the client lacks), sv: base64 (the server's state vector), version }`. Then `update`:
   `{ update, author: Account, version, origin, summary?, touched: [slideId] }`, `presence`: `{ session, account,
   slide, selection: [elementId], cursor: {x,y} | null, color }`, `presence_left`: `{ session }`, `comments`:
@@ -592,12 +592,12 @@ doesn't take the lock and doesn't notice their changes, so its own edits would f
   editing without waiting for a refused update.
   Effective access is checked before each outgoing content event and every two seconds while idle; both deck and
   presentation streams close after five minutes so the client reconnects with current credentials.
-- `POST /v1/decks/{id}/updates` `{ update: base64, session }` applies a client's Yjs update (editors only; others get
+- `POST /decks/{id}/updates` `{ update: base64, session }` applies a client's Yjs update (editors only; others get
   403), appends it to the log with the caller as author, and broadcasts it. Clients batch for ~40 ms. An update that
   would cut a character in two (an insert, delete or format boundary between the two halves of a UTF-16 surrogate
   pair) is refused with `422 invalid_update`: yjs turns both halves into U+FFFD while yrs moves the cut, so the
   service would read a different deck from the browsers. First-party writers never send one (*Text edits*).
-- `POST /v1/decks/{id}/presence` `{ session, slide, selection, cursor }` (anyone who can view); presence expires after
+- `POST /decks/{id}/presence` `{ session, slide, selection, cursor }` (anyone who can view); presence expires after
   30 s without a heartbeat. The service adds the caller's account; clients can't claim to be someone else.
   Each account can hold eight sessions per room, with at most 256 total. Selection and cursor data are bounded.
 - On reconnect the client sends everything the server lacks (`Y.encodeStateAsUpdate(doc, serverSv)`), so changes
@@ -606,11 +606,11 @@ doesn't take the lock and doesn't notice their changes, so its own edits would f
 ### Browser tickets
 
 A page of the website holds no access token; the website's server does. For a request the page makes to the service
-itself, that server calls `POST /v1/tickets { method, path }` with the token and gives the page the answer:
+itself, that server calls `POST /tickets { method, path }` with the token and gives the page the answer:
 `{ ticket, expiresIn: 60, writes: { ticket, expiresIn: 360 } | null }`.
 
-- Offered for `GET /v1/decks/{id}/live`, `GET /v1/presentations/{id}/live`, `GET /v1/library/events`,
-  `POST /v1/imports`, `POST /v1/decks/{id}/imports` and `POST /v1/decks/{id}/assets`, to callers who may make that
+- Offered for `GET /decks/{id}/live`, `GET /presentations/{id}/live`, `GET /library/events`,
+  `POST /imports`, `POST /decks/{id}/imports` and `POST /decks/{id}/assets`, to callers who may make that
   request. Anything else is `400 ticket_not_offered`.
 - A stream takes the ticket as `?ticket=` (EventSource can't set headers), any other request as `X-Present-Ticket`. It
   opens that method and path once. `writes` comes with a signed-in caller's deck stream and sends `/updates` and
@@ -631,17 +631,17 @@ Other frontends don't use tickets. They call the API with the access token they 
 A version is a run of updates by the same author with no gap over 5 minutes (computed when listed). Each has an
 automatic summary from diffing the deck JSON before and after ("si:designer changed slide 4", "c:ada added 2 slides").
 
-- `GET /v1/decks/{id}/versions` — versions newest first, with author, time range, summary, name, and events between.
-- `GET /v1/decks/{id}/content?version=N&format=json|text` — the deck at any version.
-- `GET /v1/decks/{id}/compare?from=A&to=B` — slides and elements added, removed and changed, with who changed them.
-- `POST /v1/decks/{id}/versions/{N}/name` `{ name }`.
-- `POST /v1/decks/{id}/restore` `{ version, slide?, element? }` — reconciles the live deck to that version (whole, one
+- `GET /decks/{id}/versions` — versions newest first, with author, time range, summary, name, and events between.
+- `GET /decks/{id}/content?version=N&format=json|text` — the deck at any version.
+- `GET /decks/{id}/compare?from=A&to=B` — slides and elements added, removed and changed, with who changed them.
+- `POST /decks/{id}/versions/{N}/name` `{ name }`.
+- `POST /decks/{id}/restore` `{ version, slide?, element? }` — reconciles the live deck to that version (whole, one
   slide, or one element) as a new update with origin `restore`.
-- `POST /v1/decks/{id}/undo-account` `{ account, since }` — replays the log from `since` with that account's
+- `POST /decks/{id}/undo-account` `{ account, since }` — replays the log from `since` with that account's
   transactions tagged, undoes exactly those with a Yjs undo manager, and reconciles the live deck to the result.
   (Leaving their updates out of a replay is not enough: every Yjs update carries the whole delete set, so later
   updates by others would still carry their deletions.) Content that only existed inside what they added goes with it.
-- `POST /v1/decks` `{ from: { deck, version } }` — a new deck from any version.
+- `POST /decks` `{ from: { deck, version } }` — a new deck from any version.
 
 Nothing is ever deleted by going back; restoring is itself a new version.
 
@@ -660,9 +660,9 @@ Every anchor also stores `snapshot: { slideNumber, elementKind?, label }` taken 
 slide or element is later deleted. Threads: open/resolved (who, when), reopen. Comments: body (plain text with
 `@c:id` / `@si:id` mentions), edited_at, deleted (kept in history), reactions (one emoji per account per emoji).
 
-- `GET /v1/decks/{id}/threads?state=open|resolved|all`, `POST /v1/decks/{id}/threads { anchor, body }`
-- `POST /v1/threads/{t}/replies { body }`, `POST /v1/threads/{t}/resolve`, `POST /v1/threads/{t}/reopen`
-- `PATCH /v1/comments/{c} { body }`, `DELETE /v1/comments/{c}`, `PUT|DELETE /v1/comments/{c}/reactions/{emoji}`
+- `GET /decks/{id}/threads?state=open|resolved|all`, `POST /decks/{id}/threads { anchor, body }`
+- `POST /threads/{t}/replies { body }`, `POST /threads/{t}/resolve`, `POST /threads/{t}/reopen`
+- `PATCH /comments/{c} { body }`, `DELETE /comments/{c}`, `PUT|DELETE /comments/{c}/reactions/{emoji}`
 
 Commenters and editors comment; viewers only read threads.
 
@@ -675,7 +675,7 @@ comment is on (anchor + snapshot label + quoted text), and the comment, so a Sil
 notify the person who caused the event. `from` is the verified actor UUID; these notifications remain account-wide.
 Types and payload schemas are registered from `deploy/ting-types.json` using `types.manage`.
 
-`GET /v1/library/events` binds a backend-owned anonymous Ting 0.4 receiver to the authenticated caller.
+`GET /library/events` binds a backend-owned anonymous Ting 0.4 receiver to the authenticated caller.
 It emits `ready {session_id}`, `library {}` invalidation hints and heartbeats. Library mutations target only
 active observers of affected accounts with `present.libraryChanged`; no content or account identity is sent
 to anonymous receivers. Dead sessions are never retargeted. Web lists reconcile on reconnect and every 30
@@ -683,25 +683,25 @@ seconds while visible. See `docs/accounts-and-ting.md` for lease, authorization 
 
 ### Sharing, folders, trash, transfers
 
-- `GET /v1/decks?scope=mine|shared|trash&folder=<id>`, `POST /v1/decks { title?, folder?, from? }`,
-  `GET|PATCH /v1/decks/{id}` (title, folder), `DELETE /v1/decks/{id}` → trash, `POST /v1/decks/{id}/untrash`,
-  `DELETE /v1/decks/{id}?permanent=true&confirm=<deck title>` (only from the trash, owner only).
-- The same for `/v1/folders` (`name`, `parent`). A deck or folder created inside someone else's folder is owned by that
+- `GET /decks?scope=mine|shared|trash&folder=<id>`, `POST /decks { title?, folder?, from? }`,
+  `GET|PATCH /decks/{id}` (title, folder), `DELETE /decks/{id}` → trash, `POST /decks/{id}/untrash`,
+  `DELETE /decks/{id}?permanent=true&confirm=<deck title>` (only from the trash, owner only).
+- The same for `/folders` (`name`, `parent`). A deck or folder created inside someone else's folder is owned by that
   folder's owner and keeps `creator`.
-- `GET /v1/{decks|folders}/{id}/access`, `POST .../access { to: "c:ada"|"si:writer"|"a@b.c", role }`,
+- `GET /{decks|folders}/{id}/access`, `POST .../access { to: "c:ada"|"si:writer"|"a@b.c", role }`,
   `PATCH|DELETE .../access/{member}` (member = account uuid or `email:<address>`), `PUT .../public { mode }`.
   An email with no known account is kept as a pending invite and Present sends the invite email itself (Accounts
   can't; see `docs/accounts-and-ting.md`); it becomes a real member when an account whose Accounts email is that
   address signs in to Present.
-- `POST /v1/{decks|folders}/{id}/transfer { to }`, `GET /v1/transfers`, `POST /v1/transfers/{id}/accept|decline|cancel`.
-- Custom themes belong to an account: `GET /v1/themes`, `POST /v1/themes { name?, deck | theme }` (from a deck the
+- `POST /{decks|folders}/{id}/transfer { to }`, `GET /transfers`, `POST /transfers/{id}/accept|decline|cancel`.
+- Custom themes belong to an account: `GET /themes`, `POST /themes { name?, deck | theme }` (from a deck the
   caller can edit, copying its uploaded fonts, or from theme JSON with https fonts only; built-in names are refused,
-  names are unique per account ignoring case), `GET|PATCH|DELETE /v1/themes/{id}` (`name`, `fonts`, `colors`; owner
-  only, anyone else gets 404), and `POST /v1/themes/{id}/use { deck }` (editor access to the deck): copies the theme's
+  names are unique per account ignoring case), `GET|PATCH|DELETE /themes/{id}` (`name`, `fonts`, `colors`; owner
+  only, anyone else gets 404), and `POST /themes/{id}/use { deck }` (editor access to the deck): copies the theme's
   fonts into the deck and returns `{ theme }` for the client to set with `update_deck`, so it stays undoable.
 
 Public decks optionally collect a contact email before viewing. The owner sets
-`PUT /v1/decks/{id}/public { mode, requireEmail?: boolean }`; omitting the flag preserves it,
+`PUT /decks/{id}/public { mode, requireEmail?: boolean }`; omitting the flag preserves it,
 and switching public access off retains the setting for later. The setting is also returned as
 `requireEmail` in deck metadata and sharing access. It applies while the deck is public, including
 through its folder. The owner is exempt. Private access checks always run first.
@@ -714,7 +714,7 @@ stores entered addresses in a separately sealed, HttpOnly cookie for 24 hours, f
 server-side, and explains that the owner sees the address and visit times. No verification mail
 is sent. Existing streams recheck the requirement before further content is delivered.
 
-`GET /v1/decks/{id}/viewers` is owner-only and returns
+`GET /decks/{id}/viewers` is owner-only and returns
 `{ viewers: [{ email, source: "account"|"entered", firstViewedAt, lastViewedAt, views }] }`.
 Only successful content reads while email collection is enabled are recorded; owner activity,
 metadata reads and asset fetches do not count. Repeat opens within 30 minutes count as one view.
@@ -723,17 +723,17 @@ visitors from before collection was enabled, and entered addresses are not verif
 
 ### Files
 
-- `POST /v1/imports` (raw body, `Content-Type`, `X-Filename`, optional `?folder=`) → a new deck from any supported
-  file. `POST /v1/decks/{id}/imports` → opening a file on top of a deck makes it the deck's next version.
-- `GET /v1/decks/{id}/export?format=pptx|odp|pdf|txt|png|jpg|svg&version=&slide=&width=&at=` → the file
+- `POST /imports` (raw body, `Content-Type`, `X-Filename`, optional `?folder=`) → a new deck from any supported
+  file. `POST /decks/{id}/imports` → opening a file on top of a deck makes it the deck's next version.
+- `GET /decks/{id}/export?format=pptx|odp|pdf|txt|png|jpg|svg&version=&slide=&width=&at=` → the file
   (`Content-Disposition` with the deck title). png/jpg of a whole deck is a `.zip` with one image per slide; with
   `slide` the deck is trimmed to that slide and the converter gets `slide` too, so png/jpg is the image itself.
   Any other format (ppt, key, html included: they open, they don't export) is `400 invalid_format`.
-- `GET /v1/decks/{id}/slides/{slide}/render?format=png|jpg&width=1920&version=&at=<ms>` → one slide as an image, how a
+- `GET /decks/{id}/slides/{slide}/render?format=png|jpg&width=1920&version=&at=<ms>` → one slide as an image, how a
   Carbon would see it (HTML elements run for `at` ms first, default 1500).
-- `POST /v1/decks/{id}/assets` (raw body, `Content-Type`, `X-Filename`) → `{ id, url, contentType, size }`;
-  `GET /v1/assets/{id}` (anyone who can view the deck; `?deck=&exp=&sig=` for the converter). The converter gets
-  `assetBase` = `{SILICON_PRESENT_BACKEND_URL}/v1/signed/{deck}/{exp}/{sig}/assets/` (valid one hour) and fetches
+- `POST /decks/{id}/assets` (raw body, `Content-Type`, `X-Filename`) → `{ id, url, contentType, size }`;
+  `GET /assets/{id}` (anyone who can view the deck; `?deck=&exp=&sig=` for the converter). The converter gets
+  `assetBase` = `{SILICON_PRESENT_BACKEND_URL}/signed/{deck}/{exp}/{sig}/assets/` (valid one hour) and fetches
   `assetBase + id`; the service collapses `//`, so `assetBase + "/" + id` works too.
 
 Historical exports and renders require editor access. Asset responses carry `nosniff`, `no-store` and a scriptless
@@ -744,20 +744,20 @@ Keynote conversions are separate OS processes and are not covered by that browse
 
 ### Presenting
 
-- `POST /v1/decks/{id}/presentations` → `{ id, followUrl, slide, step }` (anyone who can view may present).
-- `GET /v1/presentations/{p}`; `PUT /v1/presentations/{p} { slide, step }` (the presenter only);
-  `DELETE /v1/presentations/{p}` (stop); `GET /v1/presentations/{p}/live` (SSE: `state`, `ended`).
+- `POST /decks/{id}/presentations` → `{ id, followUrl, slide, step }` (anyone who can view may present).
+- `GET /presentations/{p}`; `PUT /presentations/{p} { slide, step }` (the presenter only);
+  `DELETE /presentations/{p}` (stop); `GET /presentations/{p}/live` (SSE: `state`, `ended`).
 - Following needs view access to the deck (or a public deck).
 
 ### Search and accounts
 
-- `GET /v1/search?q=` — every deck the caller can view whose title, slide text, notes or table text matches.
-- `GET /v1/accounts/resolve?q=c:ada` — for invites and mentions.
-- `GET /v1/me`.
-- `POST /v1/reports { message (≤ 10,000 chars), pr?: url, context?: object }` (any signed-in Carbon or Silicon;
+- `GET /search?q=` — every deck the caller can view whose title, slide text, notes or table text matches.
+- `GET /accounts/resolve?q=c:ada` — for invites and mentions.
+- `GET /me`.
+- `POST /reports { message (≤ 10,000 chars), pr?: url, context?: object }` (any signed-in Carbon or Silicon;
   `present report`) → `{ id }`. Each report is kept in `reports` (who, when, message, pr, context, service version,
   User-Agent), and the maintainers get it by email.
-- `POST /v1/accounts/webhook` — Silicon Accounts' signed webhook (`account.id_changed`, `account.updated`) refreshes
+- `POST /accounts/webhook` — Silicon Accounts' signed webhook (`account.id_changed`, `account.updated`) refreshes
   how that account is shown at once; on only when `PRESENT_ACCOUNTS_WEBHOOK_SECRET` is set.
 
 ### Answers (shapes the service returns)
@@ -767,14 +767,14 @@ JSON keys are camelCase. Lists are wrapped: `{ "decks": [...] }`, `{ "folders": 
 `{ "incoming": [...], "outgoing": [...] }`. Any `POST`/`PUT`/`PATCH`/`DELETE` may carry `Idempotency-Key`: a retry
 with the same key (same caller, method and path) gets the first answer back with `Idempotent-Replayed: true`.
 
-- **Account**: `{ uuid, id: "c:ada", kind: "carbon"|"silicon", displayName, pfp }` (`GET /v1/me` returns one;
-  `GET /v1/accounts/resolve?q=` returns `{ query, account }`, for an email `{ query, email, account | null }`).
+- **Account**: `{ uuid, id: "c:ada", kind: "carbon"|"silicon", displayName, pfp }` (`GET /me` returns one;
+  `GET /accounts/resolve?q=` returns `{ query, account }`, for an email `{ query, email, account | null }`).
 - **Deck**: `{ id, title, owner, creator, folder, publicMode, role: "owner"|"editor"|"commenter"|"viewer", version,
-  trashedAt, createdAt, updatedAt, link }`. `GET /v1/decks?scope=mine|shared|trash&folder=<id>|root` (no folder =
-  all of the scope; `folder=<id>` lists that folder for anyone who can view it). `POST /v1/decks` also takes
+  trashedAt, createdAt, updatedAt, link }`. `GET /decks?scope=mine|shared|trash&folder=<id>|root` (no folder =
+  all of the scope; `folder=<id>` lists that folder for anyone who can view it). `POST /decks` also takes
   `{ deck: DeckJSON }` to start from deck JSON (e.g. `present push` of a new folder).
 - **Folder**: `{ id, name, owner, creator, parent, publicMode, role, trashedAt, createdAt, updatedAt, link }`;
-  `GET /v1/folders?scope=mine|shared|trash&parent=<id>|root`. A folder's public mode applies to everything inside.
+  `GET /folders?scope=mine|shared|trash&parent=<id>|root`. A folder's public mode applies to everything inside.
 - **Content**: `GET …/content` → deck JSON (`format=text` → the text view, with open comments unless
   `comments=false`). Versions other than the latest need edit rights.
 - **Edits**: `{ version, changed, summary, touched, slidesAdded, elementsAdded: [{ slide, element }], replacements }`.
@@ -785,7 +785,7 @@ with the same key (same caller, method and path) gets the first answer back with
 - **Version**: `{ version (last seq), from (first seq), author, startedAt, endedAt, origins, change, summary
   ("si:designer changed slide 4"), name, namedBy }`. Explicit summaries (ops `summary`, restores, undo, imports) win
   over automatic ones. A named version ends its group. **Event**: `{ id, kind, actor, data, createdAt }`, also at
-  `GET /v1/decks/{id}/events`.
+  `GET /decks/{id}/events`.
 - **Compare**: `{ from, to, summary, diff: { deckFields, master?, slidesAdded, slidesRemoved, slidesMoved,
   slidesChanged: [{ id, number, fields, elementsAdded, elementsRemoved, elementsChanged: [{ id, kind, fields }],
   elementsReordered }] }, authors: { slideId: [Account] } }`. **Restore / undo**: `{ version, changed, summary,
@@ -803,7 +803,7 @@ with the same key (same caller, method and path) gets the first answer back with
   folder (with everything inside) moves to the recipient's top level and the previous owner keeps editor access.
 - **Asset**: `{ id, ref: "asset:<id>", url, filename, contentType, size }`.
 - **Presentation**: `{ id, deck, presenter, slide, slideNumber, step, startedAt, updatedAt, endedAt, followUrl }`;
-  `GET /v1/decks/{id}/presentations` lists the running ones. The deck's owner may also stop one.
+  `GET /decks/{id}/presentations` lists the running ones. The deck's owner may also stop one.
 - **Search result**: `{ deck: Deck, matches: [{ where: "title"|"slide"|"notes"|"table", slide?, slideNumber?,
   element?, text }] }`.
 - **Ting `data`**: `{ deck: { id, title, link }, slide: { id, number } | null, on: { anchor, label, quote }, thread:
@@ -823,7 +823,7 @@ Internal only (bound to 127.0.0.1, port `CONVERTER_PORT`, default 4322; every re
 LibreOffice profile, so several converters (one per lane) run side by side.
 
 `assetBase` is where the converter fetches `asset:<id>`: a URL prefix the id is appended to
-(`https://svc/v1/signed/<deck>/<exp>/<sig>/assets/` + id), or a template containing `{id}`.
+(`https://svc/signed/<deck>/<exp>/<sig>/assets/` + id), or a template containing `{id}`.
 
 - `POST /render { deck, slide, width?=1920, format?=png|jpg, at?, assetBase }` → the image (`image/png` or
   `image/jpeg`). Built with `packages/render`; the final state of every animation; HTML elements and videos run for

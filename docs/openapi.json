@@ -699,11 +699,11 @@
     }
   },
   "paths": {
-    "/v1/decks": {
+    "/decks": {
       "get": {
         "summary": "List decks",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_decks",
+        "operationId": "get_decks",
         "tags": [
           "decks"
         ],
@@ -762,7 +762,7 @@
       "post": {
         "summary": "Create a deck",
         "description": "Signed-in Carbon or Silicon and edit access to a destination folder.",
-        "operationId": "post_v1_decks",
+        "operationId": "post_decks",
         "tags": [
           "decks"
         ],
@@ -845,11 +845,11 @@
         }
       }
     },
-    "/v1/decks/{id}": {
+    "/decks/{id}": {
       "get": {
         "summary": "Read deck metadata",
         "description": "View access.",
-        "operationId": "get_v1_decks_id",
+        "operationId": "get_decks_id",
         "tags": [
           "decks"
         ],
@@ -904,7 +904,7 @@
       "patch": {
         "summary": "Rename or move a deck",
         "description": "Editor or owner for renaming, owner for moving.",
-        "operationId": "patch_v1_decks_id",
+        "operationId": "patch_decks_id",
         "tags": [
           "decks"
         ],
@@ -979,7 +979,7 @@
       "delete": {
         "summary": "Trash or permanently delete a deck",
         "description": "Owner. Trashing returns the updated deck. Permanent deletion requires prior trash and confirmation of the exact title.",
-        "operationId": "delete_v1_decks_id",
+        "operationId": "delete_decks_id",
         "tags": [
           "decks"
         ],
@@ -1044,11 +1044,11 @@
         }
       }
     },
-    "/v1/decks/{id}/untrash": {
+    "/decks/{id}/untrash": {
       "post": {
         "summary": "Restore a trashed deck",
         "description": "Owner.",
-        "operationId": "post_v1_decks_id_untrash",
+        "operationId": "post_decks_id_untrash",
         "tags": [
           "decks"
         ],
@@ -1096,11 +1096,11 @@
         }
       }
     },
-    "/v1/decks/{id}/access": {
+    "/decks/{id}/access": {
       "get": {
         "summary": "List individual and inherited access",
         "description": "Signed-in Carbon or Silicon with view access.",
-        "operationId": "get_v1_decks_id_access",
+        "operationId": "get_decks_id_access",
         "tags": [
           "decks"
         ],
@@ -1140,7 +1140,7 @@
       "post": {
         "summary": "Invite a Carbon or Silicon",
         "description": "Editor or owner. Existing grant updates return 200. Accepts an ID, UUID or email.",
-        "operationId": "post_v1_decks_id_access",
+        "operationId": "post_decks_id_access",
         "tags": [
           "decks"
         ],
@@ -1225,11 +1225,11 @@
         }
       }
     },
-    "/v1/decks/{id}/access/{member}": {
+    "/decks/{id}/access/{member}": {
       "patch": {
         "summary": "Change an individual role",
         "description": "Editor or owner.",
-        "operationId": "patch_v1_decks_id_access_member",
+        "operationId": "patch_decks_id_access_member",
         "tags": [
           "decks"
         ],
@@ -1310,7 +1310,7 @@
       "delete": {
         "summary": "Remove an individual grant",
         "description": "Editor or owner or self-removal by the member.",
-        "operationId": "delete_v1_decks_id_access_member",
+        "operationId": "delete_decks_id_access_member",
         "tags": [
           "decks"
         ],
@@ -1359,11 +1359,11 @@
         }
       }
     },
-    "/v1/decks/{id}/public": {
+    "/decks/{id}/public": {
       "put": {
         "summary": "Set public link permissions",
         "description": "Owner.",
-        "operationId": "put_v1_decks_id_public",
+        "operationId": "put_decks_id_public",
         "tags": [
           "decks"
         ],
@@ -1439,11 +1439,11 @@
         }
       }
     },
-    "/v1/decks/{id}/transfer": {
+    "/decks/{id}/transfer": {
       "post": {
         "summary": "Offer ownership",
         "description": "Owner.",
-        "operationId": "post_v1_decks_id_transfer",
+        "operationId": "post_decks_id_transfer",
         "tags": [
           "decks"
         ],
@@ -1509,11 +1509,11 @@
         }
       }
     },
-    "/v1/decks/{id}/groups": {
+    "/decks/{id}/groups": {
       "get": {
         "summary": "Read group grants, including inherited grants",
         "description": "Signed-in Carbon or Silicon with view access.",
-        "operationId": "get_v1_decks_id_groups",
+        "operationId": "get_decks_id_groups",
         "tags": [
           "decks"
         ],
@@ -1553,7 +1553,7 @@
       "put": {
         "summary": "Grant, change or remove group access",
         "description": "Editor or owner and current selectable target when granting.",
-        "operationId": "put_v1_decks_id_groups",
+        "operationId": "put_decks_id_groups",
         "tags": [
           "decks"
         ],
@@ -1639,11 +1639,11 @@
         }
       }
     },
-    "/v1/folders": {
+    "/folders": {
       "get": {
         "summary": "List folders",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_folders",
+        "operationId": "get_folders",
         "tags": [
           "folders"
         ],
@@ -1702,7 +1702,7 @@
       "post": {
         "summary": "Create a folder",
         "description": "Signed-in Carbon or Silicon and edit access to a destination folder.",
-        "operationId": "post_v1_folders",
+        "operationId": "post_folders",
         "tags": [
           "folders"
         ],
@@ -1770,11 +1770,11 @@
         }
       }
     },
-    "/v1/folders/{id}": {
+    "/folders/{id}": {
       "get": {
         "summary": "Read folder metadata",
         "description": "View access.",
-        "operationId": "get_v1_folders_id",
+        "operationId": "get_folders_id",
         "tags": [
           "folders"
         ],
@@ -1820,7 +1820,7 @@
       "patch": {
         "summary": "Rename or move a folder",
         "description": "Editor or owner for renaming, owner for moving.",
-        "operationId": "patch_v1_folders_id",
+        "operationId": "patch_folders_id",
         "tags": [
           "folders"
         ],
@@ -1895,7 +1895,7 @@
       "delete": {
         "summary": "Trash or permanently delete a folder",
         "description": "Owner. Trashing returns the updated folder. Permanent deletion requires prior trash and confirmation of the exact name.",
-        "operationId": "delete_v1_folders_id",
+        "operationId": "delete_folders_id",
         "tags": [
           "folders"
         ],
@@ -1960,11 +1960,11 @@
         }
       }
     },
-    "/v1/folders/{id}/untrash": {
+    "/folders/{id}/untrash": {
       "post": {
         "summary": "Restore a trashed folder",
         "description": "Owner.",
-        "operationId": "post_v1_folders_id_untrash",
+        "operationId": "post_folders_id_untrash",
         "tags": [
           "folders"
         ],
@@ -2012,11 +2012,11 @@
         }
       }
     },
-    "/v1/folders/{id}/access": {
+    "/folders/{id}/access": {
       "get": {
         "summary": "List individual and inherited access",
         "description": "Signed-in Carbon or Silicon with view access.",
-        "operationId": "get_v1_folders_id_access",
+        "operationId": "get_folders_id_access",
         "tags": [
           "folders"
         ],
@@ -2056,7 +2056,7 @@
       "post": {
         "summary": "Invite a Carbon or Silicon",
         "description": "Editor or owner. Existing grant updates return 200. Accepts an ID, UUID or email.",
-        "operationId": "post_v1_folders_id_access",
+        "operationId": "post_folders_id_access",
         "tags": [
           "folders"
         ],
@@ -2141,11 +2141,11 @@
         }
       }
     },
-    "/v1/folders/{id}/access/{member}": {
+    "/folders/{id}/access/{member}": {
       "patch": {
         "summary": "Change an individual role",
         "description": "Editor or owner.",
-        "operationId": "patch_v1_folders_id_access_member",
+        "operationId": "patch_folders_id_access_member",
         "tags": [
           "folders"
         ],
@@ -2226,7 +2226,7 @@
       "delete": {
         "summary": "Remove an individual grant",
         "description": "Editor or owner or self-removal by the member.",
-        "operationId": "delete_v1_folders_id_access_member",
+        "operationId": "delete_folders_id_access_member",
         "tags": [
           "folders"
         ],
@@ -2275,11 +2275,11 @@
         }
       }
     },
-    "/v1/folders/{id}/public": {
+    "/folders/{id}/public": {
       "put": {
         "summary": "Set public link permissions",
         "description": "Owner.",
-        "operationId": "put_v1_folders_id_public",
+        "operationId": "put_folders_id_public",
         "tags": [
           "folders"
         ],
@@ -2352,11 +2352,11 @@
         }
       }
     },
-    "/v1/folders/{id}/transfer": {
+    "/folders/{id}/transfer": {
       "post": {
         "summary": "Offer ownership",
         "description": "Owner.",
-        "operationId": "post_v1_folders_id_transfer",
+        "operationId": "post_folders_id_transfer",
         "tags": [
           "folders"
         ],
@@ -2422,11 +2422,11 @@
         }
       }
     },
-    "/v1/folders/{id}/groups": {
+    "/folders/{id}/groups": {
       "get": {
         "summary": "Read group grants, including inherited grants",
         "description": "Signed-in Carbon or Silicon with view access.",
-        "operationId": "get_v1_folders_id_groups",
+        "operationId": "get_folders_id_groups",
         "tags": [
           "folders"
         ],
@@ -2466,7 +2466,7 @@
       "put": {
         "summary": "Grant, change or remove group access",
         "description": "Editor or owner and current selectable target when granting.",
-        "operationId": "put_v1_folders_id_groups",
+        "operationId": "put_folders_id_groups",
         "tags": [
           "folders"
         ],
@@ -2552,11 +2552,11 @@
         }
       }
     },
-    "/v1/me": {
+    "/me": {
       "get": {
         "summary": "Read the signed-in account",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_me",
+        "operationId": "get_me",
         "tags": [
           "me"
         ],
@@ -2584,11 +2584,11 @@
         }
       }
     },
-    "/v1/accounts/resolve": {
+    "/accounts/resolve": {
       "get": {
         "summary": "Resolve a UUID, public ID or email",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_accounts_resolve",
+        "operationId": "get_accounts_resolve",
         "tags": [
           "accounts"
         ],
@@ -2644,11 +2644,11 @@
         }
       }
     },
-    "/v1/people": {
+    "/people": {
       "get": {
         "summary": "Find collaborators and contacts",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_people",
+        "operationId": "get_people",
         "tags": [
           "people"
         ],
@@ -2699,11 +2699,11 @@
         }
       }
     },
-    "/v1/contacts": {
+    "/contacts": {
       "get": {
         "summary": "List saved contacts",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_contacts",
+        "operationId": "get_contacts",
         "tags": [
           "contacts"
         ],
@@ -2756,7 +2756,7 @@
       "post": {
         "summary": "Save a name and trust level in Silicon Contacts",
         "description": "Signed-in account, own address book with a connection.",
-        "operationId": "post_v1_contacts",
+        "operationId": "post_contacts",
         "tags": [
           "contacts"
         ],
@@ -2824,11 +2824,11 @@
         }
       }
     },
-    "/v1/contacts/{id}": {
+    "/contacts/{id}": {
       "delete": {
         "summary": "Remove a saved contact from Silicon Contacts",
         "description": "Signed-in account, own address book with a connection.",
-        "operationId": "delete_v1_contacts_id",
+        "operationId": "delete_contacts_id",
         "tags": [
           "contacts"
         ],
@@ -2881,11 +2881,11 @@
         }
       }
     },
-    "/v1/contacts/connection": {
+    "/contacts/connection": {
       "get": {
         "summary": "Read address-book consent",
         "description": "Signed-in account, own address book.",
-        "operationId": "get_v1_contacts_connection",
+        "operationId": "get_contacts_connection",
         "tags": [
           "contacts"
         ],
@@ -2920,7 +2920,7 @@
       "put": {
         "summary": "Connect or disconnect Silicon Contacts",
         "description": "Signed-in account, own address book.",
-        "operationId": "put_v1_contacts_connection",
+        "operationId": "put_contacts_connection",
         "tags": [
           "contacts"
         ],
@@ -2983,11 +2983,11 @@
         }
       }
     },
-    "/v1/contacts/photos/{photo}": {
+    "/contacts/photos/{photo}": {
       "get": {
         "summary": "Read a private saved contact photo",
         "description": "Signed-in account, own address book with a connection.",
-        "operationId": "get_v1_contacts_photos_photo",
+        "operationId": "get_contacts_photos_photo",
         "tags": [
           "contacts"
         ],
@@ -3026,11 +3026,11 @@
         }
       }
     },
-    "/v1/organizations": {
+    "/organizations": {
       "get": {
         "summary": "List memberships, capabilities and share targets",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_organizations",
+        "operationId": "get_organizations",
         "tags": [
           "organizations"
         ],
@@ -3058,11 +3058,11 @@
         }
       }
     },
-    "/v1/organizations/{org}": {
+    "/organizations/{org}": {
       "get": {
         "summary": "Read visible teams and members",
         "description": "Current organization and action capabilities.",
-        "operationId": "get_v1_organizations_org",
+        "operationId": "get_organizations_org",
         "tags": [
           "organizations"
         ],
@@ -3146,11 +3146,11 @@
         }
       }
     },
-    "/v1/organizations/{org}/actions": {
+    "/organizations/{org}/actions": {
       "post": {
         "summary": "Apply an authorized organization action",
         "description": "Current organization and action capabilities. Additional action fields follow the Organizations app integration guide.",
-        "operationId": "post_v1_organizations_org_actions",
+        "operationId": "post_organizations_org_actions",
         "tags": [
           "organizations"
         ],
@@ -3247,11 +3247,11 @@
         }
       }
     },
-    "/v1/transfers": {
+    "/transfers": {
       "get": {
         "summary": "List incoming and outgoing ownership transfers",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_transfers",
+        "operationId": "get_transfers",
         "tags": [
           "transfers"
         ],
@@ -3306,11 +3306,11 @@
         }
       }
     },
-    "/v1/transfers/{id}/{action}": {
+    "/transfers/{id}/{action}": {
       "post": {
         "summary": "Accept, decline or cancel an offer",
         "description": "Recipient for accept or decline, sender for cancel.",
-        "operationId": "post_v1_transfers_id_action",
+        "operationId": "post_transfers_id_action",
         "tags": [
           "transfers"
         ],
@@ -3371,11 +3371,11 @@
         }
       }
     },
-    "/v1/search": {
+    "/search": {
       "get": {
         "summary": "Search accessible slides, notes, tables and titles",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_search",
+        "operationId": "get_search",
         "tags": [
           "search"
         ],
@@ -3433,11 +3433,11 @@
         }
       }
     },
-    "/v1/tickets": {
+    "/tickets": {
       "post": {
         "summary": "Get a browser ticket for one live stream or upload",
-        "description": "For the site's own server, which holds the access token: the page gets the ticket instead. Works for GET /v1/decks/{id}/live, /v1/presentations/{id}/live and /v1/library/events, and POST /v1/imports, /v1/decks/{id}/imports and /v1/decks/{id}/assets. A page of Present's own site sends the ticket once, within expiresIn seconds, as ?ticket= on a stream or in X-Present-Ticket. Null means the request needs none. writes sends edits and presence for the deck of a signed-in reader's stream. Other frontends use their access token.",
-        "operationId": "post_v1_tickets",
+        "description": "For the site's own server, which holds the access token: the page gets the ticket instead. Works for GET /decks/{id}/live, /presentations/{id}/live and /library/events, and POST /imports, /decks/{id}/imports and /decks/{id}/assets. A page of Present's own site sends the ticket once, within expiresIn seconds, as ?ticket= on a stream or in X-Present-Ticket. Null means the request needs none. writes sends edits and presence for the deck of a signed-in reader's stream. Other frontends use their access token.",
+        "operationId": "post_tickets",
         "tags": [
           "tickets"
         ],
@@ -3521,11 +3521,11 @@
         }
       }
     },
-    "/v1/reports": {
+    "/reports": {
       "post": {
         "summary": "Report an integration problem",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "post_v1_reports",
+        "operationId": "post_reports",
         "tags": [
           "reports"
         ],
@@ -3595,11 +3595,11 @@
         }
       }
     },
-    "/v1/library/events": {
+    "/library/events": {
       "get": {
         "summary": "Subscribe to library refresh hints",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_library_events",
+        "operationId": "get_library_events",
         "tags": [
           "library"
         ],
@@ -3627,11 +3627,11 @@
         }
       }
     },
-    "/v1/decks/{id}/live": {
+    "/decks/{id}/live": {
       "get": {
         "summary": "Subscribe to Yjs updates and presence",
         "description": "View access.",
-        "operationId": "get_v1_decks_id_live",
+        "operationId": "get_decks_id_live",
         "tags": [
           "decks"
         ],
@@ -3698,11 +3698,11 @@
         }
       }
     },
-    "/v1/decks/{id}/content": {
+    "/decks/{id}/content": {
       "get": {
         "summary": "Read a deck as JSON or text",
         "description": "View access on current content, editor for history.",
-        "operationId": "get_v1_decks_id_content",
+        "operationId": "get_decks_id_content",
         "tags": [
           "decks"
         ],
@@ -3786,11 +3786,11 @@
         }
       }
     },
-    "/v1/decks/{id}/edits": {
+    "/decks/{id}/edits": {
       "post": {
         "summary": "Apply an atomic batch of slide editing operations",
         "description": "Editor or owner.",
-        "operationId": "post_v1_decks_id_edits",
+        "operationId": "post_decks_id_edits",
         "tags": [
           "decks"
         ],
@@ -3876,11 +3876,11 @@
         }
       }
     },
-    "/v1/decks/{id}/updates": {
+    "/decks/{id}/updates": {
       "post": {
         "summary": "Apply a base64 Yjs update",
         "description": "Editor or owner.",
-        "operationId": "post_v1_decks_id_updates",
+        "operationId": "post_decks_id_updates",
         "tags": [
           "decks"
         ],
@@ -3949,11 +3949,11 @@
         }
       }
     },
-    "/v1/decks/{id}/presence": {
+    "/decks/{id}/presence": {
       "post": {
         "summary": "Publish cursor and selection",
         "description": "Signed-in Carbon or Silicon with view access.",
-        "operationId": "post_v1_decks_id_presence",
+        "operationId": "post_decks_id_presence",
         "tags": [
           "decks"
         ],
@@ -4054,11 +4054,11 @@
         }
       }
     },
-    "/v1/decks/{id}/versions": {
+    "/decks/{id}/versions": {
       "get": {
         "summary": "List versions and history events",
         "description": "Editor or owner.",
-        "operationId": "get_v1_decks_id_versions",
+        "operationId": "get_decks_id_versions",
         "tags": [
           "decks"
         ],
@@ -4119,11 +4119,11 @@
         }
       }
     },
-    "/v1/decks/{id}/versions/{version}/name": {
+    "/decks/{id}/versions/{version}/name": {
       "post": {
         "summary": "Name a version",
         "description": "Editor or owner.",
-        "operationId": "post_v1_decks_id_versions_version_name",
+        "operationId": "post_decks_id_versions_version_name",
         "tags": [
           "decks"
         ],
@@ -4212,11 +4212,11 @@
         }
       }
     },
-    "/v1/decks/{id}/compare": {
+    "/decks/{id}/compare": {
       "get": {
         "summary": "Compare two versions",
         "description": "Editor or owner.",
-        "operationId": "get_v1_decks_id_compare",
+        "operationId": "get_decks_id_compare",
         "tags": [
           "decks"
         ],
@@ -4270,11 +4270,11 @@
         }
       }
     },
-    "/v1/decks/{id}/restore": {
+    "/decks/{id}/restore": {
       "post": {
         "summary": "Restore a deck, slide or element",
         "description": "Editor or owner.",
-        "operationId": "post_v1_decks_id_restore",
+        "operationId": "post_decks_id_restore",
         "tags": [
           "decks"
         ],
@@ -4346,11 +4346,11 @@
         }
       }
     },
-    "/v1/decks/{id}/undo-account": {
+    "/decks/{id}/undo-account": {
       "post": {
         "summary": "Undo one account’s changes since a version",
         "description": "Editor or owner.",
-        "operationId": "post_v1_decks_id_undo_account",
+        "operationId": "post_decks_id_undo_account",
         "tags": [
           "decks"
         ],
@@ -4420,11 +4420,11 @@
         }
       }
     },
-    "/v1/decks/{id}/events": {
+    "/decks/{id}/events": {
       "get": {
         "summary": "Read resource history events",
         "description": "Signed-in Carbon or Silicon with view access.",
-        "operationId": "get_v1_decks_id_events",
+        "operationId": "get_decks_id_events",
         "tags": [
           "decks"
         ],
@@ -4471,11 +4471,11 @@
         }
       }
     },
-    "/v1/decks/{id}/viewers": {
+    "/decks/{id}/viewers": {
       "get": {
         "summary": "Read collected viewer emails and visit counts",
         "description": "Owner.",
-        "operationId": "get_v1_decks_id_viewers",
+        "operationId": "get_decks_id_viewers",
         "tags": [
           "decks"
         ],
@@ -4522,11 +4522,11 @@
         }
       }
     },
-    "/v1/decks/{id}/threads": {
+    "/decks/{id}/threads": {
       "get": {
         "summary": "Read comment threads",
         "description": "View access.",
-        "operationId": "get_v1_decks_id_threads",
+        "operationId": "get_decks_id_threads",
         "tags": [
           "decks"
         ],
@@ -4601,7 +4601,7 @@
       "post": {
         "summary": "Create a comment thread",
         "description": "Commenter, editor or owner.",
-        "operationId": "post_v1_decks_id_threads",
+        "operationId": "post_decks_id_threads",
         "tags": [
           "decks"
         ],
@@ -4678,11 +4678,11 @@
         }
       }
     },
-    "/v1/threads/{id}/replies": {
+    "/threads/{id}/replies": {
       "post": {
         "summary": "Reply to a thread",
         "description": "Commenter, editor or owner.",
-        "operationId": "post_v1_threads_id_replies",
+        "operationId": "post_threads_id_replies",
         "tags": [
           "threads"
         ],
@@ -4769,11 +4769,11 @@
         }
       }
     },
-    "/v1/threads/{id}/resolve": {
+    "/threads/{id}/resolve": {
       "post": {
         "summary": "Resolve a thread",
         "description": "Commenter, editor or owner.",
-        "operationId": "post_v1_threads_id_resolve",
+        "operationId": "post_threads_id_resolve",
         "tags": [
           "threads"
         ],
@@ -4821,11 +4821,11 @@
         }
       }
     },
-    "/v1/threads/{id}/reopen": {
+    "/threads/{id}/reopen": {
       "post": {
         "summary": "Reopen a thread",
         "description": "Commenter, editor or owner.",
-        "operationId": "post_v1_threads_id_reopen",
+        "operationId": "post_threads_id_reopen",
         "tags": [
           "threads"
         ],
@@ -4873,11 +4873,11 @@
         }
       }
     },
-    "/v1/comments/{id}": {
+    "/comments/{id}": {
       "patch": {
         "summary": "Edit a comment",
         "description": "Commenter, editor or owner and comment author.",
-        "operationId": "patch_v1_comments_id",
+        "operationId": "patch_comments_id",
         "tags": [
           "comments"
         ],
@@ -4945,7 +4945,7 @@
       "delete": {
         "summary": "Delete a comment",
         "description": "Commenter, editor or owner and comment author or deck owner.",
-        "operationId": "delete_v1_comments_id",
+        "operationId": "delete_comments_id",
         "tags": [
           "comments"
         ],
@@ -4986,11 +4986,11 @@
         }
       }
     },
-    "/v1/comments/{id}/reactions/{emoji}": {
+    "/comments/{id}/reactions/{emoji}": {
       "put": {
         "summary": "Add your reaction",
         "description": "Commenter, editor or owner.",
-        "operationId": "put_v1_comments_id_reactions_emoji",
+        "operationId": "put_comments_id_reactions_emoji",
         "tags": [
           "comments"
         ],
@@ -5048,7 +5048,7 @@
       "delete": {
         "summary": "Remove your reaction",
         "description": "Commenter, editor or owner.",
-        "operationId": "delete_v1_comments_id_reactions_emoji",
+        "operationId": "delete_comments_id_reactions_emoji",
         "tags": [
           "comments"
         ],
@@ -5104,11 +5104,11 @@
         }
       }
     },
-    "/v1/themes": {
+    "/themes": {
       "get": {
         "summary": "List personal themes",
         "description": "Signed-in Carbon or Silicon.",
-        "operationId": "get_v1_themes",
+        "operationId": "get_themes",
         "tags": [
           "themes"
         ],
@@ -5146,7 +5146,7 @@
       "post": {
         "summary": "Save a personal theme",
         "description": "Signed-in Carbon or Silicon and editor access when copying from a deck.",
-        "operationId": "post_v1_themes",
+        "operationId": "post_themes",
         "tags": [
           "themes"
         ],
@@ -5208,11 +5208,11 @@
         }
       }
     },
-    "/v1/themes/{id}": {
+    "/themes/{id}": {
       "get": {
         "summary": "Read a saved theme",
         "description": "Theme owner.",
-        "operationId": "get_v1_themes_id",
+        "operationId": "get_themes_id",
         "tags": [
           "themes"
         ],
@@ -5252,7 +5252,7 @@
       "patch": {
         "summary": "Edit a saved theme",
         "description": "Theme owner.",
-        "operationId": "patch_v1_themes_id",
+        "operationId": "patch_themes_id",
         "tags": [
           "themes"
         ],
@@ -5325,7 +5325,7 @@
       "delete": {
         "summary": "Delete a saved theme",
         "description": "Theme owner.",
-        "operationId": "delete_v1_themes_id",
+        "operationId": "delete_themes_id",
         "tags": [
           "themes"
         ],
@@ -5366,11 +5366,11 @@
         }
       }
     },
-    "/v1/themes/{id}/use": {
+    "/themes/{id}/use": {
       "post": {
         "summary": "Prepare a theme and its fonts for a deck",
         "description": "Theme owner and deck editor. Apply the returned theme with update_deck to record an undoable edit.",
-        "operationId": "post_v1_themes_id_use",
+        "operationId": "post_themes_id_use",
         "tags": [
           "themes"
         ],
@@ -5442,11 +5442,11 @@
         }
       }
     },
-    "/v1/imports": {
+    "/imports": {
       "post": {
         "summary": "Import a file as a new deck",
         "description": "Signed-in Carbon or Silicon. Raw file bytes with the actual media type. Maximum 512 MiB.",
-        "operationId": "post_v1_imports",
+        "operationId": "post_imports",
         "tags": [
           "imports"
         ],
@@ -5513,11 +5513,11 @@
         }
       }
     },
-    "/v1/decks/{id}/imports": {
+    "/decks/{id}/imports": {
       "post": {
         "summary": "Import a file into an existing deck",
         "description": "Editor or owner. Raw file bytes with the actual media type. Maximum 512 MiB.",
-        "operationId": "post_v1_decks_id_imports",
+        "operationId": "post_decks_id_imports",
         "tags": [
           "decks"
         ],
@@ -5585,11 +5585,11 @@
         }
       }
     },
-    "/v1/decks/{id}/assets": {
+    "/decks/{id}/assets": {
       "post": {
         "summary": "Upload an asset",
         "description": "Editor or owner. Raw file bytes with the actual media type. Maximum 512 MiB.",
-        "operationId": "post_v1_decks_id_assets",
+        "operationId": "post_decks_id_assets",
         "tags": [
           "decks"
         ],
@@ -5657,11 +5657,11 @@
         }
       }
     },
-    "/v1/assets/{id}": {
+    "/assets/{id}": {
       "get": {
         "summary": "Download a deck asset",
         "description": "View access.",
-        "operationId": "get_v1_assets_id",
+        "operationId": "get_assets_id",
         "tags": [
           "assets"
         ],
@@ -5715,11 +5715,11 @@
         }
       }
     },
-    "/v1/decks/{id}/slides/{slide}/render": {
+    "/decks/{id}/slides/{slide}/render": {
       "get": {
         "summary": "Render a slide image",
         "description": "View access on current content, editor for history.",
-        "operationId": "get_v1_decks_id_slides_slide_render",
+        "operationId": "get_decks_id_slides_slide_render",
         "tags": [
           "decks"
         ],
@@ -5819,11 +5819,11 @@
         }
       }
     },
-    "/v1/decks/{id}/export": {
+    "/decks/{id}/export": {
       "get": {
         "summary": "Export slides",
         "description": "View access on current content, editor for history.",
-        "operationId": "get_v1_decks_id_export",
+        "operationId": "get_decks_id_export",
         "tags": [
           "decks"
         ],
@@ -5938,11 +5938,11 @@
         }
       }
     },
-    "/v1/decks/{id}/presentations": {
+    "/decks/{id}/presentations": {
       "get": {
         "summary": "List active presentations",
         "description": "View access.",
-        "operationId": "get_v1_decks_id_presentations",
+        "operationId": "get_decks_id_presentations",
         "tags": [
           "decks"
         ],
@@ -6005,7 +6005,7 @@
       "post": {
         "summary": "Start a live presentation",
         "description": "Signed-in Carbon or Silicon with view access.",
-        "operationId": "post_v1_decks_id_presentations",
+        "operationId": "post_decks_id_presentations",
         "tags": [
           "decks"
         ],
@@ -6068,11 +6068,11 @@
         }
       }
     },
-    "/v1/presentations/{id}": {
+    "/presentations/{id}": {
       "get": {
         "summary": "Read the presenter position",
         "description": "View access.",
-        "operationId": "get_v1_presentations_id",
+        "operationId": "get_presentations_id",
         "tags": [
           "presentations"
         ],
@@ -6127,7 +6127,7 @@
       "put": {
         "summary": "Advance or reposition the presentation",
         "description": "Presenter with view access.",
-        "operationId": "put_v1_presentations_id",
+        "operationId": "put_presentations_id",
         "tags": [
           "presentations"
         ],
@@ -6195,7 +6195,7 @@
       "delete": {
         "summary": "Stop presenting",
         "description": "Presenter or deck owner.",
-        "operationId": "delete_v1_presentations_id",
+        "operationId": "delete_presentations_id",
         "tags": [
           "presentations"
         ],
@@ -6236,11 +6236,11 @@
         }
       }
     },
-    "/v1/presentations/{id}/live": {
+    "/presentations/{id}/live": {
       "get": {
         "summary": "Follow the presenter in real time",
         "description": "View access.",
-        "operationId": "get_v1_presentations_id_live",
+        "operationId": "get_presentations_id_live",
         "tags": [
           "presentations"
         ],

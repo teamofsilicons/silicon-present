@@ -11,40 +11,40 @@ import { readAccount, readThread } from "./normalize-api";
 import type { Anchor, AnchorSnapshot, Thread } from "./types";
 
 export async function createThread(deckId: string, anchor: Anchor, body: string, me: string | null): Promise<Thread> {
-  const answer = await api.post<unknown>(`/v1/decks/${seg(deckId)}/threads`, { anchor, body }, { idempotencyKey: true });
+  const answer = await api.post<unknown>(`/decks/${seg(deckId)}/threads`, { anchor, body }, { idempotencyKey: true });
   return readThread(answer, me);
 }
 
 export async function replyTo(threadId: string, body: string, me: string | null): Promise<Thread | null> {
-  const answer = await api.post<unknown>(`/v1/threads/${seg(threadId)}/replies`, { body }, { idempotencyKey: true });
+  const answer = await api.post<unknown>(`/threads/${seg(threadId)}/replies`, { body }, { idempotencyKey: true });
   const thread = readThread(answer, me);
   return thread.id ? thread : null;
 }
 
 export async function setResolved(threadId: string, resolved: boolean, me: string | null): Promise<Thread | null> {
-  const answer = await api.post<unknown>(`/v1/threads/${seg(threadId)}/${resolved ? "resolve" : "reopen"}`);
+  const answer = await api.post<unknown>(`/threads/${seg(threadId)}/${resolved ? "resolve" : "reopen"}`);
   const thread = readThread(answer, me);
   return thread.id ? thread : null;
 }
 
 export async function editComment(commentId: string, body: string): Promise<void> {
-  await api.patch(`/v1/comments/${seg(commentId)}`, { body });
+  await api.patch(`/comments/${seg(commentId)}`, { body });
 }
 
 export async function deleteComment(commentId: string): Promise<void> {
-  await api.delete(`/v1/comments/${seg(commentId)}`);
+  await api.delete(`/comments/${seg(commentId)}`);
 }
 
 export async function react(commentId: string, emoji: string, on: boolean): Promise<void> {
-  if (on) await api.put(`/v1/comments/${seg(commentId)}/reactions/${seg(emoji)}`);
-  else await api.delete(`/v1/comments/${seg(commentId)}/reactions/${seg(emoji)}`);
+  if (on) await api.put(`/comments/${seg(commentId)}/reactions/${seg(emoji)}`);
+  else await api.delete(`/comments/${seg(commentId)}/reactions/${seg(emoji)}`);
 }
 
 /** Accounts a mention can name: anyone the service can resolve by c:/si: id (or a prefix of one). */
 export async function resolveAccounts(q: string): Promise<LiveAccount[]> {
   if (!q.trim()) return [];
   try {
-    const answer = await api.get<unknown>("/v1/accounts/resolve", { query: { q } });
+    const answer = await api.get<unknown>("/accounts/resolve", { query: { q } });
     const o = (answer ?? {}) as { account?: unknown; accounts?: unknown[]; matches?: unknown[] };
     const list = Array.isArray(answer) ? answer : (o.accounts ?? o.matches ?? (o.account ? [o.account] : [answer]));
     return list.map(readAccount).filter(Boolean) as LiveAccount[];
@@ -56,7 +56,7 @@ export async function resolveAccounts(q: string): Promise<LiveAccount[]> {
 /** Everyone the deck is shared with (and its owner), for @ suggestions. Viewers may not be allowed to list them. */
 export async function deckMembers(deckId: string): Promise<LiveAccount[]> {
   try {
-    const answer = await api.get<unknown>(`/v1/decks/${seg(deckId)}/access`);
+    const answer = await api.get<unknown>(`/decks/${seg(deckId)}/access`);
     const o = (answer ?? {}) as Record<string, unknown>;
     const list = (Array.isArray(answer) ? answer : (o.members ?? o.access ?? o.items ?? [])) as unknown[];
     const out: LiveAccount[] = [];

@@ -49,18 +49,18 @@ export function idOf(answer: unknown, key: "deck" | "folder" = "deck"): string {
 }
 
 export async function createDeck(context: BrowserContext, title: string, folder?: string): Promise<string> {
-  const { body } = await call(context, "POST", "/v1/decks", { title, ...(folder ? { folder } : {}) });
+  const { body } = await call(context, "POST", "/decks", { title, ...(folder ? { folder } : {}) });
   return idOf(body);
 }
 
 export async function createFolder(context: BrowserContext, name: string, parent?: string): Promise<string> {
-  const { body } = await call(context, "POST", "/v1/folders", { name, ...(parent ? { parent } : {}) });
+  const { body } = await call(context, "POST", "/folders", { name, ...(parent ? { parent } : {}) });
   return idOf(body, "folder");
 }
 
 /** One edit request of ops (docs/architecture.md "Edit ops"); returns the deck's version after it. */
 export async function edit(context: BrowserContext, deck: string, ops: unknown[], summary?: string): Promise<number> {
-  const { body } = await call<{ version?: number }>(context, "POST", `/v1/decks/${deck}/edits`, { ops, ...(summary ? { summary } : {}) });
+  const { body } = await call<{ version?: number }>(context, "POST", `/decks/${deck}/edits`, { ops, ...(summary ? { summary } : {}) });
   return body?.version ?? 0;
 }
 
@@ -72,7 +72,7 @@ export function textElement(id: string, text: string, extra: Record<string, unkn
 /** A deck with `slides` slides, each a title text; returns the slide ids in order. */
 export async function deckWithSlides(context: BrowserContext, deck: string, slides: Array<{ id: string; title: string; notes?: string; skipped?: boolean; animated?: boolean; transition?: boolean; html?: boolean }>): Promise<string[]> {
   // A new deck starts with one blank title slide: these slides replace it, so a test knows every slide there is.
-  const existing = await call<{ slides: Array<{ id: string }> }>(context, "GET", `/v1/decks/${deck}/content?format=json`);
+  const existing = await call<{ slides: Array<{ id: string }> }>(context, "GET", `/decks/${deck}/content?format=json`);
   const ops: unknown[] = existing.body.slides.map(slide => ({ op: "delete_slide", slide: slide.id }));
   let after: string | null = null;
   for (const slide of slides) {

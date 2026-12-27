@@ -82,7 +82,7 @@ async fn request(
     let mut url = st.cfg.organizations_url.clone();
     url.path_segments_mut()
         .map_err(|_| unavailable())?
-        .extend(["v1", "integrations", &st.cfg.app_id])
+        .extend(["integrations", &st.cfg.app_id])
         .extend(path);
     let mut req = st
         .http
@@ -178,18 +178,18 @@ pub async fn groups(st: &AppState, uuid: Uuid) -> ApiResult<Vec<String>> {
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route("/v1/organizations", get(list))
-        .route("/v1/organizations/{org}", get(detail))
+        .route("/organizations", get(list))
+        .route("/organizations/{org}", get(detail))
         .route(
-            "/v1/organizations/{org}/actions",
+            "/organizations/{org}/actions",
             axum::routing::post(action),
         )
         .route(
-            "/v1/decks/{id}/groups",
+            "/decks/{id}/groups",
             get(deck_groups).put(set_deck_group),
         )
         .route(
-            "/v1/folders/{id}/groups",
+            "/folders/{id}/groups",
             get(folder_groups).put(set_folder_group),
         )
 }

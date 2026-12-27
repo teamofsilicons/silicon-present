@@ -12,7 +12,7 @@ async fn public(s: &Stack, deck: &str, owner: &Person, mode: &str, required: boo
     let (status, body) = s
         .req(
             "PUT",
-            &format!("/v1/decks/{deck}/public"),
+            &format!("/decks/{deck}/public"),
             Some(owner),
             Some(json!({"mode":mode,"requireEmail":required})),
         )
@@ -28,7 +28,7 @@ async fn guest(s: &Stack, path: &str, email: &str) -> (u16, Value) {
 
 async fn viewers(s: &Stack, deck: &str, owner: &Person) -> Vec<Value> {
     let (status, body) = s
-        .get(&format!("/v1/decks/{deck}/viewers"), Some(owner))
+        .get(&format!("/decks/{deck}/viewers"), Some(owner))
         .await;
     assert_eq!(status, 200, "{body}");
     body["viewers"].as_array().expect("viewers array").clone()
@@ -37,7 +37,7 @@ async fn viewers(s: &Stack, deck: &str, owner: &Person) -> Vec<Value> {
 async fn asset(s: &Stack, deck: &str, owner: &Person) -> String {
     let response = s
         .http
-        .post(format!("{}/v1/decks/{deck}/assets", s.url))
+        .post(format!("{}/decks/{deck}/assets", s.url))
         .bearer_auth(&owner.token)
         .header("content-type", "image/png")
         .body(PNG)
@@ -53,7 +53,7 @@ async fn asset(s: &Stack, deck: &str, owner: &Person) -> String {
 
 async fn presentation(s: &Stack, deck: &str, owner: &Person) -> String {
     let (status, body) = s
-        .post(&format!("/v1/decks/{deck}/presentations"), owner, json!({}))
+        .post(&format!("/decks/{deck}/presentations"), owner, json!({}))
         .await;
     assert_eq!(status, 201, "{body}");
     body["id"].as_str().unwrap().to_owned()
@@ -72,16 +72,16 @@ async fn every_public_read_and_head_requires_email_but_converter_capabilities_st
     let pid = presentation(&s, &id, &owner).await;
     public(&s, &id, &owner, "view", true).await;
     let paths = [
-        format!("/v1/decks/{id}"),
-        format!("/v1/decks/{id}/content"),
-        format!("/v1/decks/{id}/threads"),
-        format!("/v1/decks/{id}/presentations"),
-        format!("/v1/decks/{id}/live"),
-        format!("/v1/decks/{id}/export?format=pdf"),
-        format!("/v1/decks/{id}/slides/{slide}/render?format=png"),
-        format!("/v1/assets/{asset}"),
-        format!("/v1/presentations/{pid}"),
-        format!("/v1/presentations/{pid}/live"),
+        format!("/decks/{id}"),
+        format!("/decks/{id}/content"),
+        format!("/decks/{id}/threads"),
+        format!("/decks/{id}/presentations"),
+        format!("/decks/{id}/live"),
+        format!("/decks/{id}/export?format=pdf"),
+        format!("/decks/{id}/slides/{slide}/render?format=png"),
+        format!("/assets/{asset}"),
+        format!("/presentations/{pid}"),
+        format!("/presentations/{pid}/live"),
     ];
     for path in &paths {
         let (status, body) = s.get(path, None).await;
@@ -90,11 +90,11 @@ async fn every_public_read_and_head_requires_email_but_converter_capabilities_st
         let ((status, _), _) = s.req_h("HEAD", path, None, None, &[]).await;
         assert_eq!(status, 403, "HEAD {path}");
     }
-    assert_eq!(s.get(&format!("/v1/decks/{id}/content?email=pretend@example.test&viewer_email=pretend@example.test"), None).await.0, 403);
+    assert_eq!(s.get(&format!("/decks/{id}/content?email=pretend@example.test&viewer_email=pretend@example.test"), None).await.0, 403);
     let ((status, _), _) = s
         .req_h(
             "GET",
-            &format!("/v1/assets/{asset}"),
+            &format!("/assets/{asset}"),
             None,
             None,
             &[("range", "bytes=0-3")],
@@ -105,13 +105,13 @@ async fn every_public_read_and_head_requires_email_but_converter_capabilities_st
 
     // Neither title metadata nor background/image requests constitute a view.
     assert_eq!(
-        guest(&s, &format!("/v1/decks/{id}"), "guest@example.test")
+        guest(&s, &format!("/decks/{id}"), "guest@example.test")
             .await
             .0,
         200
     );
     assert_eq!(
-        guest(&s, &format!("/v1/assets/{asset}"), "guest@example.test")
+        guest(&s, &format!("/assets/{asset}"), "guest@example.test")
             .await
             .0,
         200
@@ -141,7 +141,7 @@ async fn every_public_read_and_head_requires_email_but_converter_capabilities_st
     assert_eq!(signed.bytes().await.unwrap().as_ref(), PNG);
     assert_eq!(
         s.get(
-            &format!("/v1/assets/{asset}?deck={id}&exp=9999999999&sig=forged"),
+            &format!("/assets/{asset}?deck={id}&exp=9999999999&sig=forged"),
             None
         )
         .await
@@ -159,7 +159,7 @@ async fn owner_history_distinguishes_account_and_entered_email_and_deduplicates_
     let no_email = s.person("si:no-email");
     let id = s.deck(&owner, "Viewer identities").await;
     public(&s, &id, &owner, "view", true).await;
-    let content = format!("/v1/decks/{id}/content");
+    let content = format!("/decks/{id}/content");
     assert_eq!(s.get(&content, Some(&owner)).await.0, 200);
     assert!(viewers(&s, &id, &owner).await.is_empty());
 
@@ -230,13 +230,13 @@ async fn owner_history_distinguishes_account_and_entered_email_and_deduplicates_
 
     s.share("decks", &id, &owner, &account.handle, "editor")
         .await;
-    let list = format!("/v1/decks/{id}/viewers");
+    let list = format!("/decks/{id}/viewers");
     assert_eq!(s.get(&list, Some(&account)).await.0, 403);
     assert_eq!(guest(&s, &list, "owner@example.test").await.0, 401);
     let (status, body) = s
         .req(
             "PUT",
-            &format!("/v1/decks/{id}/public"),
+            &format!("/decks/{id}/public"),
             Some(&account),
             Some(json!({"mode":"view","requireEmail":false})),
         )
@@ -253,7 +253,7 @@ async fn entered_email_never_grants_write_or_private_access_and_inherited_public
     let id = s.deck(&owner, "Public permissions").await;
     public(&s, &id, &owner, "edit", true).await;
     assert_eq!(
-        guest(&s, &format!("/v1/decks/{id}/content"), "owner@example.test")
+        guest(&s, &format!("/decks/{id}/content"), "owner@example.test")
             .await
             .0,
         200
@@ -261,7 +261,7 @@ async fn entered_email_never_grants_write_or_private_access_and_inherited_public
     let ((status, _), _) = s
         .req_h(
             "POST",
-            &format!("/v1/decks/{id}/edits"),
+            &format!("/decks/{id}/edits"),
             None,
             Some(json!({"ops":[{"op":"add_slide","slide":{}}]})),
             &[(EMAIL_HEADER, "owner@example.test")],
@@ -270,7 +270,7 @@ async fn entered_email_never_grants_write_or_private_access_and_inherited_public
     assert_eq!(status, 401);
     public(&s, &id, &owner, "off", true).await;
     assert_eq!(
-        guest(&s, &format!("/v1/decks/{id}/content"), "owner@example.test")
+        guest(&s, &format!("/decks/{id}/content"), "owner@example.test")
             .await
             .0,
         401
@@ -278,7 +278,7 @@ async fn entered_email_never_grants_write_or_private_access_and_inherited_public
     s.share("decks", &id, &owner, &shared.handle, "viewer")
         .await;
     assert_eq!(
-        s.get(&format!("/v1/decks/{id}/content"), Some(&shared))
+        s.get(&format!("/decks/{id}/content"), Some(&shared))
             .await
             .0,
         200,
@@ -286,7 +286,7 @@ async fn entered_email_never_grants_write_or_private_access_and_inherited_public
     );
     public(&s, &id, &owner, "view", true).await;
     assert_eq!(
-        s.get(&format!("/v1/decks/{id}/content"), Some(&shared))
+        s.get(&format!("/decks/{id}/content"), Some(&shared))
             .await
             .0,
         403,
@@ -294,14 +294,14 @@ async fn entered_email_never_grants_write_or_private_access_and_inherited_public
     );
 
     let (status, folder) = s
-        .post("/v1/folders", &owner, json!({"name":"Public folder"}))
+        .post("/folders", &owner, json!({"name":"Public folder"}))
         .await;
     assert_eq!(status, 201, "{folder}");
     let folder = folder["id"].as_str().unwrap();
     assert_eq!(
         s.req(
             "PUT",
-            &format!("/v1/folders/{folder}/public"),
+            &format!("/folders/{folder}/public"),
             Some(&owner),
             Some(json!({"mode":"view"}))
         )
@@ -311,7 +311,7 @@ async fn entered_email_never_grants_write_or_private_access_and_inherited_public
     );
     let (status, inside) = s
         .post(
-            "/v1/decks",
+            "/decks",
             &owner,
             json!({"title":"Inherited public link","folder":folder}),
         )
@@ -320,13 +320,13 @@ async fn entered_email_never_grants_write_or_private_access_and_inherited_public
     let inside = inside["id"].as_str().unwrap();
     public(&s, inside, &owner, "off", true).await;
     assert_eq!(
-        s.get(&format!("/v1/decks/{inside}/content"), None).await.0,
+        s.get(&format!("/decks/{inside}/content"), None).await.0,
         403
     );
     assert_eq!(
         guest(
             &s,
-            &format!("/v1/decks/{inside}/content"),
+            &format!("/decks/{inside}/content"),
             "guest@example.test"
         )
         .await
@@ -343,8 +343,8 @@ async fn enabling_email_requirement_revokes_open_deck_and_follow_streams_before_
     let id = s.deck(&owner, "Live gate").await;
     let pid = presentation(&s, &id, &owner).await;
     public(&s, &id, &owner, "view", false).await;
-    let mut deck_stream = Sse::connect(&format!("{}/v1/decks/{id}/live", s.url), None).await;
-    let mut follow = Sse::connect(&format!("{}/v1/presentations/{pid}/live", s.url), None).await;
+    let mut deck_stream = Sse::connect(&format!("{}/decks/{id}/live", s.url), None).await;
+    let mut follow = Sse::connect(&format!("{}/presentations/{pid}/live", s.url), None).await;
     deck_stream.next("sync").await;
     follow.next("state").await;
     public(&s, &id, &owner, "view", true).await;
@@ -361,7 +361,7 @@ async fn enabling_email_requirement_revokes_open_deck_and_follow_streams_before_
     assert_eq!(
         s.req(
             "PUT",
-            &format!("/v1/presentations/{pid}"),
+            &format!("/presentations/{pid}"),
             Some(&owner),
             Some(json!({"step":7}))
         )
@@ -474,10 +474,10 @@ async fn guest_identity_survives_stream_rechecks_and_reconnect_without_extra_vie
     let id = s.deck(&owner, "Identified stream").await;
     let pid = presentation(&s, &id, &owner).await;
     public(&s, &id, &owner, "view", true).await;
-    let path = format!("/v1/decks/{id}/live");
+    let path = format!("/decks/{id}/live");
     let mut deck_stream = GuestStream::connect(&s, &path).await;
     deck_stream.next("sync").await;
-    let mut follow = GuestStream::connect(&s, &format!("/v1/presentations/{pid}/live")).await;
+    let mut follow = GuestStream::connect(&s, &format!("/presentations/{pid}/live")).await;
     follow.next("state").await;
     assert_eq!(
         s.edits(
@@ -494,7 +494,7 @@ async fn guest_identity_survives_stream_rechecks_and_reconnect_without_extra_vie
     assert_eq!(
         s.req(
             "PUT",
-            &format!("/v1/presentations/{pid}"),
+            &format!("/presentations/{pid}"),
             Some(&owner),
             Some(json!({"step":3}))
         )
@@ -521,7 +521,7 @@ async fn invalid_email_and_failed_content_requests_do_not_record_views() {
     let id = s.deck(&owner, "Failed views").await;
     public(&s, &id, &owner, "view", true).await;
     for email in ["not-an-email", "a@", "@example.test", "a b@example.test"] {
-        let (status, _) = guest(&s, &format!("/v1/decks/{id}/content"), email).await;
+        let (status, _) = guest(&s, &format!("/decks/{id}/content"), email).await;
         assert!(
             (400..500).contains(&status),
             "accepted invalid email: {email}"
@@ -530,7 +530,7 @@ async fn invalid_email_and_failed_content_requests_do_not_record_views() {
     assert_eq!(
         guest(
             &s,
-            &format!("/v1/decks/{id}/export?format=unknown"),
+            &format!("/decks/{id}/export?format=unknown"),
             "failed@example.test"
         )
         .await
@@ -540,7 +540,7 @@ async fn invalid_email_and_failed_content_requests_do_not_record_views() {
     assert_eq!(
         guest(
             &s,
-            &format!("/v1/decks/{id}/slides/missing/render"),
+            &format!("/decks/{id}/slides/missing/render"),
             "failed@example.test"
         )
         .await

@@ -64,7 +64,7 @@ async fn no_refresh_cannot_replay_and_pull_advances_base() {
     let root = tempfile::tempdir().unwrap();
     let dir = folder(root.path(), &server.uri());
     Mock::given(method("POST"))
-        .and(path(format!("/v1/decks/{ID}/edits")))
+        .and(path(format!("/decks/{ID}/edits")))
         .respond_with(|req: &Request| {
             assert!(
                 req.headers
@@ -87,7 +87,7 @@ async fn no_refresh_cannot_replay_and_pull_advances_base() {
     );
     let retry = cli(root.path(), push(&dir, &[])).await;
     assert_eq!(error(&retry), "pull_needed");
-    Mock::given(method("GET")).and(path(format!("/v1/decks/{ID}/content")))
+    Mock::given(method("GET")).and(path(format!("/decks/{ID}/content")))
   .respond_with(ResponseTemplate::new(200).set_body_json(json!({"id":ID,"title":"Retry","version":2,"master":{"elements":[]},"slides":[{"id":"s_000001","notes":"after","elements":[]}]})))
   .mount(&server).await;
     let pulled = cli(
@@ -116,13 +116,13 @@ async fn failed_refresh_preserves_local_files_and_blocks_a_second_push() {
     let root = tempfile::tempdir().unwrap();
     let dir = folder(root.path(), &server.uri());
     Mock::given(method("POST"))
-        .and(path(format!("/v1/decks/{ID}/edits")))
+        .and(path(format!("/decks/{ID}/edits")))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"version":2,"changed":true})))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path(format!("/v1/decks/{ID}/content")))
+        .and(path(format!("/decks/{ID}/content")))
         .and(query_param("version", "2"))
         .respond_with(ResponseTemplate::new(503).set_body_json(
             json!({"error":{"code":"unavailable","message":"Offline","hint":"Retry"}}),
@@ -177,7 +177,7 @@ async fn one_folder_has_one_writer_and_a_killed_writer_can_be_retried() {
     );
     let calls = Arc::new(AtomicUsize::new(0));
     Mock::given(method("POST"))
-        .and(path(format!("/v1/decks/{ID}/edits")))
+        .and(path(format!("/decks/{ID}/edits")))
         .respond_with(move |_: &Request| {
             let response =
                 ResponseTemplate::new(200).set_body_json(json!({"version":2,"changed":true}));

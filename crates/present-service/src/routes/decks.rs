@@ -191,7 +191,7 @@ pub async fn patch(State(st): State<AppState>, caller: Caller, Path(id): Path<St
                 return Err(ApiError::forbidden(
                     "folder_owned_by_someone_else",
                     format!("Folder `{f}` belongs to someone else, and a deck inside a folder always belongs to the folder's owner."),
-                    "Transfer the deck to the folder's owner first (POST /v1/decks/{id}/transfer), or pick one of your own folders.",
+                    "Transfer the deck to the folder's owner first (POST /decks/{id}/transfer), or pick one of your own folders.",
                 ));
             }
         }
@@ -223,7 +223,7 @@ pub async fn delete(State(st): State<AppState>, caller: Caller, Path(id): Path<S
             return Err(ApiError::conflict(
                 "not_in_trash",
                 format!("Deck `{id}` isn't in the trash, and only decks in the trash can be permanently deleted."),
-                "Move it to the trash first (DELETE /v1/decks/{id}), then delete it permanently.",
+                "Move it to the trash first (DELETE /decks/{id}), then delete it permanently.",
             ));
         }
         if q.confirm.as_deref() != Some(deck.title.as_str()) {

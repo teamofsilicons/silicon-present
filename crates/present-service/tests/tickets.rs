@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 const SITE: &str = "http://web.test";
 
 async fn ticket(s: &Stack, who: Option<&Person>, method: &str, path: &str) -> (u16, Value) {
-    s.req("POST", "/v1/tickets", who, Some(json!({ "method": method, "path": path }))).await
+    s.req("POST", "/tickets", who, Some(json!({ "method": method, "path": path }))).await
 }
 
 /// A request as a page would send it: an origin and a ticket, never a token.
@@ -30,7 +30,7 @@ async fn a_page_follows_and_edits_a_deck_without_a_token() {
     let (ada, bo) = (s.person("c:ada"), s.person("c:bo"));
     let id = s.deck(&ada, "Direct").await;
     s.share("decks", &id, &ada, "c:bo", "editor").await;
-    let live = format!("/v1/decks/{id}/live");
+    let live = format!("/decks/{id}/live");
 
     let (status, given) = ticket(&s, Some(&bo), "GET", &live).await;
     assert_eq!(status, 201, "{given}");
@@ -49,27 +49,27 @@ async fn a_page_follows_and_edits_a_deck_without_a_token() {
     let doc = LiveClient::connect(&s, &id, &bo).await;
     let ops = json!([{ "op": "add_slide", "slide": { "id": "s_direct", "notes": "Straight to the backend" } }]);
     let (update, _) = present_deck::apply_ops_update(&doc.doc, &present_deck::parse_ops(&ops).unwrap()).unwrap();
-    let sent = page(&s, "POST", &format!("/v1/decks/{id}/updates"), Some(SITE), writes, Some(json!({ "update": b64(&update), "session": "page-1" }))).await;
+    let sent = page(&s, "POST", &format!("/decks/{id}/updates"), Some(SITE), writes, Some(json!({ "update": b64(&update), "session": "page-1" }))).await;
     assert_eq!(sent.0, 200, "{}", sent.1);
     assert_eq!(watching.receive().await.data["author"]["id"], "c:bo");
-    let present = page(&s, "POST", &format!("/v1/decks/{id}/presence"), Some(SITE), writes, Some(json!({ "session": "page-1", "slide": null, "selection": [], "cursor": null }))).await;
+    let present = page(&s, "POST", &format!("/decks/{id}/presence"), Some(SITE), writes, Some(json!({ "session": "page-1", "slide": null, "selection": [], "cursor": null }))).await;
     assert!(present.0 < 300, "{present:?}");
 
     // Only from the site, only in this deck, only edits and presence.
     let body = || Some(json!({ "update": b64(&update), "session": "page-1" }));
     for origin in [None, Some("https://evil.example"), Some("null"), Some("http://web.test.evil.example")] {
-        let refused = page(&s, "POST", &format!("/v1/decks/{id}/updates"), origin, writes, body()).await;
+        let refused = page(&s, "POST", &format!("/decks/{id}/updates"), origin, writes, body()).await;
         assert_eq!((refused.0, refused.1["error"]["code"].as_str().unwrap()), (403, "ticket_wrong_site"), "{origin:?}");
     }
     let other = s.deck(&bo, "Another").await;
-    for (method, path) in [("POST", format!("/v1/decks/{other}/updates")), ("PATCH", format!("/v1/decks/{id}")), ("GET", format!("/v1/decks/{id}")), ("POST", "/v1/tickets".into())] {
+    for (method, path) in [("POST", format!("/decks/{other}/updates")), ("PATCH", format!("/decks/{id}")), ("GET", format!("/decks/{id}")), ("POST", "/tickets".into())] {
         let refused = page(&s, method, &path, Some(SITE), writes, Some(json!({}))).await;
         assert_eq!((refused.0, refused.1["error"]["code"].as_str().unwrap()), (403, "ticket_wrong_request"), "{method} {path}");
     }
 
     // Access is checked on every request: taking the role away stops the ticket too.
     s.share("decks", &id, &ada, "c:bo", "viewer").await;
-    assert_eq!(page(&s, "POST", &format!("/v1/decks/{id}/updates"), Some(SITE), writes, body()).await.0, 403);
+    assert_eq!(page(&s, "POST", &format!("/decks/{id}/updates"), Some(SITE), writes, body()).await.0, 403);
     s.stop().await;
 }
 
@@ -78,8 +78,8 @@ async fn tickets_are_only_for_streams_and_uploads_the_caller_may_use() {
     let s = Stack::start().await;
     let (ada, bo) = (s.person("c:ada"), s.person("c:bo"));
     let id = s.deck(&ada, "Private").await;
-    let live = format!("/v1/decks/{id}/live");
-    for (method, path) in [("GET", format!("/v1/decks/{id}")), ("POST", live.clone()), ("DELETE", format!("/v1/decks/{id}")), ("GET", format!("{live}/")), ("GET", "https://evil.example/v1".into())] {
+    let live = format!("/decks/{id}/live");
+    for (method, path) in [("GET", format!("/decks/{id}")), ("POST", live.clone()), ("DELETE", format!("/decks/{id}")), ("GET", format!("{live}/")), ("GET", "https://evil.example".into())] {
         let (status, body) = ticket(&s, Some(&ada), method, &path).await;
         assert_eq!((status, body["error"]["code"].as_str().unwrap()), (400, "ticket_not_offered"), "{method} {path}");
     }
@@ -87,14 +87,14 @@ async fn tickets_are_only_for_streams_and_uploads_the_caller_may_use() {
     for who in [None, Some(&bo)] {
         assert_eq!(ticket(&s, who, "GET", &live).await.0, s.get(&live, who).await.0);
     }
-    assert_eq!(ticket(&s, None, "POST", "/v1/imports").await.0, 401);
-    assert_eq!(ticket(&s, None, "GET", "/v1/library/events").await.0, 401);
-    assert!(ticket(&s, Some(&bo), "POST", &format!("/v1/decks/{id}/assets")).await.0 >= 403);
+    assert_eq!(ticket(&s, None, "POST", "/imports").await.0, 401);
+    assert_eq!(ticket(&s, None, "GET", "/library/events").await.0, 401);
+    assert!(ticket(&s, Some(&bo), "POST", &format!("/decks/{id}/assets")).await.0 >= 403);
     let revoked = s.person("c:revoked");
-    assert_eq!(ticket(&s, Some(&revoked), "GET", "/v1/library/events").await.1["error"]["code"], "token_inactive");
+    assert_eq!(ticket(&s, Some(&revoked), "GET", "/library/events").await.1["error"]["code"], "token_inactive");
 
     // An upload: preflighted by the browser, then the file with its ticket.
-    let path = format!("/v1/decks/{id}/assets");
+    let path = format!("/decks/{id}/assets");
     let asked = s.http.request(reqwest::Method::OPTIONS, format!("{}{path}", s.url)).header("origin", SITE)
         .header("access-control-request-method", "POST").header("access-control-request-headers", "content-type,x-filename,x-present-ticket").send().await.unwrap();
     assert!(asked.status().is_success());
@@ -112,8 +112,8 @@ async fn readers_of_a_public_deck_need_a_ticket_only_for_their_email() {
     let s = Stack::start().await;
     let ada = s.person("c:ada");
     let id = s.deck(&ada, "Public").await;
-    let live = format!("/v1/decks/{id}/live");
-    let public = async |required: bool| assert_eq!(s.req("PUT", &format!("/v1/decks/{id}/public"), Some(&ada), Some(json!({ "mode": "view", "requireEmail": required }))).await.0, 200);
+    let live = format!("/decks/{id}/live");
+    let public = async |required: bool| assert_eq!(s.req("PUT", &format!("/decks/{id}/public"), Some(&ada), Some(json!({ "mode": "view", "requireEmail": required }))).await.0, 200);
     public(false).await;
     let (status, open) = ticket(&s, None, "GET", &live).await;
     assert_eq!((status, &open["ticket"], &open["writes"]), (201, &Value::Null, &Value::Null), "nothing to carry");
@@ -121,7 +121,7 @@ async fn readers_of_a_public_deck_need_a_ticket_only_for_their_email() {
 
     public(true).await;
     assert_eq!(ticket(&s, None, "GET", &live).await.1["error"]["code"], "email_required");
-    let ((status, given), _) = s.req_h("POST", "/v1/tickets", None, Some(json!({ "method": "GET", "path": live })), &[("x-present-viewer-email", "guest@example.com")]).await;
+    let ((status, given), _) = s.req_h("POST", "/tickets", None, Some(json!({ "method": "GET", "path": live })), &[("x-present-viewer-email", "guest@example.com")]).await;
     assert_eq!(status, 201, "{given}");
     assert_eq!(given["writes"], Value::Null, "an entered email is not a sign-in");
     assert_eq!(stream(&s, &live, given["ticket"].as_str().unwrap()).await.status(), 200);

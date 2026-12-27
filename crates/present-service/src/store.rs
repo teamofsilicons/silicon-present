@@ -131,7 +131,7 @@ pub fn check_version(deck: &DeckRow, version: i64) -> ApiResult<()> {
         return Err(ApiError::bad_request(
             "version_not_found",
             format!("Deck `{}` has versions 1 to {}, so there is no version {version}.", deck.id, deck.seq),
-            "List the versions with GET /v1/decks/{id}/versions (`present versions`).",
+            "List the versions with GET /decks/{id}/versions (`present versions`).",
         ));
     }
     Ok(())

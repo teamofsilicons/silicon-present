@@ -20,6 +20,6 @@ export const loadDeckPage = cache(async (id: string): Promise<DeckPageData> => {
   const me: Me | null = session
     ? { uuid: session.account.uuid, id: session.account.id, kind: session.account.kind, display_name: session.account.display_name, pfp_url: session.account.pfp_url }
     : null;
-  const { data, error } = await optionalApiFetch<unknown>(`/v1/decks/${encodeURIComponent(id)}`);
+  const { data, error } = await optionalApiFetch<unknown>(`/decks/${encodeURIComponent(id)}`);
   return { me, meta: data ? readDeckMeta(data, id) : null, error: error ?? null };
 });

@@ -1,5 +1,5 @@
 /**
- * What the service's live stream (`GET /v1/decks/{id}/live`) sends, as docs/architecture.md ("Live editing") names it.
+ * What the service's live stream (`GET /decks/{id}/live`) sends, as docs/architecture.md ("Live editing") names it.
  * The account shape is read loosely: the service shows Carbons and Silicons by their current c:/si: id, display name
  * and photo, keyed on the uuid.
  */

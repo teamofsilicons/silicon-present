@@ -54,7 +54,7 @@ test("public API reads forward only the sealed visitor email and preserve email_
   const cookieResponse = NextResponse.json({});
   writeViewerEmail(cookieResponse, "guest@example.com");
   const cookie = cookieResponse.cookies.get(viewerEmailCookieName())!;
-  const response = await GET(new NextRequest("http://127.0.0.1:4260/api/v1/decks/d1/live", { headers: { cookie: `${cookie.name}=${cookie.value}`, "x-present-viewer-email": "forged@example.com" } }));
+  const response = await GET(new NextRequest("http://127.0.0.1:4260/api/decks/d1/live", { headers: { cookie: `${cookie.name}=${cookie.value}`, "x-present-viewer-email": "forged@example.com" } }));
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error.code, "email_required");
   assert.equal(response.headers.get("set-cookie"), null);

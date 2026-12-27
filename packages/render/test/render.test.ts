@@ -65,7 +65,7 @@ test("master elements sit under slide elements unless hideMaster", () => {
 
 test("assets resolve through assetUrl; default is the web API path", () => {
   const d = every();
-  assert.match(renderSlideHtml(d, "s_000002"), /\/api\/v1\/assets\/Img1aaaaaaaa/);
+  assert.match(renderSlideHtml(d, "s_000002"), /\/api\/assets\/Img1aaaaaaaa/);
   const html = renderSlideHtml(d, "s_000002", { assetUrl: (id) => `https://conv.local/a/${id}?sig=1` });
   assert.match(html, /https:\/\/conv\.local\/a\/Img1aaaaaaaa\?sig=1/);
   assert.match(html, /poster="https:\/\/conv\.local\/a\/Img1aaaaaaaa/);

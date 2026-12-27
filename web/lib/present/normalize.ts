@@ -47,7 +47,7 @@ export function oneOf(value: unknown, key: string): Json {
 }
 
 export function contactPhoto(url: string | null): string | null {
-  return url?.startsWith("/v1/contacts/photos/") ? "/api"+url : url;
+  return url?.startsWith("/contacts/photos/") ? "/api"+url : url;
 }
 
 export function toAccount(value: unknown): Account | null {

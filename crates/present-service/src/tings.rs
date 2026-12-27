@@ -110,7 +110,7 @@ impl HttpTingSender {
         let proof = self.app_proof("types.manage").await?;
         let types: Vec<Value> = serde_json::from_str(include_str!("../../../deploy/ting-types.json")).expect("bundled Ting catalog");
         for kind in types {
-            let response = self.http.post(format!("{}/v1/apps/{}/types", self.ting_url, self.app_id))
+            let response = self.http.post(format!("{}/apps/{}/types", self.ting_url, self.app_id))
                 .bearer_auth(&proof).json(&kind).send().await
                 .map_err(|_| SendFailure { retryable: true, message: "Ting type registration is unreachable".into() })?;
             if response.status().is_success() { continue; }
@@ -154,7 +154,7 @@ impl TingSender for HttpTingSender {
             .map_err(|e| SendFailure { retryable: true, message: format!("issuing the User verification proof failed: {}", e.message()) })?;
         let resp = self
             .http
-            .post(format!("{}/v1/subscriptions", self.ting_url))
+            .post(format!("{}/subscriptions", self.ting_url))
             .bearer_auth(proof.proof_token.expose())
             .json(&json!({ "app_id": self.app_id, "for": account }))
             .send()
@@ -172,7 +172,7 @@ impl TingSender for HttpTingSender {
         let proof = self.app_proof("tings.send").await?;
         let resp = self
             .http
-            .post(format!("{}/v1/tings", self.ting_url))
+            .post(format!("{}/tings", self.ting_url))
             .bearer_auth(&proof)
             .json(&ting.body())
             .send()
@@ -359,7 +359,7 @@ mod tests {
         let issued = Arc::new(std::sync::Mutex::new(HashMap::<String, String>::new()));
         let seen = issued.clone();
         let app = Router::new()
-            .route("/v1/proofs/user-verification", post(move |headers: HeaderMap| {
+            .route("/proofs/user-verification", post(move |headers: HeaderMap| {
                 let seen = seen.clone();
                 async move {
                     let key = headers["idempotency-key"].to_str().unwrap().to_string();
@@ -369,7 +369,7 @@ mod tests {
                     Json(json!({ "proof_token": proof }))
                 }
             }))
-            .route("/v1/subscriptions", post(|headers: HeaderMap| async move {
+            .route("/subscriptions", post(|headers: HeaderMap| async move {
                 if headers["authorization"] == "Bearer sap_test_1" {
                     (StatusCode::UNAUTHORIZED, Json(json!({"error":{"code":"proof_expired"}})))
                 } else {

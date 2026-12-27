@@ -471,7 +471,7 @@ async fn prepare<T>(
         return Err(ApiError::conflict(
             "update_needs_history",
             "The update builds on changes this deck doesn't have, so it wasn't applied.",
-            "Reconnect to GET /v1/decks/{id}/live with your state vector, then send Y.encodeStateAsUpdate(doc, serverStateVector).",
+            "Reconnect to GET /decks/{id}/live with your state vector, then send Y.encodeStateAsUpdate(doc, serverStateVector).",
         ));
     }
     let before_sv = s.doc.transact().state_vector();

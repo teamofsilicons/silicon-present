@@ -92,7 +92,7 @@ fn asset_json(st: &AppState, id: &str, filename: &str, ctype: &str, size: i64) -
     json!({
         "id": id,
         "ref": format!("asset:{id}"),
-        "url": format!("{}/v1/assets/{id}", st.cfg.public_url),
+        "url": format!("{}/assets/{id}", st.cfg.public_url),
         "filename": filename,
         "contentType": ctype,
         "size": size,
@@ -214,7 +214,7 @@ fn constant_eq(a: &[u8], b: &[u8]) -> bool {
 /// the service collapses `//`). Valid for an hour.
 pub fn asset_base(st: &AppState, deck: &str) -> String {
     let exp = time::OffsetDateTime::now_utc().unix_timestamp() + 3600;
-    format!("{}/v1/signed/{deck}/{exp}/{}/assets/", st.cfg.public_url, sign(st, deck, exp))
+    format!("{}/signed/{deck}/{exp}/{}/assets/", st.cfg.public_url, sign(st, deck, exp))
 }
 
 // Raster/media/font formats remain embeddable; uploaded documents and code download.

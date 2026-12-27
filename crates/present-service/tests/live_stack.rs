@@ -99,21 +99,21 @@ async fn real_accounts_tokens_lookups_and_ting_delivery() {
     };
     let ct = carbon["access_token"].as_str().unwrap();
     let stoken = silicon["access_token"].as_str().unwrap();
-    let (s, me) = call("GET", "/v1/me", ct, None).await;
+    let (s, me) = call("GET", "/me", ct, None).await;
     assert_eq!(s, 200, "{me}");
     assert_eq!(me["id"], carbon["id"]);
-    assert_eq!(call("GET", "/v1/me", stoken, None).await.1["kind"], "silicon");
-    let (s, e) = call("GET", "/v1/me", "eyJhbGciOiJFZERTQSJ9.e30.AAAA", None).await;
+    assert_eq!(call("GET", "/me", stoken, None).await.1["kind"], "silicon");
+    let (s, e) = call("GET", "/me", "eyJhbGciOiJFZERTQSJ9.e30.AAAA", None).await;
     assert_eq!((s, e["error"]["code"].as_str().unwrap()), (401, "token_invalid"));
     // Real lookups: share with the Silicon by si:id; it comments and mentions the Carbon.
-    let (s, deck) = call("POST", "/v1/decks", ct, Some(json!({ "title": "Live stack deck" }))).await;
+    let (s, deck) = call("POST", "/decks", ct, Some(json!({ "title": "Live stack deck" }))).await;
     assert_eq!(s, 201, "{deck}");
     let id = deck["id"].as_str().unwrap().to_string();
-    let (s, m) = call("POST", &format!("/v1/decks/{id}/access"), ct, Some(json!({ "to": silicon["id"], "role": "editor" }))).await;
+    let (s, m) = call("POST", &format!("/decks/{id}/access"), ct, Some(json!({ "to": silicon["id"], "role": "editor" }))).await;
     assert_eq!(s, 201, "{m}");
     assert_eq!(m["account"]["uuid"], silicon["uuid"]);
     let mention = format!("@{} have a look", carbon["id"].as_str().unwrap());
-    let (s, t) = call("POST", &format!("/v1/decks/{id}/threads"), stoken, Some(json!({ "anchor": { "kind": "deck" }, "body": mention }))).await;
+    let (s, t) = call("POST", &format!("/decks/{id}/threads"), stoken, Some(json!({ "anchor": { "kind": "deck" }, "body": mention }))).await;
     assert_eq!(s, 201, "{t}");
     // Both tings reach the stand-in through real proofs; both accounts were enrolled on their first request.
     let mut tings = Value::Null;

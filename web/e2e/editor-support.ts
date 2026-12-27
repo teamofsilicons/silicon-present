@@ -45,18 +45,18 @@ export async function settled(page: Page): Promise<void> {
 }
 
 export async function share(context: BrowserContext, deck: string, to: string, role: "editor" | "commenter" | "viewer"): Promise<void> {
-  await call(context, "POST", `/v1/decks/${deck}/access`, { to, role });
+  await call(context, "POST", `/decks/${deck}/access`, { to, role });
 }
 
 export async function setPublic(context: BrowserContext, deck: string, mode: "off" | "view" | "comment" | "edit"): Promise<void> {
-  await call(context, "PUT", `/v1/decks/${deck}/public`, { mode });
+  await call(context, "PUT", `/decks/${deck}/public`, { mode });
 }
 
 type DeckJson = { slides: Array<{ id: string; notes: string; skipped: boolean; section: string | null; transition: unknown; layout: string; elements: Array<Record<string, unknown> & { id: string; kind: string }> }>; theme: { name: string }; master: { elements: unknown[] } };
 
 /** The deck as the service has it now. */
 export async function deckJson(context: BrowserContext, deck: string): Promise<DeckJson> {
-  const { body } = await call<DeckJson & { deck?: DeckJson; content?: DeckJson }>(context, "GET", `/v1/decks/${deck}/content?format=json`);
+  const { body } = await call<DeckJson & { deck?: DeckJson; content?: DeckJson }>(context, "GET", `/decks/${deck}/content?format=json`);
   return (body.content ?? body.deck ?? body) as DeckJson;
 }
 
@@ -100,7 +100,7 @@ export async function silicon(): Promise<Silicon> {
     writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
   }
   const { slt } = mint(["slt", "--silicon", record.id, "--stk", record.stk, "--app", "present"]);
-  const response = await fetch(`${STACK.accounts_api_url}/v1/oauth/token`, {
+  const response = await fetch(`${STACK.accounts_api_url}/oauth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:silicon:params:oauth:grant-type:slt", slt: slt!, client_id: "present" }),
@@ -124,7 +124,7 @@ export async function silicon(): Promise<Silicon> {
     return { status: res.status, body: parsed as T };
   };
   // The first request signs the Silicon in to Present (and enrols it for tings).
-  await callAs("GET", "/v1/me");
+  await callAs("GET", "/me");
   return { id: record.id, uuid: record.uuid, token, call: callAs };
 }
 

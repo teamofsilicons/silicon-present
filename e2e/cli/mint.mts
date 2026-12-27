@@ -76,28 +76,28 @@ if (cmd === 'carbon') {
   const token = arg('carbon-token');
   const id = arg('id');
   const name = arg('name', id);
-  const created = await api('POST', '/v1/me/silicons', token, { id, display_name: name });
+  const created = await api('POST', '/me/silicons', token, { id, display_name: name });
   if (created.status === 201 || created.status === 200) {
     out({ uuid: created.body.silicon.uuid, id: created.body.silicon.id, stk: created.body.stk });
   } else {
     // Already exists (an earlier run): find it among the Carbon's Silicons and rotate its STK.
-    const list = await api('GET', '/v1/me/silicons', token);
+    const list = await api('GET', '/me/silicons', token);
     const items = (list.body?.items ?? list.body?.silicons ?? list.body ?? []) as any[];
     const s = items.find((x) => x.id === id || x.silicon?.id === id);
     if (!s) throw new Error(`could not create ${id} (${created.status} ${JSON.stringify(created.body)}) and it is not among the Carbon's Silicons`);
     const uuid = s.uuid ?? s.silicon?.uuid;
-    const rot = await api('POST', `/v1/me/silicons/${uuid}/stk`, token, {});
+    const rot = await api('POST', `/me/silicons/${uuid}/stk`, token, {});
     if (rot.status !== 200) throw new Error(`STK rotation for ${id} refused: ${rot.status} ${JSON.stringify(rot.body)}`);
     out({ uuid, id, stk: rot.body.stk });
   }
 } else if (cmd === 'slt') {
   const tokens = await accounts.siliconLogin(arg('silicon'), arg('stk'), 'present cli e2e');
-  const r = await api('POST', '/v1/me/short-lived-tokens', tokens.access_token, { app_id: arg('app', 'present') });
+  const r = await api('POST', '/me/short-lived-tokens', tokens.access_token, { app_id: arg('app', 'present') });
   if (r.status !== 200 && r.status !== 201) throw new Error(`short-lived token refused: ${r.status} ${JSON.stringify(r.body)}`);
   out(r.body);
 } else if (cmd === 'approve') {
   const code = arg('code').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const r = await api('POST', `/v1/device/${code}/approve`, arg('carbon-token'));
+  const r = await api('POST', `/device/${code}/approve`, arg('carbon-token'));
   if (r.status >= 300) throw new Error(`device approval refused: ${r.status} ${JSON.stringify(r.body)}`);
   out({ approved: true });
 } else {

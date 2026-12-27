@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Follow along" };
 export default async function FollowPage({ params }: PageProps<"/p/[presentation]">) {
   const { presentation: id } = await params;
   const here = `/p/${id}`;
-  const answer = await optionalApiFetch<unknown>(`/v1/presentations/${encodeURIComponent(id)}`);
+  const answer = await optionalApiFetch<unknown>(`/presentations/${encodeURIComponent(id)}`);
   if (answer.error) {
     if (answer.error.code === "email_required") return <ViewerEmailGate />;
     if (!answer.signedIn && [401, 403].includes(answer.error.status)) redirect(signInHref(here));

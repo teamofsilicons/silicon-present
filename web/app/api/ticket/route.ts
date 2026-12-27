@@ -1,5 +1,5 @@
 /**
- * POST /api/ticket {"method":"GET","path":"/v1/decks/{id}/live"}: lets this page make that one request to Present's
+ * POST /api/ticket {"method":"GET","path":"/decks/{id}/live"}: lets this page make that one request to Present's
  * backend itself. Live streams stay open and files are large, so they go straight there instead of through this server.
  *
  * The sign-in token stays here: this server asks the backend for a ticket with it (docs/architecture.md, "Browser
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const problem = sameOriginProblem(request);
   if (problem) return json(403, errorBody("cross_site_request", problem, "Use this site's own pages."));
   const wanted = (await request.json().catch(() => null)) as { method?: unknown; path?: unknown } | null;
-  if (typeof wanted?.method !== "string" || typeof wanted.path !== "string" || !wanted.path.startsWith("/v1/")) {
+  if (typeof wanted?.method !== "string" || typeof wanted.path !== "string" || !wanted.path.startsWith("/")) {
     return json(400, errorBody("invalid_request", "A ticket needs the method and the path of the request it is for."));
   }
   const { method, path } = wanted;
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   let answer: Response;
   try {
-    answer = await fetch(`${env.backendUrl}/v1/tickets`, {
+    answer = await fetch(`${env.backendUrl}/tickets`, {
       method: "POST",
       headers: {
         Accept: "application/json",
