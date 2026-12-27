@@ -9,7 +9,7 @@ name: Backend
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
 
 permissions: {}
 
@@ -59,7 +59,7 @@ jobs:
   rust:
     name: Rust tests
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' }}
+    if: ${{ needs.changes.outputs.backend == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/staging') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     permissions:
@@ -108,7 +108,7 @@ jobs:
   images:
     name: Images
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' && github.ref != 'refs/heads/main' }}
+    if: ${{ needs.changes.outputs.backend == 'true' && github.event_name == 'pull_request' }}
     permissions:
       contents: read
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/check.yml@main
@@ -117,15 +117,15 @@ jobs:
   # the newest stays: it contains the others. A push that changes only a text never gets here, so it can't push one out.
   deploy:
     name: Deploy
-    needs: [changes, rust]
-    if: ${{ needs.changes.outputs.backend == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main') }}
     concurrency:
       group: backend-deploy
       cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
-      statuses: read
+      statuses: write
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/deploy.yml@main
     secrets:
       aws_account: ${{ secrets.SILICON_AWS_ACCOUNT }}
