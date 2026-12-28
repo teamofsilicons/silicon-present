@@ -1,7 +1,7 @@
 import { streamUrl, ticketFor, type Ticket } from "../client/direct";
 import { reconnectPause } from "../live/pause";
 
-const EVENTS = "/library/events";
+const EVENTS = "/v1/library/events";
 
 /** One receiver per mounted library view. Hints are lossy; reconcile after ready
  * and periodically, and never retain Ting's ephemeral session address. */

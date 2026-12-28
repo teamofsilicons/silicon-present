@@ -1,7 +1,7 @@
 //! Browser tickets: how a page of Present's own site reaches this service directly without holding a sign-in token.
 //!
 //! The site's server keeps the account's access token. When a page needs a live stream or an upload, that server asks
-//! `POST /tickets` for a ticket, with the token, and gives the page only the ticket. A ticket opens one named request,
+//! `POST /v1/tickets` for a ticket, with the token, and gives the page only the ticket. A ticket opens one named request,
 //! once, within a minute. The ticket for a deck's stream comes with a second one for the page's own edits and presence in
 //! that deck, which lasts as long as a stream can.
 //!
@@ -173,7 +173,7 @@ pub struct IssueBody {
     path: String,
 }
 
-/// `POST /tickets {"method":"GET","path":"/decks/{id}/live"}`: a ticket to that request, for whoever asks. Someone
+/// `POST /v1/tickets {"method":"GET","path":"/v1/decks/{id}/live"}`: a ticket to that request, for whoever asks. Someone
 /// who is neither signed in nor entered an email has nothing to carry: `ticket` is null, and the request works without.
 pub async fn issue(State(st): State<AppState>, caller: MaybeCaller, Extension(viewer): Extension<ViewerIdentity>, JsonBody(body): JsonBody<IssueBody>) -> ApiResult<Response> {
     let account = caller.uuid();
@@ -266,24 +266,24 @@ mod tests {
 
     #[test]
     fn a_ticket_leaves_the_address_as_the_handler_expects_it() {
-        let (uri, secret) = take_query(&"/decks/d1/live?ticket=abc&sv=AAE%3D&session=s".parse().unwrap()).unwrap();
-        assert_eq!((uri.to_string().as_str(), secret.as_str()), ("/decks/d1/live?sv=AAE%3D&session=s", "abc"));
-        let (uri, _) = take_query(&"/library/events?ticket=abc".parse().unwrap()).unwrap();
-        assert_eq!(uri.to_string(), "/library/events");
-        assert!(take_query(&"/search?q=ticket".parse().unwrap()).is_none());
+        let (uri, secret) = take_query(&"/v1/decks/d1/live?ticket=abc&sv=AAE%3D&session=s".parse().unwrap()).unwrap();
+        assert_eq!((uri.to_string().as_str(), secret.as_str()), ("/v1/decks/d1/live?sv=AAE%3D&session=s", "abc"));
+        let (uri, _) = take_query(&"/v1/library/events?ticket=abc".parse().unwrap()).unwrap();
+        assert_eq!(uri.to_string(), "/v1/library/events");
+        assert!(take_query(&"/v1/search?q=ticket".parse().unwrap()).is_none());
     }
 
     #[test]
     fn a_ticket_opens_what_it_names_and_only_with_its_secret() {
-        let one = Opens::One { method: Method::GET, path: "/decks/d1/live".into() };
-        assert!(fits(&one, &Method::GET, "/decks/d1/live"));
-        assert!(!fits(&one, &Method::GET, "/decks/d2/live"));
+        let one = Opens::One { method: Method::GET, path: "/v1/decks/d1/live".into() };
+        assert!(fits(&one, &Method::GET, "/v1/decks/d1/live"));
+        assert!(!fits(&one, &Method::GET, "/v1/decks/d2/live"));
         let writes = Opens::Writes { deck: "d1".into() };
-        for path in ["/decks/d1/updates", "/decks/d1/presence"] {
+        for path in ["/v1/decks/d1/updates", "/v1/decks/d1/presence"] {
             assert!(fits(&writes, &Method::POST, path), "{path}");
             assert!(!fits(&writes, &Method::GET, path), "{path}");
         }
-        for path in ["/decks/d2/updates", "/decks/d1/edits", "/decks/d1", "/decks/d1/updates/x"] {
+        for path in ["/v1/decks/d2/updates", "/v1/decks/d1/edits", "/v1/decks/d1", "/v1/decks/d1/updates/x"] {
             assert!(!fits(&writes, &Method::POST, path), "{path}");
         }
 

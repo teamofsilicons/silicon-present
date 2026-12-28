@@ -197,7 +197,7 @@ test("the presenter view shows notes and the next slide, and moves present mode 
 
 test("a follow link: a signed-out viewer of the public deck follows every slide change", async ({ browser }) => {
   const { context, page } = me;
-  await call(context, "PUT", `/decks/${deck}/public`, { mode: "view" });
+  await call(context, "PUT", `/v1/decks/${deck}/public`, { mode: "view" });
   await page.goto(`/decks/${deck}/present`);
   const presenter = await context.newPage();
   await presenter.goto(`/decks/${deck}/presenter`);

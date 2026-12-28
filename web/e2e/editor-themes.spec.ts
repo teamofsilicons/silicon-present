@@ -22,7 +22,7 @@ test("save a deck's theme, use it in another deck, and add a shared deck's theme
   const bo = await signedIn(browser, "friend");
   const name = `Brand ${Date.now().toString(36)}`;
   const first = await createDeck(ada.context, "Brand launch");
-  await call(ada.context, "POST", `/decks/${first}/edits`, { ops: [{ op: "update_deck", set: { theme: BRAND } }] });
+  await call(ada.context, "POST", `/v1/decks/${first}/edits`, { ops: [{ op: "update_deck", set: { theme: BRAND } }] });
 
   // The owner saves the deck's theme from the Theme panel.
   await openDeck(ada.page, first);
@@ -53,18 +53,18 @@ test("save a deck's theme, use it in another deck, and add a shared deck's theme
   await bo.page.getByTestId("theme-name").fill(`${name} (Bo)`);
   await bo.page.getByTestId("theme-save-confirm").click();
   await expect(bo.page.getByTestId("saved-theme-option").filter({ hasText: `${name} (Bo)` })).toBeVisible();
-  const { body: mine } = await call<{ themes: Array<{ name: string }> }>(bo.context, "GET", "/themes");
+  const { body: mine } = await call<{ themes: Array<{ name: string }> }>(bo.context, "GET", "/v1/themes");
   expect(mine.themes.map(t => t.name)).toContain(`${name} (Bo)`);
-  const { body: adas } = await call<{ themes: Array<{ name: string }> }>(ada.context, "GET", "/themes");
+  const { body: adas } = await call<{ themes: Array<{ name: string }> }>(ada.context, "GET", "/v1/themes");
   expect(adas.themes.map(t => t.name)).not.toContain(`${name} (Bo)`);
 
   // A commenter has no Theme panel, and the service refuses them too.
   const third = await createDeck(ada.context, "Comments only");
-  await call(ada.context, "POST", `/decks/${third}/edits`, { ops: [{ op: "update_deck", set: { theme: BRAND } }] });
+  await call(ada.context, "POST", `/v1/decks/${third}/edits`, { ops: [{ op: "update_deck", set: { theme: BRAND } }] });
   await share(ada.context, third, runAccounts().friend.id, "commenter");
   await openDeck(bo.page, third);
   await expect(bo.page.getByTestId("tab-theme")).toHaveCount(0);
-  const refused = await call<{ error: { code: string } }>(bo.context, "POST", "/themes", { deck: third, name: `${name} (no)` }, [403]);
+  const refused = await call<{ error: { code: string } }>(bo.context, "POST", "/v1/themes", { deck: third, name: `${name} (no)` }, [403]);
   expect(refused.body.error.code).toBe("edit_not_allowed");
   expect(ada.errors).toEqual([]);
   expect(bo.errors).toEqual([]);

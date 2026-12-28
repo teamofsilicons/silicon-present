@@ -7,8 +7,8 @@
  *   transition); Previous goes back a step, then to the previous slide in its final state.
  * - Every window presenting the same deck stays on the same slide and step: present mode and the presenter view talk
  *   over a BroadcastChannel (`present-sync:<deck>`), so a key pressed in either moves both.
- * - A follow link (`POST /decks/{id}/presentations`) lets anyone follow along at /p/<id>; the window where a move
- *   happened tells the service (`PUT /presentations/{id}`), so each move is sent once.
+ * - A follow link (`POST /v1/decks/{id}/presentations`) lets anyone follow along at /p/<id>; the window where a move
+ *   happened tells the service (`PUT /v1/presentations/{id}`), so each move is sent once.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DeckJson, Slide } from "@silicon-present/deck";

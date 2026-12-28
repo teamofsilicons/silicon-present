@@ -23,7 +23,7 @@ test("live editing and uploads go straight to the backend with a ticket", async 
   await settled(ada.page);
 
   const direct = sent.filter(request => request.url().startsWith(API));
-  const to = (path: string) => direct.filter(request => request.method() !== "OPTIONS" && new URL(request.url()).pathname === `/decks/${deck}/${path}`);
+  const to = (path: string) => direct.filter(request => request.method() !== "OPTIONS" && new URL(request.url()).pathname === `/v1/decks/${deck}/${path}`);
   expect(to("live").length).toBeGreaterThan(0);
   expect(to("updates").length).toBeGreaterThan(0);
   await eventually(async () => expect(to("presence").length).toBeGreaterThan(0));
@@ -40,7 +40,7 @@ test("live editing and uploads go straight to the backend with a ticket", async 
   // A ticket a page used opens nothing again, and one can't be asked for from another site.
   const used = to("live")[0]!.url();
   expect((await ada.context.request.get(used, { headers: { Origin: new URL(BASE).origin } })).status()).toBe(401);
-  const asked = await ada.context.request.post(`${BASE}/api/ticket`, { headers: { Origin: "https://evil.example", "Content-Type": "application/json" }, data: { method: "GET", path: `/decks/${deck}/live` } });
+  const asked = await ada.context.request.post(`${BASE}/api/ticket`, { headers: { Origin: "https://evil.example", "Content-Type": "application/json" }, data: { method: "GET", path: `/v1/decks/${deck}/live` } });
   expect(asked.status()).toBe(403);
 
   expect(ada.errors).toEqual([]);
@@ -55,14 +55,14 @@ test("a signed-out reader follows a public deck", async ({ browser }) => {
   await setPublic(ada.context, deck, "view");
   const visitor = await browser.newContext({ baseURL: BASE });
   const page = await visitor.newPage();
-  const stream = page.waitForResponse(response => response.url().startsWith(`${API}/decks/${deck}/live`));
+  const stream = page.waitForResponse(response => response.url().startsWith(`${API}/v1/decks/${deck}/live`));
   await page.goto(`/decks/${deck}`);
   expect((await stream).status()).toBe(200);
-  await call(ada.context, "PATCH", `/decks/${deck}`, { title: "Renamed for all" });
+  await call(ada.context, "PATCH", `/v1/decks/${deck}`, { title: "Renamed for all" });
   await expect(page).toHaveTitle(/Renamed for all/);
 
   // The site serves pages only: the API is at the backend's address and nowhere else.
-  expect((await visitor.request.get(`${BASE}/decks/${deck}`)).status()).toBe(404);
+  expect((await visitor.request.get(`${BASE}/v1/decks/${deck}`)).status()).toBe(404);
   await visitor.close();
   await ada.context.close();
 });

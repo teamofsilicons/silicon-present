@@ -105,7 +105,7 @@ impl<'a> Typist<'a> {
                 txn.encode_diff_v1(&before)
             };
             let sent = reqwest::Client::new()
-                .post(format!("{}/decks/{}/updates", self.client.base, self.client.deck))
+                .post(format!("{}/v1/decks/{}/updates", self.client.base, self.client.deck))
                 .bearer_auth(&self.client.token)
                 .json(&json!({ "update": b64(&update), "session": self.client.session }))
                 .send()
@@ -143,7 +143,7 @@ async fn check_the_end(s: &Stack, deck: &str, typists: &mut [Typist<'_>], words:
     assert_eq!(found.len(), wanted.len(), "something is there twice");
     assert!(same, "someone still sees something else");
     for base in copies {
-        let (status, content) = call(base, "GET", &format!("/decks/{deck}/content"), typists[0].who, None).await;
+        let (status, content) = call(base, "GET", &format!("/v1/decks/{deck}/content"), typists[0].who, None).await;
         assert_eq!(status, 200);
         let slide = content["slides"].as_array().unwrap().iter().find(|x| x["id"] == SLIDE).unwrap();
         assert_eq!(slide["notes"], text.as_str(), "{base}");
@@ -219,7 +219,7 @@ async fn a_change_shows_on_the_other_copy_with_its_author_and_even_without_a_not
     let s = Stack::start().await;
     let other = s.another_copy().await;
     let (deck, people) = shared_deck(&s, 2).await;
-    let content = format!("/decks/{deck}/content");
+    let content = format!("/v1/decks/{deck}/content");
     let mut there = LiveClient::connect_at(&other.url, &deck, &people[1], present_deck::new_doc()).await;
     // Automatic and explicit summaries, the author and the tab arrive as if everyone were on one copy.
     let here = LiveClient::connect(&s, &deck, &people[0]).await;
@@ -228,7 +228,7 @@ async fn a_change_shows_on_the_other_copy_with_its_author_and_even_without_a_not
     assert_eq!((ev.data["version"].as_i64(), ev.data["summary"].as_str()), (Some(3), Some("changed slide 2")), "{}", ev.data);
     assert_eq!((&ev.data["author"]["id"], &ev.data["session"], &ev.data["origin"]), (&json!("c:owner"), &json!(here.session), &json!("edit")));
     let body = json!({ "summary": "Said it better", "ops": [{ "op": "update_slide", "slide": SLIDE, "set": { "notes": "two" } }] });
-    assert_eq!(call(&s.url, "POST", &format!("/decks/{deck}/edits"), &people[0], Some(body)).await.0, 200);
+    assert_eq!(call(&s.url, "POST", &format!("/v1/decks/{deck}/edits"), &people[0], Some(body)).await.0, 200);
     let ev = there.receive().await;
     assert_eq!((ev.data["version"].as_i64(), &ev.data["touched"]), (Some(4), &json!([SLIDE])));
     assert_eq!(read(&there.doc), "two");
@@ -236,7 +236,7 @@ async fn a_change_shows_on_the_other_copy_with_its_author_and_even_without_a_not
     for (i, base) in [&s.url, &other.url, &other.url, &s.url, &other.url].into_iter().enumerate() {
         let text = format!("read {i}");
         let body = json!({ "ops": [{ "op": "update_slide", "slide": SLIDE, "set": { "notes": text } }] });
-        assert_eq!(call(base, "POST", &format!("/decks/{deck}/edits"), &people[0], Some(body)).await.0, 200);
+        assert_eq!(call(base, "POST", &format!("/v1/decks/{deck}/edits"), &people[0], Some(body)).await.0, 200);
         let elsewhere = if *base == s.url { &other.url } else { &s.url };
         assert_eq!(call(elsewhere, "GET", &content, &people[0], None).await.1["slides"][1]["notes"], text.as_str());
     }
@@ -287,7 +287,7 @@ async fn people_see_each_other_across_copies() {
     let s = Stack::start().await;
     let other = s.another_copy().await;
     let (deck, people) = shared_deck(&s, 3).await;
-    let presence = format!("/decks/{deck}/presence");
+    let presence = format!("/v1/decks/{deck}/presence");
     let mut ada = LiveClient::connect(&s, &deck, &people[0]).await;
     let bo = LiveClient::connect_at(&other.url, &deck, &people[1], present_deck::new_doc()).await;
     let at = |session: &str, x: f64| Some(json!({ "session": session, "slide": SLIDE, "selection": [], "cursor": { "x": x, "y": 1.0 } }));
@@ -347,19 +347,19 @@ async fn comments_settings_and_deletion_reach_the_other_copy() {
     let (deck, people) = shared_deck(&s, 2).await;
     let owner = &people[0];
     let mut there = LiveClient::connect_at(&other.url, &deck, &people[1], present_deck::new_doc()).await;
-    let (status, thread) = s.post(&format!("/decks/{deck}/threads"), owner, json!({ "anchor": { "kind": "slide", "slide": SLIDE }, "body": "Shorter?" })).await;
+    let (status, thread) = s.post(&format!("/v1/decks/{deck}/threads"), owner, json!({ "anchor": { "kind": "slide", "slide": SLIDE }, "body": "Shorter?" })).await;
     assert_eq!(status, 201, "{thread}");
     let ev = there.sse.next("comments").await;
     assert_eq!((&ev.data["thread"]["id"], &ev.data["thread"]["comments"][0]["body"]), (&thread["id"], &json!("Shorter?")));
-    assert_eq!(s.req("PATCH", &format!("/decks/{deck}"), Some(owner), Some(json!({ "title": "Renamed" }))).await.0, 200);
+    assert_eq!(s.req("PATCH", &format!("/v1/decks/{deck}"), Some(owner), Some(json!({ "title": "Renamed" }))).await.0, 200);
     there.sse.next_where("deck", |d| d["title"] == "Renamed").await;
-    assert_eq!(s.req("PUT", &format!("/decks/{deck}/public"), Some(owner), Some(json!({ "mode": "view" }))).await.0, 200);
+    assert_eq!(s.req("PUT", &format!("/v1/decks/{deck}/public"), Some(owner), Some(json!({ "mode": "view" }))).await.0, 200);
     there.sse.next_where("deck", |d| d["publicMode"] == "view").await;
     // Access that is taken away ends the stream on the other copy too.
-    assert_eq!(s.req("DELETE", &format!("/decks/{deck}"), Some(owner), None).await.0, 200);
-    assert_eq!(s.req("DELETE", &format!("/decks/{deck}?permanent=true&confirm=Renamed"), Some(owner), None).await.0, 204);
+    assert_eq!(s.req("DELETE", &format!("/v1/decks/{deck}"), Some(owner), None).await.0, 200);
+    assert_eq!(s.req("DELETE", &format!("/v1/decks/{deck}?permanent=true&confirm=Renamed"), Some(owner), None).await.0, 204);
     there.sse.next_where("deck", |d| d["role"].is_null() && d.get("role").is_some()).await;
-    assert_eq!(call(&other.url, "GET", &format!("/decks/{deck}/content"), owner, None).await.0, 404);
+    assert_eq!(call(&other.url, "GET", &format!("/v1/decks/{deck}/content"), owner, None).await.0, 404);
     drop((there, other));
     s.stop().await;
 }
@@ -369,9 +369,9 @@ async fn a_presentation_is_followed_on_the_other_copy() {
     let s = Stack::start().await;
     let other = s.another_copy().await;
     let (deck, people) = shared_deck(&s, 2).await;
-    let (_, p) = s.post(&format!("/decks/{deck}/presentations"), &people[0], json!({})).await;
+    let (_, p) = s.post(&format!("/v1/decks/{deck}/presentations"), &people[0], json!({})).await;
     let pid = p["id"].as_str().unwrap();
-    let path = format!("/presentations/{pid}");
+    let path = format!("/v1/presentations/{pid}");
     let mut followers = Vec::new();
     for base in [&s.url, &other.url] {
         let mut f = Sse::connect(&format!("{base}{path}/live"), Some(&people[1].token)).await;
@@ -398,9 +398,9 @@ async fn a_ticket_works_on_any_copy_once_and_the_database_cannot_open_it() {
     let s = Stack::start().await;
     let other = s.another_copy().await;
     let (deck, people) = shared_deck(&s, 2).await;
-    let live = format!("/decks/{deck}/live");
+    let live = format!("/v1/decks/{deck}/live");
     let ticket = async |base: &str, who: &Person| {
-        let (status, given) = call(base, "POST", "/tickets", who, Some(json!({ "method": "GET", "path": live }))).await;
+        let (status, given) = call(base, "POST", "/v1/tickets", who, Some(json!({ "method": "GET", "path": live }))).await;
         assert_eq!(status, 201, "{given}");
         (given["ticket"].as_str().unwrap().to_string(), given["writes"]["ticket"].as_str().unwrap().to_string())
     };
@@ -416,9 +416,9 @@ async fn a_ticket_works_on_any_copy_once_and_the_database_cannot_open_it() {
         reqwest::Client::new().post(format!("{base}{path}")).header("origin", "http://web.test").header("x-present-ticket", ticket).json(&body).send().await.unwrap().status().as_u16()
     };
     for base in [&other.url, &s.url, &other.url] {
-        assert_eq!(post(&writes, base, format!("/decks/{deck}/presence")).await, 200);
+        assert_eq!(post(&writes, base, format!("/v1/decks/{deck}/presence")).await, 200);
     }
-    assert_eq!(post(&writes, &other.url, "/tickets".into()).await, 403);
+    assert_eq!(post(&writes, &other.url, "/v1/tickets".into()).await, 403);
 
     // What is stored holds neither the ticket nor the token, and it can't be made to open something else.
     let rows: Vec<(Vec<u8>, Vec<u8>, Option<Uuid>)> = sqlx::query_as("select hash, sealed, account from browser_tickets").fetch_all(&s.pool).await.unwrap();
@@ -433,19 +433,19 @@ async fn a_ticket_works_on_any_copy_once_and_the_database_cannot_open_it() {
     }
     let theirs = s.deck(&people[1], "Another").await;
     sqlx::query("update browser_tickets set deck = $1").bind(&theirs).execute(&s.pool).await.unwrap();
-    assert_eq!(post(&writes, &s.url, format!("/decks/{theirs}/presence")).await, 401);
+    assert_eq!(post(&writes, &s.url, format!("/v1/decks/{theirs}/presence")).await, 401);
 
     // Ended ones are refused, and one account never pushes out another's.
     let (_, late) = ticket(&s.url, &people[1]).await;
     sqlx::query("update browser_tickets set ends_at = now()").execute(&s.pool).await.unwrap();
-    assert_eq!(post(&late, &other.url, format!("/decks/{deck}/presence")).await, 401);
+    assert_eq!(post(&late, &other.url, format!("/v1/decks/{deck}/presence")).await, 401);
     let (_, kept) = ticket(&s.url, &people[1]).await;
     let (_, first) = ticket(&s.url, &people[0]).await;
     for _ in 0..100 {
         ticket(&other.url, &people[0]).await;
     }
-    assert_eq!(post(&first, &s.url, format!("/decks/{deck}/presence")).await, 401);
-    assert_eq!(post(&kept, &s.url, format!("/decks/{deck}/presence")).await, 200);
+    assert_eq!(post(&first, &s.url, format!("/v1/decks/{deck}/presence")).await, 401);
+    assert_eq!(post(&kept, &s.url, format!("/v1/decks/{deck}/presence")).await, 200);
     let mine: i64 = sqlx::query_scalar("select count(*) from browser_tickets where account = $1").bind(people[0].uuid).fetch_one(&s.pool).await.unwrap();
     assert_eq!(mine, 200);
     drop(other);

@@ -10,7 +10,7 @@ import { richTextHtml } from "./text";
 // HTML export all call these functions, so a slide looks the same everywhere.
 
 export interface RenderOptions {
-  /** Resolves "asset:<id>". Default: `/api/assets/<id>` (the web's API proxy). */
+  /** Resolves "asset:<id>". Default: `/api/v1/assets/<id>` (the web's API proxy). */
   assetUrl?: (id: string) => string;
   /** Which click-step of the element animations to show: 0 = none clicked yet, "all" = final state (default). */
   step?: number | "all";
@@ -40,7 +40,7 @@ export interface RenderOptions {
   className?: string;
 }
 
-const defaultAssetUrl = (id: string) => `/api/assets/${encodeURIComponent(id)}`;
+const defaultAssetUrl = (id: string) => `/api/v1/assets/${encodeURIComponent(id)}`;
 
 export function resolveSrc(src: unknown, opts: RenderOptions): string | null {
   if (typeof src !== "string" || !src) return null;

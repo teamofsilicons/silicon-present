@@ -21,15 +21,15 @@ test.beforeAll(async ({ browser }) => {
   owner = await signedIn(browser, "carbon");
   friend = await signedIn(browser, "friend");
   deck = await createDeck(owner.context, title);
-  await call(owner.context, "POST", `/decks/${deck}/access`, { to: friend.id, role: "editor" });
+  await call(owner.context, "POST", `/v1/decks/${deck}/access`, { to: friend.id, role: "editor" });
   await deckWithSlides(owner.context, deck, [{ id: "s_his001", title: "Owner's first slide" }]);
-  firstVersion = (await call<{ version: number }>(owner.context, "GET", `/decks/${deck}`)).body.version;
+  firstVersion = (await call<{ version: number }>(owner.context, "GET", `/v1/decks/${deck}`)).body.version;
   // The friend adds a slide and changes the owner's text; then the owner renames the deck and adds another slide.
   await edit(friend.context, deck, [
     { op: "add_slide", after: "s_his001", slide: { id: "s_his002", layout: "blank", elements: [textElement("e_fr0001", "Friend's slide")] } },
     { op: "replace_text", slide: "s_his001", element: "e_tis001", find: "Owner's first slide", replace: "Friend changed this" },
   ], "Friend's changes");
-  await call(owner.context, "PATCH", `/decks/${deck}`, { title: `${title} renamed` });
+  await call(owner.context, "PATCH", `/v1/decks/${deck}`, { title: `${title} renamed` });
   await edit(owner.context, deck, [{ op: "add_slide", after: "s_his002", slide: { id: "s_his003", layout: "blank", elements: [textElement("e_ow0003", "Owner's last slide")] } }], "Owner's last slide");
 });
 
@@ -90,13 +90,13 @@ test("undo one Carbon's changes since a version, from the history", async () => 
   await expect(dialog).toBeHidden();
   // The undo is a new version at the top, and the friend's work is gone from the deck.
   await expect(page.getByTestId("version").first()).toContainText(/undid/i);
-  const words = texts((await call<Content>(owner.context, "GET", `/decks/${deck}/content?format=json`)).body).join(" | ");
+  const words = texts((await call<Content>(owner.context, "GET", `/v1/decks/${deck}/content?format=json`)).body).join(" | ");
   expect(words).not.toContain("Friend's slide");
   expect(words).not.toContain("Friend changed this");
 });
 
 test("after undoing the friend, the owner's own text and later slide are still there", async () => {
-  const words = texts((await call<Content>(owner.context, "GET", `/decks/${deck}/content?format=json`)).body).join(" | ");
+  const words = texts((await call<Content>(owner.context, "GET", `/v1/decks/${deck}/content?format=json`)).body).join(" | ");
   expect(words).toContain("Owner's first slide");
   expect(words).toContain("Owner's last slide");
 });
@@ -108,7 +108,7 @@ test("restore a whole version, then bring back one slide", async () => {
   await page.getByRole("menuitem", { name: "Restore this version" }).click();
   await page.getByRole("dialog", { name: /^Restore version/ }).getByRole("button", { name: "Restore this version" }).click();
   await expect(page.getByRole("dialog", { name: /^Restore version/ })).toBeHidden();
-  let content = (await call<Content>(owner.context, "GET", `/decks/${deck}/content?format=json`)).body;
+  let content = (await call<Content>(owner.context, "GET", `/v1/decks/${deck}/content?format=json`)).body;
   expect(content.slides.map(slide => slide.id)).toEqual(["s_his001"]);
 
   // The version where the owner added their last slide still has it: bring back just that slide.
@@ -118,8 +118,8 @@ test("restore a whole version, then bring back one slide", async () => {
   const strip = page.getByRole("list", { name: "Slides in this version" });
   await strip.getByRole("button", { name: /^Slide 3/ }).click();
   await page.getByRole("button", { name: "Bring back this slide" }).click();
-  await expect.poll(async () => (await call<Content>(owner.context, "GET", `/decks/${deck}/content?format=json`)).body.slides.map(slide => slide.id)).toContain("s_his003");
-  content = (await call<Content>(owner.context, "GET", `/decks/${deck}/content?format=json`)).body;
+  await expect.poll(async () => (await call<Content>(owner.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides.map(slide => slide.id)).toContain("s_his003");
+  content = (await call<Content>(owner.context, "GET", `/v1/decks/${deck}/content?format=json`)).body;
   expect(texts(content).join(" ")).toContain("Owner's last slide");
 });
 
@@ -130,7 +130,7 @@ test("make a new deck from an older version", async () => {
   await page.getByRole("menuitem", { name: "Make a new deck from this version" }).click();
   await page.waitForURL(url => /\/decks\/[A-Za-z0-9]+$/.test(url.pathname) && !url.pathname.endsWith(deck));
   const id = new URL(page.url()).pathname.split("/").pop()!;
-  const content = (await call<Content>(owner.context, "GET", `/decks/${id}/content?format=json`)).body;
+  const content = (await call<Content>(owner.context, "GET", `/v1/decks/${id}/content?format=json`)).body;
   expect(content.slides.map(slide => slide.id)).toEqual(["s_his001"]);
 });
 

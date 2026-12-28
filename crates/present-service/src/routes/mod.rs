@@ -53,9 +53,9 @@ async fn idempotency(State(st): State<AppState>, req: Request, next: Next) -> Re
         return next.run(req).await;
     }
     // Organizations binds retries to its own current permissions and original action.
-    if req.uri().path().starts_with("/organizations/") { return next.run(req).await; }
+    if req.uri().path().starts_with("/v1/organizations/") { return next.run(req).await; }
     // A ticket is never kept, so there is no answer to replay.
-    if req.uri().path() == "/tickets" { return next.run(req).await; }
+    if req.uri().path() == "/v1/tickets" { return next.run(req).await; }
     let Some(key) = req.headers().get("idempotency-key").and_then(|v| v.to_str().ok()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) else {
         return next.run(req).await;
     };
@@ -69,7 +69,7 @@ async fn idempotency(State(st): State<AppState>, req: Request, next: Next) -> Re
         Ok(None) => return next.run(Request::from_parts(parts, body)).await,
         Err(e) => return e.into_response(),
     };
-    if parts.uri.path() == "/contacts" || (parts.method == Method::DELETE && parts.uri.path().starts_with("/contacts/")) {
+    if parts.uri.path() == "/v1/contacts" || (parts.method == Method::DELETE && parts.uri.path().starts_with("/v1/contacts/")) {
         match people::connected(&st,caller.uuid).await {
             Ok(true)=>{},Ok(false)=>return people::consent_required().into_response(),Err(e)=>return e.into_response()
         }
@@ -189,7 +189,7 @@ macro_rules! both {
 }
 
 fn request_body_limit(path: &str) -> usize {
-    if path == "/imports" || (path.starts_with("/decks/") && (path.ends_with("/imports") || path.ends_with("/assets"))) {
+    if path == "/v1/imports" || (path.starts_with("/v1/decks/") && (path.ends_with("/v1/imports") || path.ends_with("/assets"))) {
         files::MAX_UPLOAD
     } else if path.ends_with("/presence") { 16 * 1024 } else { 4 * 1024 * 1024 }
 }
@@ -199,54 +199,54 @@ pub fn router(st: AppState) -> Router {
         .route("/health", get(crate::health::health))
         .route("/healthz", get(crate::health::healthz))
         .route("/readyz", get(crate::health::readyz))
-        .route("/me", get(search::me))
-        .route("/library/events", get(crate::ting_sessions::events))
-        .route("/tickets", post(crate::tickets::issue))
-        .route("/accounts/resolve", get(search::resolve))
-        .route("/accounts/webhook", post(search::accounts_webhook))
-        .route("/reports", post(reports::create))
-        .route("/search", get(search::search))
-        .route("/decks", get(decks::list).post(decks::create))
-        .route("/decks/{id}", get(decks::get).patch(decks::patch).delete(decks::delete))
-        .route("/decks/{id}/untrash", post(decks::untrash))
-        .route("/decks/{id}/content", get(decks::content))
-        .route("/decks/{id}/viewers", get(crate::viewers::list))
-        .route("/decks/{id}/edits", post(decks::edits))
-        .route("/decks/{id}/live", get(live::live))
-        .route("/decks/{id}/updates", post(live::post_update))
-        .route("/decks/{id}/presence", post(live::presence).layer(DefaultBodyLimit::max(16 * 1024)))
-        .route("/decks/{id}/versions", get(versions::list))
-        .route("/decks/{id}/versions/{version}/name", post(versions::name))
-        .route("/decks/{id}/compare", get(versions::compare))
-        .route("/decks/{id}/restore", post(versions::restore))
-        .route("/decks/{id}/undo-account", post(versions::undo_account))
-        .route("/decks/{id}/events", get(versions::events))
-        .route("/decks/{id}/threads", get(comments::list).post(comments::create))
-        .route("/threads/{id}/replies", post(comments::reply))
-        .route("/threads/{id}/resolve", post(comments::resolve))
-        .route("/threads/{id}/reopen", post(comments::reopen))
-        .route("/comments/{id}", axum::routing::patch(comments::edit).delete(comments::delete))
-        .route("/comments/{id}/reactions/{emoji}", put(comments::react).delete(comments::unreact))
-        .route("/themes", get(themes::list).post(themes::create))
-        .route("/themes/{id}", get(themes::get).patch(themes::patch).delete(themes::delete))
-        .route("/themes/{id}/use", post(themes::use_theme))
-        .route("/transfers", get(sharing::list_transfers))
-        .route("/transfers/{id}/{action}", post(sharing::decide_transfer))
-        .route("/folders", get(folders::list).post(folders::create))
-        .route("/folders/{id}", get(folders::get).patch(folders::patch).delete(folders::delete))
-        .route("/folders/{id}/untrash", post(folders::untrash))
-        .route("/imports", post(files::import_new).layer(DefaultBodyLimit::max(files::MAX_UPLOAD)))
-        .route("/decks/{id}/imports", post(files::import_onto).layer(DefaultBodyLimit::max(files::MAX_UPLOAD)))
-        .route("/decks/{id}/export", get(files::export))
-        .route("/decks/{id}/slides/{slide}/render", get(files::render))
-        .route("/decks/{id}/assets", post(files::upload).layer(DefaultBodyLimit::max(files::MAX_UPLOAD)))
-        .route("/assets/{id}", get(files::get_asset))
-        .route("/signed/{deck}/{exp}/{sig}/assets/{id}", get(files::get_signed_asset))
-        .route("/decks/{id}/presentations", post(presentations::start).get(presentations::list_for_deck))
-        .route("/presentations/{id}", get(presentations::get).put(presentations::update).delete(presentations::stop))
-        .route("/presentations/{id}/live", get(presentations::live));
-    let r = both!(r, "/decks", "decks");
-    let r = both!(r, "/folders", "folders");
+        .route("/v1/me", get(search::me))
+        .route("/v1/library/events", get(crate::ting_sessions::events))
+        .route("/v1/tickets", post(crate::tickets::issue))
+        .route("/v1/accounts/resolve", get(search::resolve))
+        .route("/v1/accounts/webhook", post(search::accounts_webhook))
+        .route("/v1/reports", post(reports::create))
+        .route("/v1/search", get(search::search))
+        .route("/v1/decks", get(decks::list).post(decks::create))
+        .route("/v1/decks/{id}", get(decks::get).patch(decks::patch).delete(decks::delete))
+        .route("/v1/decks/{id}/untrash", post(decks::untrash))
+        .route("/v1/decks/{id}/content", get(decks::content))
+        .route("/v1/decks/{id}/viewers", get(crate::viewers::list))
+        .route("/v1/decks/{id}/edits", post(decks::edits))
+        .route("/v1/decks/{id}/live", get(live::live))
+        .route("/v1/decks/{id}/updates", post(live::post_update))
+        .route("/v1/decks/{id}/presence", post(live::presence).layer(DefaultBodyLimit::max(16 * 1024)))
+        .route("/v1/decks/{id}/versions", get(versions::list))
+        .route("/v1/decks/{id}/versions/{version}/name", post(versions::name))
+        .route("/v1/decks/{id}/compare", get(versions::compare))
+        .route("/v1/decks/{id}/restore", post(versions::restore))
+        .route("/v1/decks/{id}/undo-account", post(versions::undo_account))
+        .route("/v1/decks/{id}/events", get(versions::events))
+        .route("/v1/decks/{id}/threads", get(comments::list).post(comments::create))
+        .route("/v1/threads/{id}/replies", post(comments::reply))
+        .route("/v1/threads/{id}/resolve", post(comments::resolve))
+        .route("/v1/threads/{id}/reopen", post(comments::reopen))
+        .route("/v1/comments/{id}", axum::routing::patch(comments::edit).delete(comments::delete))
+        .route("/v1/comments/{id}/reactions/{emoji}", put(comments::react).delete(comments::unreact))
+        .route("/v1/themes", get(themes::list).post(themes::create))
+        .route("/v1/themes/{id}", get(themes::get).patch(themes::patch).delete(themes::delete))
+        .route("/v1/themes/{id}/use", post(themes::use_theme))
+        .route("/v1/transfers", get(sharing::list_transfers))
+        .route("/v1/transfers/{id}/{action}", post(sharing::decide_transfer))
+        .route("/v1/folders", get(folders::list).post(folders::create))
+        .route("/v1/folders/{id}", get(folders::get).patch(folders::patch).delete(folders::delete))
+        .route("/v1/folders/{id}/untrash", post(folders::untrash))
+        .route("/v1/imports", post(files::import_new).layer(DefaultBodyLimit::max(files::MAX_UPLOAD)))
+        .route("/v1/decks/{id}/imports", post(files::import_onto).layer(DefaultBodyLimit::max(files::MAX_UPLOAD)))
+        .route("/v1/decks/{id}/export", get(files::export))
+        .route("/v1/decks/{id}/slides/{slide}/render", get(files::render))
+        .route("/v1/decks/{id}/assets", post(files::upload).layer(DefaultBodyLimit::max(files::MAX_UPLOAD)))
+        .route("/v1/assets/{id}", get(files::get_asset))
+        .route("/v1/signed/{deck}/{exp}/{sig}/assets/{id}", get(files::get_signed_asset))
+        .route("/v1/decks/{id}/presentations", post(presentations::start).get(presentations::list_for_deck))
+        .route("/v1/presentations/{id}", get(presentations::get).put(presentations::update).delete(presentations::stop))
+        .route("/v1/presentations/{id}/live", get(presentations::live));
+    let r = both!(r, "/v1/decks", "decks");
+    let r = both!(r, "/v1/folders", "folders");
     r.merge(interface::routes()).merge(people::routes()).merge(organizations::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)

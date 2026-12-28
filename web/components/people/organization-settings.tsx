@@ -59,7 +59,7 @@ interface GroupGrant {
 function useOrganizations() {
   return useQuery({
     queryKey: ["organizations"],
-    queryFn: ({ signal }) => api.get<Context>("/organizations", { signal }),
+    queryFn: ({ signal }) => api.get<Context>("/v1/organizations", { signal }),
     retry: false,
   });
 }
@@ -180,7 +180,7 @@ export function OrganizationSettings({ organizationsUrl }: { organizationsUrl: s
 }
 function OrganizationDetail({ org }: { org: Org }) {
   const cache = useQueryClient();
-  const path = "/organizations/" + seg(org.org_id);
+  const path = "/v1/organizations/" + seg(org.org_id);
   const detail = useQuery({ queryKey: ["organization", org.org_id], queryFn: ({ signal }) => api.get<Detail>(path, { signal }) });
   const [name, setName] = useState(org.name);
   const [teamName, setTeamName] = useState("");

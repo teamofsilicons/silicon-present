@@ -22,14 +22,14 @@ use uuid::Uuid;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route("/people", get(people))
-        .route("/contacts", get(contacts).post(save))
-        .route("/contacts/{id}", axum::routing::delete(remove))
+        .route("/v1/people", get(people))
+        .route("/v1/contacts", get(contacts).post(save))
+        .route("/v1/contacts/{id}", axum::routing::delete(remove))
         .route(
-            "/contacts/connection",
+            "/v1/contacts/connection",
             get(connection).put(set_connection),
         )
-        .route("/contacts/photos/{photo}", get(photo))
+        .route("/v1/contacts/photos/{photo}", get(photo))
 }
 
 fn unavailable() -> ApiError {
@@ -171,7 +171,7 @@ fn profile(st: &AppState, a: &Value, saved: Option<&Value>) -> ApiResult<Value> 
         .as_str()
         .and_then(|s| s.parse::<Uuid>().ok())
     {
-        format!("/contacts/photos/{photo}")
+        format!("/v1/contacts/photos/{photo}")
     } else {
         a["pfp_url"]
             .as_str()

@@ -2,10 +2,10 @@
  * The deck's live connection: a Yjs provider over the service's own HTTP API (no websockets, docs/architecture.md
  * "Live editing"). It connects straight to Present's backend, with a ticket from this site (lib/client/direct.ts).
  *
- *   down:  GET  {backend}/decks/{id}/live?sv=<state vector>   server-sent events: sync, update, presence,
+ *   down:  GET  {backend}/v1/decks/{id}/live?sv=<state vector>   server-sent events: sync, update, presence,
  *                                                                presence_left, comments, deck, ping
- *   up:    POST {backend}/decks/{id}/updates   { update, session }      local changes, batched for ~40 ms
- *          POST {backend}/decks/{id}/presence  { session, slide, selection, cursor }   throttled, 20 s heartbeat
+ *   up:    POST {backend}/v1/decks/{id}/updates   { update, session }      local changes, batched for ~40 ms
+ *          POST {backend}/v1/decks/{id}/presence  { session, slide, selection, cursor }   throttled, 20 s heartbeat
  *
  * Nothing is lost when the connection drops: the doc lives in IndexedDB (y-indexeddb), and every (re)connect opens the
  * stream with this doc's state vector, gets what it lacks in `sync`, and sends back everything the service lacks
@@ -118,7 +118,7 @@ export class LiveProvider {
     this.doc = options.doc;
     this.canEdit = options.canEdit;
     this.sendPresence = options.sendPresence;
-    this.path = `/decks/${encodeURIComponent(options.deckId)}`;
+    this.path = `/v1/decks/${encodeURIComponent(options.deckId)}`;
     this.session = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
     this.idb = options.persist === false || typeof indexedDB === "undefined" ? null : new IndexeddbPersistence(`silicon-present:${options.deckId}:${options.owner ?? "anonymous"}`, this.doc);
     this.doc.on("update", this.onDocUpdate);

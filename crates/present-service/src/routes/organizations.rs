@@ -178,18 +178,18 @@ pub async fn groups(st: &AppState, uuid: Uuid) -> ApiResult<Vec<String>> {
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route("/organizations", get(list))
-        .route("/organizations/{org}", get(detail))
+        .route("/v1/organizations", get(list))
+        .route("/v1/organizations/{org}", get(detail))
         .route(
-            "/organizations/{org}/actions",
+            "/v1/organizations/{org}/actions",
             axum::routing::post(action),
         )
         .route(
-            "/decks/{id}/groups",
+            "/v1/decks/{id}/groups",
             get(deck_groups).put(set_deck_group),
         )
         .route(
-            "/folders/{id}/groups",
+            "/v1/folders/{id}/groups",
             get(folder_groups).put(set_folder_group),
         )
 }

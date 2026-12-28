@@ -40,18 +40,18 @@ async function until(what, test, seconds = 30) {
   throw new Error(`waited ${seconds} s in vain: ${what}`);
 }
 const file = async (base, id, who) => {
-  const r = await fetch(`${base}/assets/${id}`, { headers: { authorization: `Bearer ${who}` } });
+  const r = await fetch(`${base}/v1/assets/${id}`, { headers: { authorization: `Bearer ${who}` } });
   assert.equal(r.status, 200, `asset ${id} at ${base}`);
   return Buffer.from(await r.arrayBuffer());
 };
 const upload = (base, deck, who, bytes, name, headers = {}) =>
-  good(base, "POST", `/decks/${deck}/assets`, who, bytes, { "content-type": "image/png", "x-filename": encodeURIComponent(name), ...headers });
+  good(base, "POST", `/v1/decks/${deck}/assets`, who, bytes, { "content-type": "image/png", "x-filename": encodeURIComponent(name), ...headers });
 
 /** Sends `size` made-up bytes as they are produced, and answers with their hash. `ms` waits between the pieces. */
 function stream(base, deck, who, size, ms = 0, piece = randomBytes(MB)) {
   return new Promise((resolve, reject) => {
     const hash = createHash("sha256");
-    const req = http.request(`${base}/decks/${deck}/assets`, { method: "POST", headers: { authorization: `Bearer ${who}`, "content-type": "video/mp4", "x-filename": "big.mp4", "content-length": size } }, async res => {
+    const req = http.request(`${base}/v1/decks/${deck}/assets`, { method: "POST", headers: { authorization: `Bearer ${who}`, "content-type": "video/mp4", "x-filename": "big.mp4", "content-length": size } }, async res => {
       let text = "";
       for await (const chunk of res) text += chunk;
       let value = text;
@@ -115,21 +115,21 @@ const steps = {
   // 1. What copy 1 saves, copy 2 can read at once. The same for sign-in.
   async save() {
     const ada = await token("ada");
-    const me = await good(ONE, "GET", "/me", ada);
-    assert.deepEqual(await good(TWO, "GET", "/me", ada), me);
+    const me = await good(ONE, "GET", "/v1/me", ada);
+    assert.deepEqual(await good(TWO, "GET", "/v1/me", ada), me);
     ok("a sign-in is good at both copies");
-    const { id: deck } = await good(ONE, "POST", "/decks", ada, { title: "Two copies 🙂" });
-    assert.equal((await good(TWO, "GET", `/decks/${deck}`, ada)).title, "Two copies 🙂");
-    assert.equal((await good(TWO, "GET", `/decks/${deck}/content`, ada)).slides.length > 0, true);
+    const { id: deck } = await good(ONE, "POST", "/v1/decks", ada, { title: "Two copies 🙂" });
+    assert.equal((await good(TWO, "GET", `/v1/decks/${deck}`, ada)).title, "Two copies 🙂");
+    assert.equal((await good(TWO, "GET", `/v1/decks/${deck}/content`, ada)).slides.length > 0, true);
     ok("a deck saved at copy 1 is there at copy 2");
     const picture = randomBytes(300_000);
     const asset = await upload(ONE, deck, ada, picture, "Bild 📊.png", { "idempotency-key": "picture" });
     assert.equal(sha(await file(TWO, asset.id, ada)), sha(picture));
-    assert.equal((await call(TWO, "GET", `/assets/${asset.id}`, await token("eve"))).status, 403);
+    assert.equal((await call(TWO, "GET", `/v1/assets/${asset.id}`, await token("eve"))).status, 403);
     ok("a file uploaded at copy 1 is the same at copy 2, and still nobody else can open it");
-    const again = await call(TWO, "POST", `/decks/${deck}/assets`, ada, picture, { "content-type": "image/png", "x-filename": encodeURIComponent("Bild 📊.png"), "idempotency-key": "picture" });
+    const again = await call(TWO, "POST", `/v1/decks/${deck}/assets`, ada, picture, { "content-type": "image/png", "x-filename": encodeURIComponent("Bild 📊.png"), "idempotency-key": "picture" });
     assert.deepEqual([again.status, again.value.id, again.headers.get("idempotent-replayed")], [201, asset.id, "true"]);
-    const other = await call(TWO, "POST", `/decks/${deck}/assets`, ada, randomBytes(10), { "content-type": "image/png", "x-filename": encodeURIComponent("Bild 📊.png"), "idempotency-key": "picture" });
+    const other = await call(TWO, "POST", `/v1/decks/${deck}/assets`, ada, randomBytes(10), { "content-type": "image/png", "x-filename": encodeURIComponent("Bild 📊.png"), "idempotency-key": "picture" });
     assert.deepEqual([other.status, other.value.error.code], [409, "idempotency_key_reused"]);
     ok("an upload repeated at copy 2 is not stored twice, and its key works for no other file");
     keep({ deck, asset: asset.id, sha256: sha(picture) });
@@ -140,7 +140,7 @@ const steps = {
     const ada = await token("ada");
     const sent = await stream(ONE, state.deck, ada, 512 * MB);
     assert.deepEqual([sent.status, sent.value.size], [201, 512 * MB], JSON.stringify(sent.value));
-    const r = await fetch(`${TWO}/assets/${sent.value.id}`, { headers: { authorization: `Bearer ${ada}` } });
+    const r = await fetch(`${TWO}/v1/assets/${sent.value.id}`, { headers: { authorization: `Bearer ${ada}` } });
     assert.equal(r.headers.get("content-length"), String(512 * MB));
     const hash = createHash("sha256");
     for await (const chunk of r.body) hash.update(chunk);
@@ -158,16 +158,16 @@ const steps = {
   // real Yjs documents in crates/present-service/tests/two_copies.rs.
   async live() {
     const [ada, bob] = [await token("ada"), await token("bob")];
-    const { id: deck } = await good(ONE, "POST", "/decks", ada, { title: "Live" });
-    await good(ONE, "PUT", `/decks/${deck}/public`, ada, { mode: "edit" });
+    const { id: deck } = await good(ONE, "POST", "/v1/decks", ada, { title: "Live" });
+    await good(ONE, "PUT", `/v1/decks/${deck}/public`, ada, { mode: "edit" });
     const slides = ["s_ada", "s_bob"];
-    await good(ONE, "POST", `/decks/${deck}/edits`, ada, { ops: slides.map(id => ({ op: "add_slide", slide: { id, notes: "" } })) });
-    const start = (await good(TWO, "GET", `/decks/${deck}`, bob)).version;
+    await good(ONE, "POST", `/v1/decks/${deck}/edits`, ada, { ops: slides.map(id => ({ op: "add_slide", slide: { id, notes: "" } })) });
+    const start = (await good(TWO, "GET", `/v1/decks/${deck}`, bob)).version;
 
     // The way a page connects: with a ticket. It is made at one copy and used at the other, once.
-    const path = `/decks/${deck}/live`, page = { origin: "https://present.teamofsilicons.com" };
+    const path = `/v1/decks/${deck}/live`, page = { origin: "https://present.teamofsilicons.com" };
     const enter = async (made, used, who, session) => {
-      const tickets = await good(made, "POST", "/tickets", who, { method: "GET", path });
+      const tickets = await good(made, "POST", "/v1/tickets", who, { method: "GET", path });
       const stream = await listen(used, `${path}?session=${session}&ticket=${tickets.ticket}`, page);
       await stream.next("sync");
       assert.equal((await call(made, "GET", `${path}?ticket=${tickets.ticket}`, null, undefined, page)).status, 401);
@@ -179,7 +179,7 @@ const steps = {
     // Both type at the same time, each at their own copy.
     const edits = 40;
     const type = async (base, who, slide) => {
-      for (let n = 0; n < edits; n++) await good(base, "POST", `/decks/${deck}/edits`, who, { ops: [{ op: "update_slide", slide, set: { notes: `${slide} 🙂 ${n}` } }] });
+      for (let n = 0; n < edits; n++) await good(base, "POST", `/v1/decks/${deck}/edits`, who, { ops: [{ op: "update_slide", slide, set: { notes: `${slide} 🙂 ${n}` } }] });
     };
     const from = Date.now();
     await Promise.all([type(ONE, ada, "s_ada"), type(TWO, bob, "s_bob")]);
@@ -189,35 +189,35 @@ const steps = {
       const versions = stream.seen.filter(e => e.event === "update").map(e => e.data.version);
       assert.deepEqual(versions, Array.from({ length: 2 * edits }, (_, n) => start + 1 + n));
     }
-    const contents = await Promise.all([ONE, TWO].map(base => good(base, "GET", `/decks/${deck}/content`, ada)));
+    const contents = await Promise.all([ONE, TWO].map(base => good(base, "GET", `/v1/decks/${deck}/content`, ada)));
     assert.deepEqual(contents[0], contents[1]);
     assert.deepEqual(contents[0].slides.filter(s => slides.includes(s.id)).map(s => s.notes).sort(), slides.map(id => `${id} 🙂 ${edits - 1}`));
     ok(`two people made ${2 * edits} changes at two copies in ${(took / 1000).toFixed(1)} s: both saw each one, in the same order, and no one was refused`);
 
     // Who is here, comments and settings.
     const here = { session: "session-ada", slide: "s_ada", selection: [], cursor: { x: 0.5, y: 0.5 } };
-    assert.equal((await call(TWO, "POST", `/decks/${deck}/presence`, null, here, a.writes)).status, 200);
+    assert.equal((await call(TWO, "POST", `/v1/decks/${deck}/presence`, null, here, a.writes)).status, 200);
     await b.stream.next("presence", d => d.session === "session-ada" && d.slide === "s_ada");
-    await good(ONE, "POST", `/decks/${deck}/threads`, ada, { anchor: { kind: "deck" }, body: "Good?" });
+    await good(ONE, "POST", `/v1/decks/${deck}/threads`, ada, { anchor: { kind: "deck" }, body: "Good?" });
     await b.stream.next("comments");
-    await good(ONE, "PATCH", `/decks/${deck}`, ada, { title: "Live 2" });
+    await good(ONE, "PATCH", `/v1/decks/${deck}`, ada, { title: "Live 2" });
     await b.stream.next("deck", d => d.title === "Live 2");
     ok("who is here, a new comment and a new title arrive at the other copy");
 
     // One presents at copy 1, the other follows at copy 2.
-    const show = await good(ONE, "POST", `/decks/${deck}/presentations`, ada, {});
-    const follower = await listen(TWO, `/presentations/${show.id}/live`, { authorization: `Bearer ${bob}` });
+    const show = await good(ONE, "POST", `/v1/decks/${deck}/presentations`, ada, {});
+    const follower = await listen(TWO, `/v1/presentations/${show.id}/live`, { authorization: `Bearer ${bob}` });
     await follower.next("state");
-    await good(ONE, "PUT", `/presentations/${show.id}`, ada, { slide: "s_bob", step: 0 });
+    await good(ONE, "PUT", `/v1/presentations/${show.id}`, ada, { slide: "s_bob", step: 0 });
     await follower.next("state", d => d.slide === "s_bob");
-    await good(ONE, "DELETE", `/presentations/${show.id}`, ada);
+    await good(ONE, "DELETE", `/v1/presentations/${show.id}`, ada);
     await follower.next("ended");
     ok("someone at copy 2 follows a presentation at copy 1");
 
     // Whoever loses access is out at the other copy too.
     a.stream.close();
     await b.stream.next("presence_left", d => d.session === "session-ada");
-    await good(ONE, "PUT", `/decks/${deck}/public`, ada, { mode: "off" });
+    await good(ONE, "PUT", `/v1/decks/${deck}/public`, ada, { mode: "off" });
     await b.stream.next("deck", d => d.role === null);
     ok("whoever leaves disappears at the other copy, and whoever loses access is out there at once");
     b.stream.close();
@@ -228,7 +228,7 @@ const steps = {
   async once() {
     const ada = await token("ada");
     const people = Array.from({ length: 30 }, (_, n) => `guest${n}@example.test`);
-    await Promise.all(people.map((to, n) => good(n % 2 ? ONE : TWO, "POST", `/decks/${state.deck}/access`, ada, { to, role: "viewer" })));
+    await Promise.all(people.map((to, n) => good(n % 2 ? ONE : TWO, "POST", `/v1/decks/${state.deck}/access`, ada, { to, role: "viewer" })));
     const read = async () => (await fetch(`${STANDIN}/_emails`)).json();
     await until("every invitation is sent", async () => (await read()).length >= people.length);
     await sleep(3000);
@@ -253,16 +253,16 @@ const steps = {
       for (let i = 0; !over; i++) {
         const base = ready && n % 2 === 0 ? ONE : TWO;
         try {
-          if (i % 10 === 0) await good(base, "POST", "/decks", ada, { title: `Deck ${n}.${i}` });
+          if (i % 10 === 0) await good(base, "POST", "/v1/decks", ada, { title: `Deck ${n}.${i}` });
           else if (i % 10 === 5) assert.equal(sha(await file(base, state.asset, ada)), state.sha256);
-          else await good(base, "GET", `/decks/${state.deck}/content`, ada);
+          else await good(base, "GET", `/v1/decks/${state.deck}/content`, ada);
           (stoppedAt ? after : before)[base === ONE ? "one" : "two"]++;
         } catch (e) { failed.push(`${base} ${e.message} ${e.cause?.code ?? ""}`); }
       }
     };
     const people = Array.from({ length: 12 }, (_, n) => person(n));
     // An event stream, as an open page has one.
-    const events = await fetch(`${ONE}/decks/${state.deck}/live`, { headers: { authorization: `Bearer ${ada}` } });
+    const events = await fetch(`${ONE}/v1/decks/${state.deck}/live`, { headers: { authorization: `Bearer ${ada}` } });
     assert.equal(events.status, 200);
     const ended = (async () => { for await (const _ of events.body); return Date.now(); })().catch(e => `broken off: ${e.message}`);
     await sleep(2000);
@@ -290,11 +290,11 @@ const steps = {
   async still() {
     const ada = await token("ada");
     for (const base of [ONE, TWO]) {
-      assert.equal((await good(base, "GET", `/decks/${state.deck}`, ada)).title, "Two copies 🙂");
+      assert.equal((await good(base, "GET", `/v1/decks/${state.deck}`, ada)).title, "Two copies 🙂");
       assert.equal(sha(await file(base, state.asset, ada)), state.sha256);
       assert.equal(sha(await file(base, state.large, ada)), state.largeSha256);
     }
-    const [one, two] = await Promise.all([ONE, TWO].map(base => good(base, "GET", `/decks/${state.live}/content`, ada)));
+    const [one, two] = await Promise.all([ONE, TWO].map(base => good(base, "GET", `/v1/decks/${state.live}/content`, ada)));
     assert.deepEqual(one, two);
     assert.equal(one.slides.find(s => s.id === "s_bob").notes, "s_bob 🙂 39");
     ok("both copies are new and everything is still there");
@@ -303,7 +303,7 @@ const steps = {
   // The old service, with its files in a folder.
   async old() {
     const ada = await token("ada");
-    const { id: deck } = await good(OLD, "POST", "/decks", ada, { title: "From before" });
+    const { id: deck } = await good(OLD, "POST", "/v1/decks", ada, { title: "From before" });
     const files = {};
     for (const [name, size] of [["Foto 👩🏽‍💻.png", 1234], [`${"sehr langer Name ".repeat(12)}.png`, 1], ["film.mp4", 20 * MB + 7]]) {
       const bytes = randomBytes(size);

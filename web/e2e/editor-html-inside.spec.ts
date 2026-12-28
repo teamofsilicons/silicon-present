@@ -33,7 +33,7 @@ test("a Carbon edits the text, places and colours inside an HTML element, in its
   const bo = await signedIn(browser, "friend");
   const deck = await createDeck(ada.context, "Inside an HTML element");
   await share(ada.context, deck, runAccounts().friend.id, "editor");
-  const slide = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+  const slide = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
   await edit(ada.context, deck, [{ op: "add_element", slide, element: { id: ID, kind: "html", x: 100, y: 100, w: 1700, h: 880, html: HTML, css: CSS, js: JS } }]);
   await openDeck(ada.page, deck);
   await openDeck(bo.page, deck);
@@ -114,7 +114,7 @@ test("a Carbon edits the text, places and colours inside an HTML element, in its
   // The only complaints are policies refusing the element's inline handler where it must not run (the edit frame; a
   // srcdoc frame for the moment before it moves to the sandbox page).
   expect(ada.errors.filter(e => !e.includes("Content Security Policy"))).toEqual([]);
-  await call(ada.context, "DELETE", `/decks/${deck}`);
+  await call(ada.context, "DELETE", `/v1/decks/${deck}`);
   await ada.context.close();
   await bo.context.close();
 });
@@ -123,7 +123,7 @@ test("a whole page opened as one HTML element is edited in place, its source kep
   test.setTimeout(180_000);
   const ada = await signedIn(browser, "carbon");
   const deck = await createDeck(ada.context, "A page inside");
-  const slide = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+  const slide = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
   const page = `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Launch</title>
@@ -159,6 +159,6 @@ test("a whole page opened as one HTML element is edited in place, its source kep
   // Everything around the changes is exactly as written.
   const html = await htmlOf(ada.page, deck);
   expect(html.replace("<em>you</em>", "<em>there</em>").replace(` style="font-weight: bold"`, "")).toBe(page);
-  await call(ada.context, "DELETE", `/decks/${deck}`);
+  await call(ada.context, "DELETE", `/v1/decks/${deck}`);
   await ada.context.close();
 });

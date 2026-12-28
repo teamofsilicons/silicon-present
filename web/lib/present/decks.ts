@@ -40,11 +40,11 @@ export async function listPlace(scope: Scope, folder: string | null, signal?: Ab
 }
 
 export async function getDeck(id: string, signal?: AbortSignal): Promise<Deck> {
-  return toDeck(await api.get<unknown>(`/decks/${seg(id)}`, { signal }));
+  return toDeck(await api.get<unknown>(`/v1/decks/${seg(id)}`, { signal }));
 }
 
 export async function getFolder(id: string, signal?: AbortSignal): Promise<Folder> {
-  return toFolder(await api.get<unknown>(`/folders/${seg(id)}`, { signal }));
+  return toFolder(await api.get<unknown>(`/v1/folders/${seg(id)}`, { signal }));
 }
 
 /** A folder and its ancestors, outermost first (walks `parent` up when the service sends no path). */
@@ -70,35 +70,35 @@ export async function createDeck(input: { title?: string; folder?: string | null
   if (input.title) body.title = input.title;
   if (input.folder) body.folder = input.folder;
   if (input.from) body.from = input.from;
-  return toDeck(await api.post<unknown>("/decks", body, { idempotencyKey: true }));
+  return toDeck(await api.post<unknown>("/v1/decks", body, { idempotencyKey: true }));
 }
 
 export async function createFolder(input: { name: string; parent?: string | null }): Promise<Folder> {
-  return toFolder(await api.post<unknown>("/folders", { name: input.name, ...(input.parent ? { parent: input.parent } : {}) }, { idempotencyKey: true }));
+  return toFolder(await api.post<unknown>("/v1/folders", { name: input.name, ...(input.parent ? { parent: input.parent } : {}) }, { idempotencyKey: true }));
 }
 
 export async function renameItem(kind: ResourceKind, id: string, name: string): Promise<void> {
-  await api.patch(`/${collection(kind)}/${seg(id)}`, kind === "deck" ? { title: name } : { name });
+  await api.patch(`/v1/${collection(kind)}/${seg(id)}`, kind === "deck" ? { title: name } : { name });
 }
 
 /** Moves a deck or folder into `folder` (null: the top of the owner's decks). */
 export async function moveItem(kind: ResourceKind, id: string, folder: string | null): Promise<void> {
-  await api.patch(`/${collection(kind)}/${seg(id)}`, kind === "deck" ? { folder } : { parent: folder });
+  await api.patch(`/v1/${collection(kind)}/${seg(id)}`, kind === "deck" ? { folder } : { parent: folder });
 }
 
 export async function trashItem(kind: ResourceKind, id: string): Promise<void> {
-  await api.delete(`/${collection(kind)}/${seg(id)}`);
+  await api.delete(`/v1/${collection(kind)}/${seg(id)}`);
 }
 
 export async function restoreItem(kind: ResourceKind, id: string): Promise<void> {
-  await api.post(`/${collection(kind)}/${seg(id)}/untrash`);
+  await api.post(`/v1/${collection(kind)}/${seg(id)}/untrash`);
 }
 
 /** Deletes for good, only from the trash: `confirm` is the deck's title or the folder's name, typed by the owner. */
 export async function deleteForever(kind: ResourceKind, id: string, confirm: string): Promise<void> {
-  await api.delete(`/${collection(kind)}/${seg(id)}`, { query: { permanent: "true", confirm } });
+  await api.delete(`/v1/${collection(kind)}/${seg(id)}`, { query: { permanent: "true", confirm } });
 }
 
 export async function search(q: string, signal?: AbortSignal): Promise<SearchHit[]> {
-  return listOf(await api.get<unknown>("/search", { query: { q }, signal }), "results", "decks", "hits").map(toSearchHit);
+  return listOf(await api.get<unknown>("/v1/search", { query: { q }, signal }), "results", "decks", "hits").map(toSearchHit);
 }

@@ -125,7 +125,7 @@ impl TingSender for FakeTing {
     async fn enrol(&self, account: Uuid, _token: &str) -> Result<(), SendFailure> {
         let transport = self.transport_url.lock().unwrap().clone();
         if let Some(url) = transport {
-            reqwest::Client::new().post(format!("{url}/subscriptions"))
+            reqwest::Client::new().post(format!("{url}/v1/subscriptions"))
                 .bearer_auth("sap_test").json(&json!({"app_id":"present","for":account}))
                 .send().await.unwrap().error_for_status().unwrap();
         }
@@ -142,7 +142,7 @@ impl TingSender for FakeTing {
         }
         let transport = self.transport_url.lock().unwrap().clone();
         if let Some(url) = transport {
-            let response = reqwest::Client::new().post(format!("{url}/tings"))
+            let response = reqwest::Client::new().post(format!("{url}/v1/tings"))
                 .bearer_auth("sap_test").json(&ting.body()).send().await.unwrap();
             if !response.status().is_success() {
                 return Err(SendFailure { retryable: false, message: response.text().await.unwrap() });
@@ -286,14 +286,14 @@ async fn serve_jwks(jwks: Value) -> String {
         }),
     );
     let app = app.route("/.well-known/openid-configuration", axum::routing::get(|| async {
-        axum::Json(json!({"issuer":ISSUER,"authorization_endpoint":format!("{ISSUER}/authorize"),"token_endpoint":format!("{ISSUER}/oauth/token"),"jwks_uri":format!("{ISSUER}/.well-known/jwks.json")}))
+        axum::Json(json!({"issuer":ISSUER,"authorization_endpoint":format!("{ISSUER}/authorize"),"token_endpoint":format!("{ISSUER}/v1/oauth/token"),"jwks_uri":format!("{ISSUER}/.well-known/jwks.json")}))
     }));
-    let app = app.route("/oauth/introspect", axum::routing::post(|axum::Form(form): axum::Form<HashMap<String, String>>| async move {
+    let app = app.route("/v1/oauth/introspect", axum::routing::post(|axum::Form(form): axum::Form<HashMap<String, String>>| async move {
         let part = form.get("token").and_then(|token| token.split('.').nth(1)).unwrap_or("");
         let claims: Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(part).unwrap_or_default()).unwrap_or_default();
         axum::Json(json!({"active": claims["id"] != "c:revoked", "token_type": if claims["id"] == "c:wrongtype" { "refresh_token" } else { "access_token" }, "sub":claims["sub"], "client_id":claims["aud"]}))
     }));
-    let app=app.route("/proofs/user-verification",axum::routing::post(|axum::Json(body):axum::Json<Value>| async move {
+    let app=app.route("/v1/proofs/user-verification",axum::routing::post(|axum::Json(body):axum::Json<Value>| async move {
         assert_eq!(body["receiving_app"],"silicon-contacts");
         let token=body["subject_token"].as_str().unwrap();
         let scope=if body["scopes"].as_array().unwrap().contains(&json!("contacts.write")) {"write"} else {"read"};
@@ -513,14 +513,14 @@ impl Stack {
 
     /// Creates a deck and returns its id.
     pub async fn deck(&self, who: &Person, title: &str) -> String {
-        let (s, d) = self.post("/decks", who, json!({ "title": title })).await;
+        let (s, d) = self.post("/v1/decks", who, json!({ "title": title })).await;
         assert_eq!(s, 201, "{d}");
         d["id"].as_str().unwrap().to_string()
     }
 
     pub async fn content(&self, deck: &str, who: &Person) -> Value {
         let (s, c) = self
-            .get(&format!("/decks/{deck}/content"), Some(who))
+            .get(&format!("/v1/decks/{deck}/content"), Some(who))
             .await;
         assert_eq!(s, 200, "{c}");
         c
@@ -528,7 +528,7 @@ impl Stack {
 
     pub async fn edits(&self, deck: &str, who: &Person, ops: Value) -> (u16, Value) {
         self.post(
-            &format!("/decks/{deck}/edits"),
+            &format!("/v1/decks/{deck}/edits"),
             who,
             json!({ "ops": ops }),
         )
@@ -538,7 +538,7 @@ impl Stack {
     pub async fn share(&self, kind: &str, id: &str, owner: &Person, to: &str, role: &str) {
         let (s, b) = self
             .post(
-                &format!("/{kind}/{id}/access"),
+                &format!("/v1/{kind}/{id}/access"),
                 owner,
                 json!({ "to": to, "role": role }),
             )
@@ -769,7 +769,7 @@ impl LiveClient {
         let session = Uuid::new_v4().to_string();
         let sv = doc.transact().state_vector().encode_v1();
         let url = format!(
-            "{}/decks/{deck}/live?sv={}&session={session}",
+            "{}/v1/decks/{deck}/live?sv={}&session={session}",
             base,
             urlencode(&b64(&sv))
         );
@@ -801,7 +801,7 @@ impl LiveClient {
 
     pub async fn send(&self, update: Vec<u8>) -> Value {
         let resp = reqwest::Client::new()
-            .post(format!("{}/decks/{}/updates", self.base, self.deck))
+            .post(format!("{}/v1/decks/{}/updates", self.base, self.deck))
             .bearer_auth(&self.token)
             .json(&json!({ "update": b64(&update), "session": self.session }))
             .send()

@@ -1,5 +1,5 @@
 /**
- * POST /api/ticket {"method":"GET","path":"/decks/{id}/live"}: lets this page make that one request to Present's
+ * POST /api/ticket {"method":"GET","path":"/v1/decks/{id}/live"}: lets this page make that one request to Present's
  * backend itself. Live streams stay open and files are large, so they go straight there instead of through this server.
  *
  * The sign-in token stays here: this server asks the backend for a ticket with it (docs/architecture.md, "Browser
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   let answer: Response;
   try {
-    answer = await fetch(`${env.backendUrl}/tickets`, {
+    answer = await fetch(`${env.backendUrl}/v1/tickets`, {
       method: "POST",
       headers: {
         Accept: "application/json",

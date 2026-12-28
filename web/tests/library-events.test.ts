@@ -27,9 +27,9 @@ test("library observers reconcile, reconnect, suspend and release their session"
   const stop = watchLibrary(() => refreshes++);
   await settle();
   const first = Source.opened[0]!;
-  assert.equal(first.url, "https://backend.present.example/library/events?ticket=t1");
+  assert.equal(first.url, "https://backend.present.example/v1/library/events?ticket=t1");
   assert.equal(first.options, undefined, "no cookies go to the backend");
-  assert.deepEqual([mock.calls[0]!.url, mock.calls[0]!.init.body], ["/api/ticket", '{"method":"GET","path":"/library/events"}']);
+  assert.deepEqual([mock.calls[0]!.url, mock.calls[0]!.init.body], ["/api/ticket", '{"method":"GET","path":"/v1/library/events"}']);
   first.dispatchEvent(new Event("ready"));
   first.dispatchEvent(new Event("library"));
   t.mock.timers.tick(151);

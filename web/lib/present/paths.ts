@@ -15,8 +15,8 @@ export interface Listing {
  * for `folder=root` / `parent=root` (without it, scope=mine lists every deck and folder the caller owns).
  */
 export const listPaths = {
-  decks: (scope: Exclude<Scope, "all">, folder?: string | null) => ({ path: "/decks", query: { scope, folder: folder ?? (scope === "mine" ? "root" : undefined) } }),
-  folders: (scope: Exclude<Scope, "all">, parent?: string | null) => ({ path: "/folders", query: { scope, parent: parent ?? (scope === "mine" ? "root" : undefined) } }),
+  decks: (scope: Exclude<Scope, "all">, folder?: string | null) => ({ path: "/v1/decks", query: { scope, folder: folder ?? (scope === "mine" ? "root" : undefined) } }),
+  folders: (scope: Exclude<Scope, "all">, parent?: string | null) => ({ path: "/v1/folders", query: { scope, parent: parent ?? (scope === "mine" ? "root" : undefined) } }),
 };
 
 /** Home combines the two top-level listings, preserving roles and showing each item once. */

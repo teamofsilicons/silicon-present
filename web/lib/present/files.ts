@@ -12,18 +12,18 @@ export function exportUrl(deck: string, format: ExportFormat, options: { version
   const query = new URLSearchParams({ format });
   if (options.version) query.set("version", String(options.version));
   if (options.slide) query.set("slide", options.slide);
-  return `/api/decks/${encodeURIComponent(deck)}/export?${query.toString()}`;
+  return `/api/v1/decks/${encodeURIComponent(deck)}/export?${query.toString()}`;
 }
 
 export function renderUrl(deck: string, slide: string, options: { format?: "png" | "jpg"; width?: number; version?: number | null; at?: number } = {}): string {
   const query = new URLSearchParams({ format: options.format ?? "png", width: String(options.width ?? 1920) });
   if (options.version) query.set("version", String(options.version));
   if (options.at !== undefined) query.set("at", String(options.at));
-  return `/api/decks/${encodeURIComponent(deck)}/slides/${encodeURIComponent(slide)}/render?${query.toString()}`;
+  return `/api/v1/decks/${encodeURIComponent(deck)}/slides/${encodeURIComponent(slide)}/render?${query.toString()}`;
 }
 
 /** Where the browser loads `asset:<id>` from. */
-export const assetUrl = (id: string) => `/api/assets/${encodeURIComponent(id)}`;
+export const assetUrl = (id: string) => `/api/v1/assets/${encodeURIComponent(id)}`;
 
 /** Resolves an element's `src` ("asset:<id>" or a URL) for the browser. */
 export function resolveSrc(src: string): string {
@@ -54,12 +54,12 @@ function contentTypeOf(file: File): string {
 }
 
 /**
- * Opens a file as a new deck (`POST /imports`, or on top of `onto` as its next version), reporting progress. The file
+ * Opens a file as a new deck (`POST /v1/imports`, or on top of `onto` as its next version), reporting progress. The file
  * goes straight to the backend (lib/client/direct.ts): it can be larger than this site's server takes. Uses
  * XMLHttpRequest because fetch cannot report upload progress. Resolves with the new (or updated) deck.
  */
 export async function importFile(file: File, options: { folder?: string | null; onto?: string; onProgress?: (progress: ImportProgress) => void; signal?: AbortSignal } = {}): Promise<Deck> {
-  const path = options.onto ? `/decks/${encodeURIComponent(options.onto)}/imports` : "/imports";
+  const path = options.onto ? `/v1/decks/${encodeURIComponent(options.onto)}/v1/imports` : "/v1/imports";
   const query = options.folder ? `?folder=${encodeURIComponent(options.folder)}` : "";
   const to = await ticketFor("POST", path, options.signal);
   return new Promise<Deck>((resolve, reject) => {

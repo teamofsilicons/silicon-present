@@ -52,7 +52,7 @@ Optional
   PRESENT_TING_APP_ID         Ting's app id at Silicon Accounts (default: ting)
   PRESENT_TING_TIMEOUT_SECONDS  Timeout for each Ting call (default 15)
   PRESENT_ACCOUNTS_WEBHOOK_SECRET  The whsec_ secret of the present app's Accounts webhook; set it to accept
-                              POST /accounts/webhook (id changes and profile updates refresh the cache at once)
+                              POST /v1/accounts/webhook (id changes and profile updates refresh the cache at once)
   PRESENT_POSTMARK_TOKEN      Postmark server token for invite and report emails; unset = emails stay in email_outbox
   PRESENT_POSTMARK_URL        Where Postmark answers (default https://api.postmarkapp.com); https, or http on this machine
   PRESENT_MAIL_FROM           From address for invite emails (default present@teamofsilicons.com)

@@ -780,7 +780,7 @@ export class Editor {
       if (!src || !src.startsWith("asset:")) return src;
       if (copied.has(src)) return copied.get(src);
       try {
-        const response = await fetch(`/api/assets/${encodeURIComponent(src.slice(6))}`, { credentials: "same-origin" });
+        const response = await fetch(`/api/v1/assets/${encodeURIComponent(src.slice(6))}`, { credentials: "same-origin" });
         if (!response.ok) return src;
         const blob = await response.blob();
         const name = /filename="?([^";]+)"?/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "pasted";
@@ -806,7 +806,7 @@ export class Editor {
   async upload(file: File): Promise<{ id: string; url?: string; contentType?: string } | null> {
     try {
       // Straight to the backend (lib/client/direct.ts): a video is larger than this site's server takes.
-      const path = `/decks/${encodeURIComponent(this.deckId)}/assets`;
+      const path = `/v1/decks/${encodeURIComponent(this.deckId)}/assets`;
       const answer = await api.post<{ id: string; url?: string; contentType?: string }>(path, undefined, {
         direct: await ticketFor("POST", path),
         raw: file,
@@ -864,7 +864,7 @@ export class Editor {
 
   async loadThreads() {
     try {
-      const answer = await api.get<unknown>(`/decks/${encodeURIComponent(this.deckId)}/threads`, { query: { state: "all" } });
+      const answer = await api.get<unknown>(`/v1/decks/${encodeURIComponent(this.deckId)}/threads`, { query: { state: "all" } });
       this.threads.set({ list: readThreads(answer, this.me?.uuid ?? null), loaded: true });
     } catch (error) {
       this.threads.set({ loaded: true });

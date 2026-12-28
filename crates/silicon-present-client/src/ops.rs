@@ -1,4 +1,4 @@
-//! Edit ops: how Silicons change a deck (`POST /decks/{id}/edits`).
+//! Edit ops: how Silicons change a deck (`POST /v1/decks/{id}/edits`).
 //!
 //! All ops in one [`EditRequest`] are one transaction, so the whole change appears at once. With
 //! `base` set, the service applies them to the deck as it was at that version and merges the

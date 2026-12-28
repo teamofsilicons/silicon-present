@@ -1,5 +1,5 @@
-//! Server-sent event streams: a deck's live changes (`/decks/{id}/live`) and a
-//! presentation (`/presentations/{p}/live`).
+//! Server-sent event streams: a deck's live changes (`/v1/decks/{id}/live`) and a
+//! presentation (`/v1/presentations/{p}/live`).
 
 use crate::{Error, Result};
 use serde_json::Value;
