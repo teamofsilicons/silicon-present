@@ -21,9 +21,8 @@ of the new copies, so edits made through it would fail. Stop it, run `migrate`, 
 | `/server migrate` | Brings the database up to this version. Run it once before each update, not in every copy | `PRESENT_DATABASE_URL` |
 | `/server move-data` | Copies the uploaded files from the old folder to the bucket and compares each one | `PRESENT_DATABASE_URL`, `PRESENT_DATA_DIR`, `PRESENT_FILES_BUCKET` |
 
-- `GET /healthz`: the program runs. It asks nobody.
+- `GET /healthz` and `GET /health`: the program runs, `ok`. They ask nobody.
 - `GET /readyz`: it can work. It asks only Postgres. 503 comes with a reason: `database_unreachable`, `migrations_missing` or `stopping`.
-- `GET /health`: as before, for today's server.
 
 ## Stopping
 

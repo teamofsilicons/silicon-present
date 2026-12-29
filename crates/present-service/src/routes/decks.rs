@@ -14,6 +14,7 @@ use crate::auth::{Caller, MaybeCaller};
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{JsonBody, Q};
 use crate::rooms::{self, CommitInfo};
+use crate::routes::pages::Page;
 use crate::state::AppState;
 use crate::store::{self, DECK_COLUMNS, DeckRow};
 use crate::views;
@@ -22,6 +23,14 @@ use crate::views;
 pub struct ListQuery {
     scope: Option<String>,
     folder: Option<String>,
+    limit: Option<usize>,
+    cursor: Option<String>,
+}
+
+/// Newest first: the trash by when a deck went there, the rest by its last change.
+fn place(d: &DeckRow) -> (i64, String) {
+    let at = d.trashed_at.unwrap_or(d.updated_at);
+    (-((at.unix_timestamp_nanos() / 1000) as i64), d.id.clone())
 }
 
 pub async fn list(
@@ -31,6 +40,7 @@ pub async fn list(
     Q(q): Q<ListQuery>,
 ) -> ApiResult<Json<Value>> {
     let me = caller.uuid;
+    let page = Page::new(q.limit, q.cursor.as_deref())?;
     let rows: Vec<DeckRow> = if let Some(folder) = q.folder.as_deref().filter(|f| *f != "root") {
         access::folder_for(&st, folder, Some(me), Need::View).await?;
         sqlx::query_as(sql!("select {DECK_COLUMNS} from decks where folder = $1 and trashed_at is null order by updated_at desc"))
@@ -79,7 +89,10 @@ pub async fn list(
         }
     };
     let mut visible = Vec::new();
-    for d in rows {
+    for d in page.rest(rows, place) {
+        if page.is_full(visible.len()) {
+            break;
+        }
         let a = access::deck_access(&st, &d, Some(me)).await?;
         if a.role > Role::None
             && crate::viewers::check(&st, &d, Some(me), &viewer)
@@ -89,6 +102,8 @@ pub async fn list(
             visible.push((d, a.role));
         }
     }
+    let mut answer = json!({});
+    page.finish(&mut visible, &mut answer, |(d, _)| place(d));
     let uuids: Vec<Uuid> = visible
         .iter()
         .flat_map(|(d, _)| [d.owner, d.creator])
@@ -98,7 +113,8 @@ pub async fn list(
         .iter()
         .map(|(d, r)| views::deck_json(&st, d, *r, &accounts))
         .collect();
-    Ok(Json(json!({ "decks": decks })))
+    answer["decks"] = json!(decks);
+    Ok(Json(answer))
 }
 
 #[derive(Deserialize)]

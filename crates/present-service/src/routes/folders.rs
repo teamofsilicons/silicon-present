@@ -13,6 +13,7 @@ use crate::auth::{Caller, MaybeCaller};
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{JsonBody, Q};
 use crate::routes::decks::{clean_title, double_option, placement};
+use crate::routes::pages::Page;
 use crate::state::AppState;
 use crate::store::{self, FOLDER_COLUMNS, FolderRow};
 use crate::views;
@@ -21,6 +22,13 @@ use crate::views;
 pub struct ListQuery {
     scope: Option<String>,
     parent: Option<String>,
+    limit: Option<usize>,
+    cursor: Option<String>,
+}
+
+/// By name. The trash too: a page of it isn't sorted by when a folder went there.
+fn place(f: &FolderRow) -> (String, String) {
+    (f.name.to_lowercase(), f.id.clone())
 }
 
 pub async fn list(
@@ -29,6 +37,7 @@ pub async fn list(
     Q(q): Q<ListQuery>,
 ) -> ApiResult<Json<Value>> {
     let me = caller.uuid;
+    let page = Page::new(q.limit, q.cursor.as_deref())?;
     let rows: Vec<FolderRow> = if let Some(parent) = q.parent.as_deref().filter(|p| *p != "root") {
         access::folder_for(&st, parent, Some(me), Need::View).await?;
         sqlx::query_as(sql!("select {FOLDER_COLUMNS} from folders where parent = $1 and trashed_at is null order by name"))
@@ -63,12 +72,17 @@ pub async fn list(
         }
     };
     let mut visible = Vec::new();
-    for f in rows {
+    for f in page.rest(rows, place) {
+        if page.is_full(visible.len()) {
+            break;
+        }
         let a = access::folder_access(&st, &f, Some(me)).await?;
         if a.role > Role::None {
             visible.push((f, a.role));
         }
     }
+    let mut answer = json!({});
+    page.finish(&mut visible, &mut answer, |(f, _)| place(f));
     let uuids: Vec<Uuid> = visible
         .iter()
         .flat_map(|(f, _)| [f.owner, f.creator])
@@ -78,7 +92,8 @@ pub async fn list(
         .iter()
         .map(|(f, r)| views::folder_json(&st, f, *r, &accounts))
         .collect();
-    Ok(Json(json!({ "folders": folders })))
+    answer["folders"] = json!(folders);
+    Ok(Json(answer))
 }
 
 #[derive(Deserialize)]

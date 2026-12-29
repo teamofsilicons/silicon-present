@@ -1,5 +1,5 @@
-//! Whether this copy runs and whether it can work. `/healthz` asks nobody else. `/readyz` asks only Postgres, so a slow
-//! neighbour never takes every copy out at once. `/health` (routes/search.rs) stays as it is for the current deployment.
+//! Whether this copy runs and whether it can work. `/healthz` and `/health` ask nobody else. `/readyz` asks only Postgres, so a slow
+//! neighbour never takes every copy out at once.
 
 use std::time::Duration;
 

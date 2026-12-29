@@ -7,6 +7,7 @@ pub mod folders;
 mod interface;
 pub mod live;
 pub mod organizations;
+mod pages;
 pub mod people;
 pub mod presentations;
 pub mod reports;
@@ -249,8 +250,10 @@ async fn idempotency(State(st): State<AppState>, req: Request, next: Next) -> Re
     let bytes = match axum::body::to_bytes(rbody, 16 * 1024 * 1024).await {
         Ok(bytes) => bytes,
         Err(_) => {
-            return ApiError::internal("the response was too large to keep for its Idempotency-Key")
-                .into_response();
+            return ApiError::internal(
+                "the response was too large to keep for its Idempotency-Key",
+            )
+            .into_response();
         }
     };
     let ctype = rparts
@@ -339,7 +342,7 @@ fn request_body_limit(path: &str) -> usize {
 
 pub fn router(st: AppState) -> Router {
     let r = Router::new()
-        .route("/health", get(search::health))
+        .route("/health", get(crate::health::healthz))
         .route("/healthz", get(crate::health::healthz))
         .route("/readyz", get(crate::health::readyz))
         .route("/v1/me", get(search::me))

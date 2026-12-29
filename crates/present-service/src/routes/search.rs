@@ -1,5 +1,5 @@
-//! Search every deck the caller can view by title, slide text, notes and table text; plus `/v1/me`,
-//! `/v1/accounts/resolve` and `/health`.
+//! Search every deck the caller can view by title, slide text, notes and table text; plus `/v1/me` and
+//! `/v1/accounts/resolve`.
 
 use axum::extract::State;
 use axum::{Extension, Json};
@@ -180,21 +180,6 @@ pub async fn resolve(
             "Check the spelling of the c:id or si:id.",
         )),
     }
-}
-
-pub async fn health(State(st): State<AppState>) -> Json<Value> {
-    let db = sqlx::query_scalar::<_, i32>("select 1")
-        .fetch_one(&st.pool)
-        .await
-        .is_ok();
-    Json(json!({
-        "ok": db,
-        "service": "present",
-        "version": env!("CARGO_PKG_VERSION"),
-        "database": if db { "ok" } else { "unreachable" },
-        "converter": st.converter.is_some(),
-        "ting": st.ting.is_some(),
-    }))
 }
 
 /// `POST /v1/accounts/webhook`: Silicon Accounts tells Present about id changes and profile updates, so names and

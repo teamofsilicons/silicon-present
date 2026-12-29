@@ -726,6 +726,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Items on a page. Without it the list is whole and has no `next`."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "`next` of the page before."
           }
         ],
         "responses": {
@@ -741,6 +759,17 @@
                       "items": {
                         "$ref": "#/components/schemas/Deck"
                       }
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Only with `limit`: the cursor of the next page, null on the last one."
                     }
                   }
                 }
@@ -1666,6 +1695,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Items on a page. Without it the list is whole and has no `next`."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "`next` of the page before."
           }
         ],
         "responses": {
@@ -1681,6 +1728,17 @@
                       "items": {
                         "$ref": "#/components/schemas/Folder"
                       }
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Only with `limit`: the cursor of the next page, null on the last one."
                     }
                   }
                 }
@@ -6295,7 +6353,7 @@
     },
     "/health": {
       "get": {
-        "summary": "Check service readiness",
+        "summary": "Check that the service runs",
         "description": "Public.",
         "operationId": "get_health",
         "tags": [
@@ -6309,31 +6367,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Check service readiness",
+            "description": "`ok`",
             "content": {
-              "application/json": {
+              "text/plain": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    },
-                    "service": {
-                      "type": "string"
-                    },
-                    "version": {
-                      "type": "string"
-                    },
-                    "database": {
-                      "type": "string"
-                    },
-                    "converter": {
-                      "type": "boolean"
-                    },
-                    "ting": {
-                      "type": "boolean"
-                    }
-                  }
+                  "type": "string",
+                  "const": "ok"
                 }
               }
             }
@@ -6502,6 +6541,235 @@
               "text/markdown": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "See error.code, message and hint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Check that the service runs",
+        "description": "Public.",
+        "operationId": "get_healthz",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {},
+          {
+            "present": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ok`",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "const": "ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "See error.code, message and hint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Check that the service can work",
+        "description": "Public. 503 while it starts or stops, or can't reach its database.",
+        "operationId": "get_readyz",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {},
+          {
+            "present": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ready"
+                  ],
+                  "properties": {
+                    "ready": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not ready, and why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ready"
+                  ],
+                  "properties": {
+                    "ready": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts/webhook": {
+      "post": {
+        "summary": "Receive an event from Silicon Accounts",
+        "description": "Only for Silicon Accounts, which signs the request with the app's webhook secret.",
+        "operationId": "post_v1_accounts_webhook",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "event": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "See error.code, message and hint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/signed/{deck}/{exp}/{sig}/assets/{id}": {
+      "get": {
+        "summary": "Download a deck asset with a signed address",
+        "description": "Only for the service's own converter. The address names one deck and ends after an hour.",
+        "operationId": "get_v1_signed_asset",
+        "tags": [
+          "assets"
+        ],
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "deck",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exp",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Download a deck asset",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }

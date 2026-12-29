@@ -689,7 +689,7 @@ seconds while visible. See `docs/accounts-and-ting.md` for lease, authorization 
 
 ### Sharing, folders, trash, transfers
 
-- `GET /v1/decks?scope=mine|shared|trash&folder=<id>`, `POST /v1/decks { title?, folder?, from? }`,
+- `GET /v1/decks?scope=mine|shared|trash&folder=<id>&limit=<1 to 200>&cursor=<next>`, `POST /v1/decks { title?, folder?, from? }`,
   `GET|PATCH /v1/decks/{id}` (title, folder), `DELETE /v1/decks/{id}` → trash, `POST /v1/decks/{id}/untrash`,
   `DELETE /v1/decks/{id}?permanent=true&confirm=<deck title>` (only from the trash, owner only).
 - The same for `/v1/folders` (`name`, `parent`). A deck or folder created inside someone else's folder is owned by that
@@ -782,7 +782,8 @@ with the same key (same caller, method and path) gets the first answer back with
   all of the scope; `folder=<id>` lists that folder for anyone who can view it). `POST /v1/decks` also takes
   `{ deck: DeckJSON }` to start from deck JSON (e.g. `present push` of a new folder).
 - **Folder**: `{ id, name, owner, creator, parent, publicMode, role, trashedAt, createdAt, updatedAt, link }`;
-  `GET /v1/folders?scope=mine|shared|trash&parent=<id>|root`. A folder's public mode applies to everything inside.
+  `GET /v1/folders?scope=mine|shared|trash&parent=<id>|root`. With `limit`, both lists answer one page and `next`, the
+  `cursor` of the page after it (null on the last one); without it they are whole. A folder's public mode applies to everything inside.
 - **Content**: `GET …/content` → deck JSON (`format=text` → the text view, with open comments unless
   `comments=false`). Versions other than the latest need edit rights.
 - **Edits**: `{ version, changed, summary, touched, slidesAdded, elementsAdded: [{ slide, element }], replacements }`.
@@ -818,7 +819,7 @@ with the same key (same caller, method and path) gets the first answer back with
   { id, state, link }, comment: { id, body, author, createdAt, link }, actor }`; `present.deckShared`: `{ resource:
   { kind, id, name, link }, deck | null, role, by }`. Keys: `present.<type>:<comment id>:<recipient>` (resolves:
   `:<thread>:<resolved at ms>`, shares: `:<kind>:<id>:<access row>`).
-- `GET /health` → `{ ok, service, version, database, converter, ting }`. `GET /healthz`: the program runs. `GET /readyz`:
+- `GET /health` and `GET /healthz` → `ok`: the program runs. `GET /readyz`:
   Postgres answers and has every migration, otherwise 503 with `reason` and `message`. `present-service --help` lists every
   environment variable, and `deploy/pods/README.md` describes running several copies.
 
