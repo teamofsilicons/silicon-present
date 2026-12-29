@@ -435,18 +435,37 @@ pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
     Ok(sent)
 }
 
-/// The outbox worker: wakes on every queued ting and at least once a second, until this copy stops.
+/// Something may wait that this copy wasn't told about: a copy that stopped or crashed left it.
+const LOOK_AGAIN: Duration = Duration::from_secs(30);
+
+/// How long an outbox worker sleeps: until its next item is due. `seconds_left` asks for that.
+pub(crate) async fn pause(state: &AppState, seconds_left: &'static str) -> Duration {
+    match sqlx::query_scalar::<_, Option<f64>>(seconds_left)
+        .fetch_one(&state.pool)
+        .await
+    {
+        Ok(Some(left)) => Duration::from_secs_f64(left.clamp(0.1, LOOK_AGAIN.as_secs_f64())),
+        Ok(None) => LOOK_AGAIN,
+        Err(_) => Duration::from_secs(2),
+    }
+}
+
+/// The outbox worker: wakes on every queued ting and when a failed one is due again, until this copy stops.
 pub async fn run_worker(state: AppState) {
+    if state.ting.is_none() {
+        return;
+    }
     while !state.stopping.is_cancelled() {
         match deliver_due(&state).await {
             Ok(n) if n > 0 => continue,
             Ok(_) => {}
             Err(e) => tracing::warn!("ting outbox: {e}"),
         }
+        let pause = pause(&state, "select extract(epoch from min(next_attempt_at) - now())::float8 from ting_outbox where state = 'pending'").await;
         tokio::select! {
             () = state.stopping.cancelled() => {}
             () = state.ting_notify.notified() => {}
-            () = tokio::time::sleep(Duration::from_secs(1)) => {}
+            () = tokio::time::sleep(pause) => {}
         }
     }
 }

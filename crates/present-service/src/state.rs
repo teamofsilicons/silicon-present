@@ -48,6 +48,7 @@ pub struct Inner {
     pub refreshing: Mutex<HashSet<Uuid>>,
     pub enrolling: Mutex<HashSet<Uuid>>,
     pub ting_notify: Notify,
+    pub mail_notify: Notify,
     /// Key for signed asset URLs handed to the converter.
     pub asset_key: Vec<u8>,
     pub storage: crate::storage::Storage,
@@ -99,6 +100,7 @@ impl AppState {
             refreshing: Mutex::new(HashSet::new()),
             enrolling: Mutex::new(HashSet::new()),
             ting_notify: Notify::new(),
+            mail_notify: Notify::new(),
             asset_key,
             stopping: CancellationToken::new(),
             changes: TaskTracker::new(),

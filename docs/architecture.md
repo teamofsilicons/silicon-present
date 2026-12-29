@@ -670,7 +670,7 @@ Commenters and editors comment; viewers only read threads.
 
 `present.mentionReceived`, `present.commentCreated`, `present.commentReplied`, `present.threadResolved`,
 `present.deckShared`, each with a stable idempotency key, sent through the Ting adapter when `SILICON_TING_BACKEND_URL` is set
-(queued in `ting_outbox` and retried). Each carries the deck (id, title, link), the slide (id, number), what the
+(queued in `ting_outbox` and retried; the worker sleeps until something is queued or due, 30 s at most). Each carries the deck (id, title, link), the slide (id, number), what the
 comment is on (anchor + snapshot label + quoted text), and the comment, so a Silicon can act straight away. Never
 notify the person who caused the event. `from` is the verified actor UUID; these notifications remain account-wide.
 Types and payload schemas are registered from `deploy/ting-types.json` using `types.manage`.

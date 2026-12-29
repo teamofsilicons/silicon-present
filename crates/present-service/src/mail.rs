@@ -39,6 +39,9 @@ pub async fn queue_email(
     .bind(if configured { "pending" } else { "not_configured" })
     .fetch_optional(&state.pool)
     .await?;
+    if configured && inserted.is_some() {
+        state.mail_notify.notify_one();
+    }
     if let Some(id) = inserted.filter(|_| !configured) {
         tracing::info!("email {id} kept in email_outbox (no PRESENT_POSTMARK_TOKEN)");
     }
@@ -125,15 +128,20 @@ pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
     Ok(sent)
 }
 
-/// The email worker: looks for due emails every two seconds, until this copy stops.
+/// The email worker: wakes on every queued email and when a failed one is due again, until this copy stops.
 pub async fn run_worker(state: AppState) {
+    if state.cfg.postmark_token.is_none() {
+        return;
+    }
     while !state.stopping.is_cancelled() {
         if let Err(e) = deliver_due(&state).await {
             tracing::warn!("email outbox: {e}");
         }
+        let pause = crate::tings::pause(&state, "select extract(epoch from min(next_attempt_at) - now())::float8 from email_outbox where state = 'pending' and next_attempt_at is not null").await;
         tokio::select! {
             () = state.stopping.cancelled() => {}
-            () = tokio::time::sleep(Duration::from_secs(2)) => {}
+            () = state.mail_notify.notified() => {}
+            () = tokio::time::sleep(pause) => {}
         }
     }
 }
