@@ -18,6 +18,7 @@ pub mod health;
 pub mod ids;
 pub mod mail;
 pub mod move_data;
+pub mod pictures;
 pub mod rooms;
 pub mod routes;
 pub mod state;

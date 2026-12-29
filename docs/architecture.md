@@ -730,7 +730,9 @@ visitors from before collection was enabled, and entered addresses are not verif
   `slide` the deck is trimmed to that slide and the converter gets `slide` too, so png/jpg is the image itself.
   Any other format (ppt, key, html included: they open, they don't export) is `400 invalid_format`.
 - `GET /v1/decks/{id}/slides/{slide}/render?format=png|jpg&width=1920&version=&at=<ms>` → one slide as an image, how a
-  Carbon would see it (HTML elements run for `at` ms first, default 1500).
+  Carbon would see it (HTML elements and videos run for `at` ms first, default 1500; other slides don't wait). Each copy
+  of the service keeps up to 64 MB of pictures in memory, found by everything that decides how they look
+  (`pictures.rs`), and asks for the caller's access first, every time. It keeps only what the converter calls lasting.
 - `POST /v1/decks/{id}/assets` (raw body, `Content-Type`, `X-Filename`) → `{ id, url, contentType, size }`;
   `GET /v1/assets/{id}` (anyone who can view the deck; `?deck=&exp=&sig=` for the converter). The converter gets
   `assetBase` = `{SILICON_PRESENT_BACKEND_URL}/v1/signed/{deck}/{exp}/{sig}/assets/` (valid one hour) and fetches
@@ -822,12 +824,17 @@ Internal only (bound to 127.0.0.1, port `CONVERTER_PORT`, default 4322; every re
 `pdfinfo`, `pdftocairo`), pptxgenjs; ffmpeg (optional) and Keynote (optional, macOS). Each process has its own temp dir and
 LibreOffice profile, so several converters (one per lane) run side by side.
 
+Three pages are open in Chromium at once at most; what comes meanwhile waits its turn. Google's fonts are kept for a day,
+up to 32 MB.
+
 `assetBase` is where the converter fetches `asset:<id>`: a URL prefix the id is appended to
 (`https://svc/v1/signed/<deck>/<exp>/<sig>/assets/` + id), or a template containing `{id}`.
 
 - `POST /render { deck, slide, width?=1920, format?=png|jpg, at?, assetBase }` → the image (`image/png` or
   `image/jpeg`). Built with `packages/render`; the final state of every animation; HTML elements and videos run for
-  `at` ms first (default 1500 when the slide has any, otherwise none).
+  `at` ms first (default 1500 when the slide has any, otherwise none; at most 30 s). `X-Converter-Lasting: 1` says that
+  the slide always looks like this: nothing in it runs, it shows nothing from outside the deck except Google's fonts,
+  and everything arrived.
 - `POST /export { deck, format, assetBase, slide?, width?, at? }` → the file, with `X-Export-Extension` (`zip` for
   a whole deck as png/jpg) and, when something had to be approximated, `X-Converter-Warnings` (URI-encoded, ` | `
   between warnings).

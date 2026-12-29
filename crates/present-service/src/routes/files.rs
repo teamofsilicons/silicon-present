@@ -731,6 +731,7 @@ fn attachment(name: &str) -> String {
     )
 }
 
+/// The deck at a version, and what somebody needs to be allowed to see it.
 async fn deck_json_for(
     st: &AppState,
     deck: &DeckRow,
@@ -738,11 +739,14 @@ async fn deck_json_for(
     slide: Option<&str>,
     caller: Option<Uuid>,
     access: access::Access,
-) -> ApiResult<Value> {
+) -> ApiResult<(Value, Need)> {
     let (live, _) = rooms::current_json(st, &deck.id).await?;
-    if version.is_some_and(|v| v != live) {
-        access::check("deck", &deck.id, access, caller, Need::Edit)?;
-    }
+    let need = if version.is_some_and(|v| v != live) {
+        Need::Edit
+    } else {
+        Need::View
+    };
+    access::check("deck", &deck.id, access, caller, need)?;
     let mut json = store::json_at(
         st,
         &DeckRow {
@@ -764,7 +768,7 @@ async fn deck_json_for(
         }
         json["slides"] = Value::Array(one);
     }
-    Ok(json)
+    Ok((json, need))
 }
 
 #[derive(Deserialize)]
@@ -797,7 +801,7 @@ pub async fn export(
         .converter
         .clone()
         .ok_or_else(crate::converter::not_configured)?;
-    let json = deck_json_for(
+    let (json, _) = deck_json_for(
         &st,
         &deck,
         q.version,
@@ -848,10 +852,12 @@ pub struct RenderQuery {
 pub async fn render(
     State(st): State<AppState>,
     caller: MaybeCaller,
+    Extension(viewer): Extension<crate::viewers::ViewerIdentity>,
     Path((id, slide)): Path<(String, String)>,
     Q(q): Q<RenderQuery>,
 ) -> ApiResult<Response> {
-    let (deck, access) = access::deck_for(&st, &id, caller.uuid(), Need::View).await?;
+    let (deck, access) =
+        crate::viewers::deck_for(&st, &id, caller.uuid(), Need::View, &viewer).await?;
     let format = q.format.as_deref().unwrap_or("png").to_lowercase();
     if format != "png" && format != "jpg" {
         return Err(ApiError::bad_request(
@@ -865,7 +871,7 @@ pub async fn render(
         .converter
         .clone()
         .ok_or_else(crate::converter::not_configured)?;
-    let json = deck_json_for(&st, &deck, q.version, None, caller.uuid(), access).await?;
+    let (json, need) = deck_json_for(&st, &deck, q.version, None, caller.uuid(), access).await?;
     if slide != "master"
         && !json["slides"]
             .as_array()
@@ -879,9 +885,24 @@ pub async fn render(
             "Read the deck to get its slide ids.",
         ));
     }
-    let file = converter
-        .render(json!({ "deck": json, "slide": slide, "width": width, "format": format, "at": q.at.unwrap_or(1500), "assetBase": asset_base(&st, &id) }))
-        .await?;
+    // The version was allowed above, so whatever is found here may be shown.
+    let key = crate::pictures::key(&id, &json, &slide, width, &format);
+    let file = match key.as_ref().and_then(|key| st.pictures.get(key)) {
+        Some(file) => file,
+        None => {
+            let mut body = json!({ "deck": json, "slide": slide, "width": width, "format": format, "assetBase": asset_base(&st, &id) });
+            if let Some(at) = q.at {
+                body["at"] = json!(at);
+            }
+            let file = converter.render(body).await?;
+            if let Some(key) = key {
+                st.pictures.keep(key, &file);
+            }
+            // Drawing can take a while, and somebody may have lost access meanwhile.
+            crate::viewers::deck_for(&st, &id, caller.uuid(), need, &viewer).await?;
+            file
+        }
+    };
     Ok((
         [
             (header::CONTENT_TYPE, file.content_type.clone()),

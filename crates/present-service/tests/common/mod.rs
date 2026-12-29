@@ -174,6 +174,21 @@ impl TingSender for FakeTing {
 #[derive(Default)]
 pub struct FakeConverter {
     pub calls: Mutex<Vec<(String, Value)>>,
+    /// Pictures of slides are said to always look the same.
+    pub lasting: std::sync::atomic::AtomicBool,
+    /// A picture takes until this is notified.
+    pub slow: Mutex<Option<Arc<tokio::sync::Notify>>>,
+}
+
+impl FakeConverter {
+    pub fn renders(&self) -> usize {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(kind, _)| kind == "render")
+            .count()
+    }
 }
 
 pub const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 0];
@@ -182,10 +197,18 @@ pub const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 0];
 impl Converter for FakeConverter {
     async fn render(&self, body: Value) -> Result<ConvertedFile, ApiError> {
         self.calls.lock().unwrap().push(("render".into(), body));
+        let slow = self.slow.lock().unwrap().clone();
+        if let Some(slow) = slow {
+            slow.notified().await;
+        }
+        // Each picture is different, so a test sees which one it got.
+        let mut bytes = PNG.to_vec();
+        bytes.push(self.renders() as u8);
         Ok(ConvertedFile {
-            bytes: PNG.to_vec().into(),
+            bytes: bytes.into(),
             content_type: "image/png".into(),
             ext: None,
+            lasting: self.lasting.load(Ordering::SeqCst),
         })
     }
     async fn export(&self, body: Value) -> Result<ConvertedFile, ApiError> {
@@ -202,6 +225,7 @@ impl Converter for FakeConverter {
                     "image/jpeg".into()
                 },
                 ext: None,
+                lasting: false,
             });
         }
         let ct = match format.as_str() {
@@ -215,6 +239,7 @@ impl Converter for FakeConverter {
             bytes: format!("FILE:{format}").into_bytes().into(),
             content_type: ct.into(),
             ext: None,
+            lasting: false,
         })
     }
     async fn import(&self, body: Value) -> Result<Value, ApiError> {

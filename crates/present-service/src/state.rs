@@ -35,6 +35,7 @@ pub struct Inner {
     pub directory: Arc<dyn AccountsDirectory>,
     pub ting: Option<Arc<dyn TingSender>>,
     pub converter: Option<Arc<dyn Converter>>,
+    pub pictures: crate::pictures::Pictures,
     pub rooms: Rooms,
     /// Live followers of each running presentation.
     pub presentations: crate::routes::presentations::Followers,
@@ -89,6 +90,7 @@ impl AppState {
             directory: deps.directory,
             ting: deps.ting,
             converter: deps.converter,
+            pictures: Default::default(),
             rooms: Rooms::default(),
             presentations: Default::default(),
             bus: Default::default(),
