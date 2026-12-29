@@ -18,16 +18,17 @@ pub mod health;
 pub mod ids;
 pub mod mail;
 pub mod move_data;
+pub mod pictures;
 pub mod rooms;
 pub mod routes;
 pub mod state;
 pub mod storage;
 pub mod store;
-pub mod tings;
-pub mod ting_sessions;
-pub mod views;
 pub mod tickets;
+pub mod ting_sessions;
+pub mod tings;
 pub mod viewers;
+pub mod views;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -55,8 +56,14 @@ fn pool(database_url: &str, max_connections: u32) -> anyhow::Result<sqlx::PgPool
         .parse()
         .map_err(|_| anyhow::anyhow!("PRESENT_DATABASE_URL isn't a Postgres URL, e.g. postgres://present@127.0.0.1:5490/present"))?;
     // Copies wait for each other's row locks (rooms.rs). One that hangs in the middle of a change must not block a deck.
-    let options = options.options([("lock_timeout", "10s"), ("idle_in_transaction_session_timeout", "15s")]);
-    Ok(PgPoolOptions::new().max_connections(max_connections).acquire_timeout(Duration::from_secs(10)).connect_lazy_with(options))
+    let options = options.options([
+        ("lock_timeout", "10s"),
+        ("idle_in_transaction_session_timeout", "15s"),
+    ]);
+    Ok(PgPoolOptions::new()
+        .max_connections(max_connections)
+        .acquire_timeout(Duration::from_secs(10))
+        .connect_lazy_with(options))
 }
 
 /// Connects to Postgres. Never changes the database: `present-service migrate` does that.
@@ -73,9 +80,17 @@ pub async fn connect(database_url: &str, max_connections: u32) -> anyhow::Result
 pub async fn migrate(database_url: &str) -> anyhow::Result<()> {
     let pool = connect(database_url, 1).await?;
     // A migration may wait for another one and may take long. This is the pool's only connection.
-    sqlx::raw_sql("set lock_timeout = 0; set idle_in_transaction_session_timeout = 0").execute(&pool).await?;
-    MIGRATOR.run(&pool).await.context("running the database migrations failed")?;
-    tracing::info!("the database has all {} migrations", MIGRATOR.iter().count());
+    sqlx::raw_sql("set lock_timeout = 0; set idle_in_transaction_session_timeout = 0")
+        .execute(&pool)
+        .await?;
+    MIGRATOR
+        .run(&pool)
+        .await
+        .context("running the database migrations failed")?;
+    tracing::info!(
+        "the database has all {} migrations",
+        MIGRATOR.iter().count()
+    );
     pool.close().await;
     Ok(())
 }
@@ -87,25 +102,53 @@ fn accounts_client(cfg: &Config) -> anyhow::Result<AccountsClient> {
         .user_agent(format!("silicon-present/{}", env!("CARGO_PKG_VERSION")))
         .max_retries(1)
         .build()
-        .map_err(|e| anyhow::anyhow!("The Silicon Accounts address `{}` can't be used: {}", cfg.accounts_backend_url, e))
+        .map_err(|e| {
+            anyhow::anyhow!(
+                "The Silicon Accounts address `{}` can't be used: {}",
+                cfg.accounts_backend_url,
+                e
+            )
+        })
 }
 
 /// The real adapters: Silicon Accounts, Silicon Ting (when configured) and the converter (when configured).
 pub fn real_deps(cfg: &Config) -> anyhow::Result<Deps> {
     configure_tls();
     let client = accounts_client(cfg)?;
-    if let Some(url) = &cfg.ting_url { ting_client::api_origin(url)?; }
-    let http = reqwest::Client::builder().timeout(cfg.ting_timeout).redirect(reqwest::redirect::Policy::none()).build()?;
+    if let Some(url) = &cfg.ting_url {
+        ting_client::api_origin(url)?;
+    }
+    let http = reqwest::Client::builder()
+        .timeout(cfg.ting_timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
     Ok(Deps {
-        verifier: Arc::new(auth::AccountsTokenVerifier::new(client.clone(), &cfg.app_id, cfg.accounts_issuer.as_deref(), &cfg.app_secret)),
-        directory: Arc::new(accounts::AccountsAppDirectory { client: client.clone(), app_id: cfg.app_id.clone(), app_secret: cfg.app_secret.clone() }),
+        verifier: Arc::new(auth::AccountsTokenVerifier::new(
+            client.clone(),
+            &cfg.app_id,
+            cfg.accounts_issuer.as_deref(),
+            &cfg.app_secret,
+        )),
+        directory: Arc::new(accounts::AccountsAppDirectory {
+            client: client.clone(),
+            app_id: cfg.app_id.clone(),
+            app_secret: cfg.app_secret.clone(),
+        }),
         ting: cfg.ting_url.clone().map(|url| {
-            Arc::new(tings::HttpTingSender::new(http.clone(), url, client.clone(), cfg.app_id.clone(), cfg.app_secret.clone(), cfg.ting_app_id.clone()))
-                as Arc<dyn tings::TingSender>
+            Arc::new(tings::HttpTingSender::new(
+                http.clone(),
+                url,
+                client.clone(),
+                cfg.app_id.clone(),
+                cfg.app_secret.clone(),
+                cfg.ting_app_id.clone(),
+            )) as Arc<dyn tings::TingSender>
         }),
         converter: match (&cfg.converter_url, &cfg.converter_secret) {
             (Some(url), Some(secret)) => Some(Arc::new(converter::HttpConverter {
-                http: reqwest::Client::builder().timeout(Duration::from_secs(300)).build()?,
+                http: reqwest::Client::builder()
+                    .timeout(Duration::from_secs(300))
+                    .build()?,
                 url: url.clone(),
                 secret: secret.clone(),
             }) as Arc<dyn converter::Converter>),
@@ -120,7 +163,10 @@ pub fn spawn_workers(st: &AppState) -> Vec<tokio::task::JoinHandle<()>> {
     tokio::spawn(rooms::run_upkeep(st.clone()));
     tokio::spawn(bus::run_sender(st.clone()));
     tokio::spawn(bus::run_listener(st.clone()));
-    vec![tokio::spawn(tings::run_worker(st.clone())), tokio::spawn(mail::run_worker(st.clone()))]
+    vec![
+        tokio::spawn(tings::run_worker(st.clone())),
+        tokio::spawn(mail::run_worker(st.clone())),
+    ]
 }
 
 /// Serves the API on a bound listener until this copy is told to stop. Then it still answers for `stop_wait`, because
@@ -128,12 +174,15 @@ pub fn spawn_workers(st: &AppState) -> Vec<tokio::task::JoinHandle<()>> {
 pub async fn serve(listener: tokio::net::TcpListener, st: AppState) -> std::io::Result<()> {
     let (stopping, wait) = (st.stopping.clone(), st.cfg.stop_wait);
     let svc = routes::service(st.clone());
-    axum::serve(listener, axum::ServiceExt::<axum::extract::Request>::into_make_service(svc))
-        .with_graceful_shutdown(async move {
-            stopping.cancelled().await;
-            tokio::time::sleep(wait).await;
-        })
-        .await?;
+    axum::serve(
+        listener,
+        axum::ServiceExt::<axum::extract::Request>::into_make_service(svc),
+    )
+    .with_graceful_shutdown(async move {
+        stopping.cancelled().await;
+        tokio::time::sleep(wait).await;
+    })
+    .await?;
     // Changes whose caller hung up have no connection that the server would have waited for.
     st.changes.close();
     st.changes.wait().await;
@@ -148,7 +197,10 @@ async fn told_to_stop() {
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
-        if let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt())) {
+        if let (Ok(mut term), Ok(mut int)) = (
+            signal(SignalKind::terminate()),
+            signal(SignalKind::interrupt()),
+        ) {
             tokio::select! { _ = term.recv() => {}, _ = int.recv() => {} }
             return;
         }
@@ -159,13 +211,16 @@ async fn told_to_stop() {
 /// `present-service serve`: adapters, workers, listen, and a clean stop.
 pub async fn run(cfg: Config) -> anyhow::Result<()> {
     if let (None, Some(dir)) = (&cfg.files_bucket, &cfg.data_dir) {
-        std::fs::create_dir_all(dir.join("assets")).with_context(|| format!("PRESENT_DATA_DIR `{}` can't be created", dir.display()))?;
+        std::fs::create_dir_all(dir.join("assets"))
+            .with_context(|| format!("PRESENT_DATA_DIR `{}` can't be created", dir.display()))?;
     }
     let pool = pool(&cfg.database_url, cfg.database_connections)?;
     let deps = real_deps(&cfg)?;
     let bind = cfg.bind;
     let st = AppState::new(cfg, pool, deps);
-    let listener = tokio::net::TcpListener::bind(bind).await.with_context(|| format!("can't listen on {bind} (PRESENT_BIND); is something else using it?"))?;
+    let listener = tokio::net::TcpListener::bind(bind).await.with_context(|| {
+        format!("can't listen on {bind} (PRESENT_BIND); is something else using it?")
+    })?;
     let stopping = st.stopping.clone();
     tokio::spawn({
         let stopping = stopping.clone();

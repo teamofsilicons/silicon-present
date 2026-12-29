@@ -75,6 +75,18 @@ pub(crate) fn canon(value: Value) -> Value {
     }
 }
 
+/// Values requiring a canonical rewrite even when their JSON projection compares equal (notably BigInts).
+pub(crate) fn is_canonical(any: &Any) -> bool {
+    match any {
+        Any::Undefined | Any::Buffer(_) => false,
+        Any::Number(Number::Int(n)) => n.unsigned_abs() <= 9_007_199_254_740_991,
+        Any::Number(Number::Float(n)) => n.is_finite() && (*n != 0.0 || !n.is_sign_negative()),
+        Any::Array(a) => a.iter().all(is_canonical),
+        Any::Map(m) => m.values().all(is_canonical),
+        _ => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,17 +98,5 @@ mod tests {
         let back = any_to_json(&json_to_any(&v));
         assert_eq!(back, canon(v));
         assert_eq!(back["f"], json!(2));
-    }
-}
-
-/// Values requiring a canonical rewrite even when their JSON projection compares equal (notably BigInts).
-pub(crate) fn is_canonical(any: &Any) -> bool {
-    match any {
-        Any::Undefined | Any::Buffer(_) => false,
-        Any::Number(Number::Int(n)) => n.unsigned_abs() <= 9_007_199_254_740_991,
-        Any::Number(Number::Float(n)) => n.is_finite() && (*n != 0.0 || !n.is_sign_negative()),
-        Any::Array(a) => a.iter().all(is_canonical),
-        Any::Map(m) => m.values().all(is_canonical),
-        _ => true,
     }
 }

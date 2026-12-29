@@ -22,6 +22,7 @@ export async function pdfDerivedExport(deck: DeckJson, format: "txt" | "svg", op
     if (format === "svg") {
       // Cairo preserves paths and font outlines; this is a vector image, not a screenshot in an SVG wrapper.
       await run(PDFTOCAIRO, ["-svg", input, output], { what: "pdftocairo", timeoutMs: 60_000 });
+      return Buffer.from(withSize(readFileSync(output, "utf8"), deck.size));
     } else {
       await run(PDFTOTEXT, ["-layout", "-enc", "UTF-8", input, output], { what: "pdftotext", timeoutMs: 60_000 });
     }
@@ -29,4 +30,9 @@ export async function pdfDerivedExport(deck: DeckJson, format: "txt" | "svg", op
   } finally {
     job.cleanup();
   }
+}
+
+/** The picture's own size is the slide's. pdftocairo gives it in points, and some versions leave the unit out: then it opens a quarter smaller. */
+export function withSize(svg: string, size: { width: number; height: number }): string {
+  return svg.replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\swidth="[^"]*"/, ` width="${size.width}"`).replace(/\sheight="[^"]*"/, ` height="${size.height}"`));
 }

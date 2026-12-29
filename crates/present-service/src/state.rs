@@ -35,6 +35,8 @@ pub struct Inner {
     pub directory: Arc<dyn AccountsDirectory>,
     pub ting: Option<Arc<dyn TingSender>>,
     pub converter: Option<Arc<dyn Converter>>,
+    pub pictures: crate::pictures::Pictures,
+    pub organizations: crate::routes::organizations::Remembered,
     pub rooms: Rooms,
     /// Live followers of each running presentation.
     pub presentations: crate::routes::presentations::Followers,
@@ -47,6 +49,7 @@ pub struct Inner {
     pub refreshing: Mutex<HashSet<Uuid>>,
     pub enrolling: Mutex<HashSet<Uuid>>,
     pub ting_notify: Notify,
+    pub mail_notify: Notify,
     /// Key for signed asset URLs handed to the converter.
     pub asset_key: Vec<u8>,
     pub storage: crate::storage::Storage,
@@ -70,19 +73,27 @@ impl Deref for AppState {
 impl AppState {
     pub fn new(cfg: Config, pool: PgPool, deps: Deps) -> Self {
         use hmac::{Hmac, Mac};
-        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(cfg.app_secret.as_bytes()).expect("any key length works");
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(cfg.app_secret.as_bytes())
+            .expect("any key length works");
         mac.update(b"silicon-present asset urls");
         let asset_key = mac.finalize().into_bytes().to_vec();
         AppState(Arc::new(Inner {
-            accounts_client: crate::accounts_client(&cfg).expect("validated Accounts configuration"),
+            accounts_client: crate::accounts_client(&cfg)
+                .expect("validated Accounts configuration"),
             storage: crate::storage::Storage::new(&cfg),
             cfg,
             pool,
-            http: reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(std::time::Duration::from_secs(120)).build().expect("http client"),
+            http: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(120))
+                .build()
+                .expect("http client"),
             verifier: deps.verifier,
             directory: deps.directory,
             ting: deps.ting,
             converter: deps.converter,
+            pictures: Default::default(),
+            organizations: Default::default(),
             rooms: Rooms::default(),
             presentations: Default::default(),
             bus: Default::default(),
@@ -91,6 +102,7 @@ impl AppState {
             refreshing: Mutex::new(HashSet::new()),
             enrolling: Mutex::new(HashSet::new()),
             ting_notify: Notify::new(),
+            mail_notify: Notify::new(),
             asset_key,
             stopping: CancellationToken::new(),
             changes: TaskTracker::new(),

@@ -9,7 +9,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { timingSafeEqual } from "node:crypto";
 import { normalizeDeck } from "@silicon-present/deck";
 import { assetUrlFrom } from "./assets";
-import { browser, closeBrowser, screenshotSlides } from "./browser";
+import { browser, closeBrowser, shots } from "./browser";
 import { HAVE, HOST, MAX_BODY, PORT, SECRET, STOP_WAIT_MS, cleanupWorkDir } from "./config";
 import { ConverterError, asConverterError } from "./errors";
 import { CONTENT_TYPES, exportDeck } from "./export/index";
@@ -76,13 +76,13 @@ export function makeServer() {
         const slide = String(body.slide ?? "");
         if (!deck.slides.some((s) => s.id === slide)) throw new ConverterError("slide_not_found", `There is no slide ${slide} in this deck.`, "Read the deck again to get its current slide ids.", 404);
         const format = body.format === "jpg" || body.format === "jpeg" ? "jpg" : "png";
-        const [img] = await screenshotSlides(deck, [slide], {
+        const [shot] = await shots(deck, [slide], {
           format,
           width: body.width ? Number(body.width) : undefined,
           at: body.at !== undefined ? Number(body.at) : undefined,
           assetUrl: assetUrlFrom(body.assetBase as string | undefined),
         });
-        return send(res, 200, img!, CONTENT_TYPES[format]!);
+        return send(res, 200, shot!.image, CONTENT_TYPES[format]!, shot!.lasting ? { "x-converter-lasting": "1" } : {});
       }
       if (url.pathname === "/export") {
         const r = await exportDeck(body as never);

@@ -195,7 +195,7 @@ async function open() {
   const both = sees => ({ out: { sees }, other: { sees }, sees, wrong: [405, "method_not_allowed", { method: "POST" }] });
   await check("GET /healthz", both(v => assert.equal(v, "ok")));
   await check("GET /readyz", both(v => assert.equal(v.ready, true)));
-  await check("GET /health", both(v => assert.deepEqual([v.ok, v.database, v.converter, v.ting], [true, "ok", true, true])));
+  await check("GET /health", both(v => assert.equal(v, "ok")));
   await check("GET /openapi.json", both(v => assert.ok(v.openapi && v.paths)));
   refused("no such call", await ask("GET", "/v1/nothing", { who: cora }), [404, "not_found"]);
 }

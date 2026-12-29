@@ -24,11 +24,11 @@ pub(crate) fn diff(old: &str, new: &str) -> Vec<(Kind, String)> {
         if s.is_empty() {
             return;
         }
-        if let Some((last, text)) = out.last_mut() {
-            if *last == k {
-                text.push_str(&s);
-                return;
-            }
+        if let Some((last, text)) = out.last_mut()
+            && *last == k
+        {
+            text.push_str(&s);
+            return;
         }
         out.push((k, s));
     }

@@ -3,14 +3,14 @@
 # Nothing is deployed or published, and no secret is used.
 name: Tests
 
-# Started by hand for now, for one part or for all of them:
+# Runs for every pull request and every push to staging, whatever changed. By hand, for one part or for all of them:
 #   gh workflow run tests.yml --ref <branch> -f part=rust
 # or for a few Rust tests, without Clippy:
 #   gh workflow run tests.yml --ref <branch> -f part=rust -f tests='token session sign_in'
-# To run on every pull request and on main, add these two under `on:`
-#   pull_request:
-#   push: { branches: [staging] }
 on:
+  pull_request:
+  push:
+    branches: [staging]
   workflow_dispatch:
     inputs:
       part:
@@ -126,7 +126,14 @@ jobs:
     name: Converter, with LibreOffice
     if: ${{ contains(fromJSON('["", "all", "converter"]'), inputs.part || '') }}
     runs-on: ubuntu-24.04
+    # The system of the live converter (deploy/converter/Dockerfile). It has no LibreOffice, so the parts that need it answer 501 there.
+    container:
+      image: node:24-trixie-slim
+      options: --init --shm-size 1g
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     env:
       SOFFICE_PATH: /usr/bin/soffice
       PDFTOPPM_PATH: /usr/bin/pdftoppm
@@ -138,14 +145,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - name: Install the live server's converter tools (deploy/bootstrap.sh)
+      - name: Install the live converter's tools, and LibreOffice
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libreoffice-impress-nogui libreoffice-draw-nogui \
-            poppler-utils ffmpeg fonts-dejavu-core fonts-liberation fonts-noto-core fonts-noto-color-emoji
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends libreoffice-impress-nogui libreoffice-draw-nogui \
+            poppler-utils ffmpeg fontconfig fonts-dejavu-core fonts-liberation fonts-noto-core fonts-noto-color-emoji
       - name: Install packages and Chromium
         run: |
           npm install --global pnpm@10.33.0

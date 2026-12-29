@@ -16,6 +16,9 @@ CONVERTER_SECRET=... CONVERTER_PORT=4322 pnpm --filter @silicon-present/renderer
 | `CONVERTER_TMP` | OS temp dir | each process works in its own `silicon-present-converter-<pid>` folder |
 | `CONVERTER_MAX_BODY` | 1 GiB | largest request |
 
+Three pages are open in Chromium at once at most; other work waits its turn. A slide without HTML or video is drawn without
+waiting, and Google's fonts are kept for a day (32 MB at most).
+
 Needs Playwright's Chromium (`playwright@1.56.1` → `chromium_headless_shell-1194`, already in
 `~/Library/Caches/ms-playwright`), LibreOffice, poppler, optionally ffmpeg (re-encodes media PowerPoint and Keynote
 can't play) and Keynote (`.key`; the converter's user needs Automation permission for Keynote, and Accessibility for

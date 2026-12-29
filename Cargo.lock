@@ -705,15 +705,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bs58"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf88ba1141d185c399bee5288d850d63b8369520c1eafc32a0430b5b6c287bf4"
-dependencies = [
- "tinyvec",
-]
-
-[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2328,7 +2319,6 @@ dependencies = [
  "rand 0.9.5",
  "serde",
  "serde_json",
- "thiserror",
  "yrs",
 ]
 
@@ -2344,7 +2334,6 @@ dependencies = [
  "aws-sdk-s3",
  "axum",
  "base64 0.22.1",
- "bs58",
  "bytes",
  "ed25519-dalek",
  "futures",
@@ -3053,9 +3042,9 @@ dependencies = [
 
 [[package]]
 name = "silicon-accounts-client"
-version = "0.10.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "554a878bf4c210b0fa9e1779db9088f3d4455b83963a3eabcdb1a7ab7538e94b"
+checksum = "8895dbf5f7597c1d11446f4fb4f00a2cc09d7d4e55517ab9646319c819a60050"
 dependencies = [
  "base64 0.22.1",
  "bytes",

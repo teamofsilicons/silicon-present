@@ -15,6 +15,8 @@ pub struct ConvertedFile {
     pub content_type: String,
     /// The file's extension when the converter says it (`X-Export-Extension`), e.g. `zip` for a whole deck as png.
     pub ext: Option<String>,
+    /// The converter says that this slide always gives this picture (`X-Converter-Lasting`).
+    pub lasting: bool,
 }
 
 #[async_trait]
@@ -56,13 +58,28 @@ impl HttpConverter {
         let text = resp.text().await.unwrap_or_default();
         let parsed: Option<Value> = serde_json::from_str(&text).ok();
         let err = parsed.as_ref().map(|v| &v["error"]);
-        let code = err.and_then(|e| e["code"].as_str()).unwrap_or("converter_failed").to_string();
+        let code = err
+            .and_then(|e| e["code"].as_str())
+            .unwrap_or("converter_failed")
+            .to_string();
         let message = err
             .and_then(|e| e["message"].as_str())
             .map(String::from)
-            .unwrap_or_else(|| format!("The converter failed ({status}): {}", text.chars().take(300).collect::<String>()));
-        let hint = err.and_then(|e| e["hint"].as_str()).unwrap_or("Try again; if it keeps failing, check the converter's log.").to_string();
-        let status = if status.is_client_error() { StatusCode::UNPROCESSABLE_ENTITY } else { StatusCode::BAD_GATEWAY };
+            .unwrap_or_else(|| {
+                format!(
+                    "The converter failed ({status}): {}",
+                    text.chars().take(300).collect::<String>()
+                )
+            });
+        let hint = err
+            .and_then(|e| e["hint"].as_str())
+            .unwrap_or("Try again; if it keeps failing, check the converter's log.")
+            .to_string();
+        let status = if status.is_client_error() {
+            StatusCode::UNPROCESSABLE_ENTITY
+        } else {
+            StatusCode::BAD_GATEWAY
+        };
         Err(ApiError::new(status, &code, message, hint))
     }
 
@@ -79,9 +96,20 @@ impl HttpConverter {
             .get("x-export-extension")
             .and_then(|v| v.to_str().ok())
             .map(|s| s.trim().trim_start_matches('.').to_string())
-            .filter(|s| !s.is_empty() && s.len() <= 8 && s.chars().all(|c| c.is_ascii_alphanumeric()));
-        let bytes = resp.bytes().await.map_err(|e| ApiError::internal(format!("reading the converter's answer: {e}")))?;
-        Ok(ConvertedFile { bytes, content_type, ext })
+            .filter(|s| {
+                !s.is_empty() && s.len() <= 8 && s.chars().all(|c| c.is_ascii_alphanumeric())
+            });
+        let lasting = resp.headers().contains_key("x-converter-lasting");
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| ApiError::internal(format!("reading the converter's answer: {e}")))?;
+        Ok(ConvertedFile {
+            bytes,
+            content_type,
+            ext,
+            lasting,
+        })
     }
 }
 
@@ -97,7 +125,9 @@ impl Converter for HttpConverter {
 
     async fn import(&self, body: Value) -> Result<Value, ApiError> {
         let resp = self.post("/import", &body).await?;
-        resp.json().await.map_err(|e| ApiError::internal(format!("the converter's import answer isn't JSON: {e}")))
+        resp.json().await.map_err(|e| {
+            ApiError::internal(format!("the converter's import answer isn't JSON: {e}"))
+        })
     }
 }
 

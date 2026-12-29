@@ -186,14 +186,17 @@ test("key: opens through Keynote (or LibreOffice) with its text, shapes and tabl
   assert.equal(r.status, 200, JSON.stringify(r.error));
   const d = r.deck;
   assert.equal(d.slides.length, 8);
-  assert.equal(d.slides[6]!.skipped, true);
   const text = deckText(d);
   for (const t of ["Rich fixture deck", "Lists and boxes", "First bullet", "Region", "South", "Hidden slide", "After the group"]) assert.ok(text.includes(t), `${t} is there`);
-  const fills = d.slides[2]!.elements.map((e) => e.style.fill);
-  assert.ok(fills.includes("#2f6b4f"), JSON.stringify(fills));
-  // Keynote dropped the pptxgenjs charts when it made this .key (its own import), so slide 5 is empty in the file
-  assert.ok(d.slides[5]!.elements.filter((e) => e.kind === "image").length >= 2);
   assetsResolve(r);
+  // LibreOffice reads only the texts and the table of a .key: no colours, and not that a slide is skipped.
+  if (HAVE.keynote()) {
+    assert.equal(d.slides[6]!.skipped, true);
+    const fills = d.slides[2]!.elements.map((e) => e.style.fill);
+    assert.ok(fills.includes("#2f6b4f"), JSON.stringify(fills));
+    // Keynote dropped the pptxgenjs charts when it made this .key (its own import), so slide 5 is empty in the file
+    assert.ok(d.slides[5]!.elements.filter((e) => e.kind === "image").length >= 2);
+  }
 });
 
 test("pdf: one slide per page, page picture as background, page text in notes", async () => {
