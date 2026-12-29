@@ -40,7 +40,7 @@ Accounts, each address comes from the first of these that is set:
 | Silicon Present | `--present-backend-url` | `SILICON_PRESENT_BACKEND_URL` | `present config present-backend-url` |
 | Silicon Accounts | `--accounts-backend-url` | `SILICON_ACCOUNTS_BACKEND_URL` | `present config accounts-backend-url` |
 
-The defaults are `https://backend.present.teamofsilicons.com` (routes are `{address}/...`) and
+The defaults are `https://backend.present.teamofsilicons.com` (routes are `{address}/v1/...`) and
 `https://backend.accounts.teamofsilicons.com`. Addresses are https; plain http works only for this
 machine, e.g. `http://127.0.0.1:4321`.
 

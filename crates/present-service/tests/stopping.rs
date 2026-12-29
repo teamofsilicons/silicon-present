@@ -54,11 +54,11 @@ async fn a_stopping_copy_ends_every_stream_and_finishes_its_requests() {
     let s = Stack::start().await;
     let ada = s.person("c:ada");
     let deck = s.deck(&ada, "Public").await;
-    assert_eq!(s.req("PUT", &format!("/decks/{deck}/public"), Some(&ada), Some(json!({ "mode": "view" }))).await.0, 200);
-    let (_, show) = s.post(&format!("/decks/{deck}/presentations"), &ada, json!({})).await;
+    assert_eq!(s.req("PUT", &format!("/v1/decks/{deck}/public"), Some(&ada), Some(json!({ "mode": "view" }))).await.0, 200);
+    let (_, show) = s.post(&format!("/v1/decks/{deck}/presentations"), &ada, json!({})).await;
     let (url, st, server) = copy(&s, s.pool.clone(), Duration::from_secs(1)).await;
-    let live = format!("{url}/decks/{deck}/live");
-    let follow = format!("{url}/presentations/{}/live", show["id"].as_str().unwrap());
+    let live = format!("{url}/v1/decks/{deck}/live");
+    let follow = format!("{url}/v1/presentations/{}/live", show["id"].as_str().unwrap());
     let mut streams = Vec::new();
     for (address, token, first) in [(&live, Some(ada.token.as_str()), "sync"), (&live, None, "sync"), (&follow, Some(ada.token.as_str()), "state"), (&follow, None, "state")] {
         let mut stream = Sse::connect(address, token).await;
@@ -73,7 +73,7 @@ async fn a_stopping_copy_ends_every_stream_and_finishes_its_requests() {
     let ready = reqwest::get(format!("{url}/readyz")).await.unwrap();
     assert_eq!((ready.status().as_u16(), ready.headers()["connection"].to_str().unwrap()), (503, "close"));
     assert_eq!(ready.json::<Value>().await.unwrap()["reason"], "stopping");
-    assert_eq!(get(&format!("{url}/decks/{deck}")).await.0, 200);
+    assert_eq!(get(&format!("{url}/v1/decks/{deck}")).await.0, 200);
     tokio::time::timeout(Duration::from_secs(5), server).await.expect("the copy ends").unwrap().unwrap();
     assert!(reqwest::get(format!("{url}/healthz")).await.is_err());
     // The other copy carries on.
@@ -90,7 +90,7 @@ async fn a_stopping_copy_waits_for_a_change_whose_caller_hung_up() {
     // The change waits for the deck when its caller gives up, and then the copy is told to stop.
     let mut held = s.pool.begin().await.unwrap();
     sqlx::query("select 1 from decks where id = $1 for update").bind(&deck).execute(&mut *held).await.unwrap();
-    let left = s.http.post(format!("{url}/decks/{deck}/edits")).bearer_auth(&ada.token).header("idempotency-key", "left")
+    let left = s.http.post(format!("{url}/v1/decks/{deck}/edits")).bearer_auth(&ada.token).header("idempotency-key", "left")
         .json(&json!({ "base": base, "ops": [{ "op": "add_slide", "slide": { "id": "s_left" } }] })).timeout(Duration::from_millis(700)).send().await;
     assert!(left.unwrap_err().is_timeout());
     st.stopping.cancel();

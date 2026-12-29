@@ -31,7 +31,7 @@ test("HTML slides preload, survive navigation, and recover when their frame relo
   const ada = await signedIn(browser, "carbon");
   try {
     const deck = await createDeck(ada.context, "HTML navigation");
-    const first = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+    const first = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
     await edit(ada.context, deck, [{ op: "add_slide", after: first, slide: { id: "s_htmlnav", layout: "blank", elements: [{
       id: "e_htmlnav", kind: "html", x: 100, y: 100, w: 1000, h: 500,
       html: '<div id="out">starting</div>', css: "", js: "if (location.hash !== '#again') { location.hash = 'again'; location.reload(); } else { document.getElementById('out').textContent = 'ready'; }",
@@ -59,7 +59,7 @@ test("HTML slides preload, survive navigation, and recover when their frame relo
 test("an HTML element runs and fetches from the internet, but can't see the viewer or the page", async ({ browser }) => {
   const ada = await signedIn(browser, "carbon");
   const deck = await createDeck(ada.context, "Sandboxed");
-  const slide = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+  const slide = (await call<{ slides: Array<{ id: string }> }>(ada.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
   const js = `
 const out = {};
 const tryIt = (name, fn) => { try { out[name] = fn(); } catch (e) { out[name] = "blocked:" + e.name; } };
@@ -72,7 +72,7 @@ const show = () => { document.getElementById("out").textContent = JSON.stringify
 show();
 Promise.all([
   fetch(${JSON.stringify(origin)} + "/data").then(r => r.json()).then(j => { out.fetched = j.value; }).catch(e => { out.fetched = "failed:" + e; }),
-  fetch(${JSON.stringify(`${BASE}/api/me`)}).then(r => { out.me = r.status; }).catch(e => { out.me = "failed"; }),
+  fetch(${JSON.stringify(`${BASE}/api/v1/me`)}).then(r => { out.me = r.status; }).catch(e => { out.me = "failed"; }),
 ]).then(() => { out.done = true; show(); });`;
   await edit(ada.context, deck, [{ op: "add_element", slide, element: { id: "e_sandbx", kind: "html", x: 100, y: 100, w: 1700, h: 800, html: '<pre id="out">starting</pre>', css: "pre{font:28px monospace;white-space:pre-wrap}", js } }]);
   await ada.context.addCookies([{ name: "visible_cookie", value: "the-viewers-secret", url: BASE }]);
@@ -94,6 +94,6 @@ Promise.all([
   await expect(ada.page.locator('[data-element-id="e_sandbx"] iframe')).toHaveAttribute("sandbox", "allow-scripts");
   expect(await ada.page.evaluate(() => localStorage.getItem("secret"))).toBe("the-viewers-secret");
   // Home now renders HTML previews, so this intentional CORS/popup probe must not run in later page tests.
-  await call(ada.context, "DELETE", `/decks/${deck}`);
+  await call(ada.context, "DELETE", `/v1/decks/${deck}`);
   await ada.context.close();
 });

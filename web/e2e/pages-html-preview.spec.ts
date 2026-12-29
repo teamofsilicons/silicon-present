@@ -31,7 +31,7 @@ test("HTML previews render in the strip, grid, home and history without escaping
   try {
     const title = `HTML preview ${Date.now()}`;
     const deck = await createDeck(me.context, title);
-    const slide = (await call<{ slides: Array<{ id: string }> }>(me.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+    const slide = (await call<{ slides: Array<{ id: string }> }>(me.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
     await edit(me.context, deck, [{ op: "add_element", slide, element: htmlElement }]);
     await openDeck(me.page, deck);
     const thumbnail = me.page.getByTestId("slide-thumb").first();
@@ -63,7 +63,7 @@ test("offscreen HTML thumbnails stop and reload as they return, while clicks sti
   const me = await signedIn(browser, "carbon");
   try {
     const deck = await createDeck(me.context, `Long HTML preview ${Date.now()}`);
-    const first = (await call<{ slides: Array<{ id: string }> }>(me.context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+    const first = (await call<{ slides: Array<{ id: string }> }>(me.context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
     const ops: unknown[] = [{ op: "add_element", slide: first, element: htmlElement }];
     let after = first;
     for (let i = 1; i <= 15; i++) {

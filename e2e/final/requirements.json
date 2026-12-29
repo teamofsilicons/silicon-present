@@ -43,7 +43,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada signs in on the web, creates a deck from /decks, and in /decks/<id> adds three slides and types a title on each; after a reload the three slides show with their titles, and GET /decks/<id>/content?format=json returns them in order."
+   "acceptance": "c:ada signs in on the web, creates a deck from /decks, and in /decks/<id> adds three slides and types a title on each; after a reload the three slides show with their titles, and GET /v1/decks/<id>/content?format=json returns them in order."
   },
   {
    "id": "INTRO-05",
@@ -54,7 +54,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "Signed in only as si:designer (`present login --slt-stdin`) and with no Carbon involved, the Silicon runs `present new 'Q4'`, several `present slide add <deck> --layout ... --title ...`, `present add text|image|shape|table|chart|video|html ...`, `present slide notes <deck> 1 '...'` and `present theme <deck> Ivory`; `present read <deck>` then shows every slide, all seven element kinds, the notes and the theme it set, and GET /decks/<id> shows si:designer as owner and creator."
+   "acceptance": "Signed in only as si:designer (`present login --slt-stdin`) and with no Carbon involved, the Silicon runs `present new 'Q4'`, several `present slide add <deck> --layout ... --title ...`, `present add text|image|shape|table|chart|video|html ...`, `present slide notes <deck> 1 '...'` and `present theme <deck> Ivory`; `present read <deck>` then shows every slide, all seven element kinds, the notes and the theme it set, and GET /v1/decks/<id> shows si:designer as owner and creator."
   },
   {
    "id": "INTRO-06",
@@ -75,7 +75,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "si:designer signs in with its own Silicon Accounts short-lived token (`silicon-accounts login --app present -q | present login --slt-stdin`); `present whoami --json` shows kind silicon and id si:designer; after it creates and edits a deck, GET /decks/<id> shows owner and creator si:designer and `present versions <deck>` lists si:designer as the author, with no Carbon named anywhere."
+   "acceptance": "si:designer signs in with its own Silicon Accounts short-lived token (`silicon-accounts login --app present -q | present login --slt-stdin`); `present whoami --json` shows kind silicon and id si:designer; after it creates and edits a deck, GET /v1/decks/<id> shows owner and creator si:designer and `present versions <deck>` lists si:designer as the author, with no Carbon named anywhere."
   },
   {
    "id": "INTRO-08",
@@ -98,7 +98,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present start <deck>` (it prints a presentation id and a follow link), then `present next` and `present goto 3`; GET /presentations/<p> reports slide 3; after `present stop`, the presentation's live stream (GET /presentations/<p>/live) sends `ended`."
+   "acceptance": "si:designer runs `present start <deck>` (it prints a presentation id and a follow link), then `present next` and `present goto 3`; GET /v1/presentations/<p> reports slide 3; after `present stop`, the presentation's live stream (GET /v1/presentations/<p>/live) sends `ended`."
   },
   {
    "id": "INTRO-10",
@@ -109,7 +109,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada, commenter on a deck, opens /decks/<id>, places a comment on slide 2 and posts 'Tighten this'; after a reload the thread shows on slide 2, and GET /decks/<id>/threads returns it with author c:ada."
+   "acceptance": "c:ada, commenter on a deck, opens /decks/<id>, places a comment on slide 2 and posts 'Tighten this'; after a reload the thread shows on slide 2, and GET /v1/decks/<id>/threads returns it with author c:ada."
   },
   {
    "id": "INTRO-11",
@@ -120,7 +120,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer, commenter on a deck, runs `present comment <deck> --slide 2 'Numbers updated'`; `present comments <deck>` lists the new thread under slide 2 with author si:designer, and GET /decks/<id>/threads returns it."
+   "acceptance": "si:designer, commenter on a deck, runs `present comment <deck> --slide 2 'Numbers updated'`; `present comments <deck>` lists the new thread under slide 2 with author si:designer, and GET /v1/decks/<id>/threads returns it."
   },
   {
    "id": "INTRO-12",
@@ -169,7 +169,7 @@
     "renderer",
     "converter"
    ],
-   "acceptance": "Parity smoke test (each feature's detailed checks live with its own section): in the web editor c:ada creates a deck, picks a layout and a theme, adds text, an image, a shape, a table, a chart and a video, reorders slides in the slide sorter, writes speaker notes, undoes a change, presents it, and downloads it as .pptx (GET /decks/<id>/export?format=pptx); every step works inside Silicon Present and the .pptx opens in LibreOffice with the same slides."
+   "acceptance": "Parity smoke test (each feature's detailed checks live with its own section): in the web editor c:ada creates a deck, picks a layout and a theme, adds text, an image, a shape, a table, a chart and a video, reorders slides in the slide sorter, writes speaker notes, undoes a change, presents it, and downloads it as .pptx (GET /v1/decks/<id>/export?format=pptx); every step works inside Silicon Present and the .pptx opens in LibreOffice with the same slides."
   },
   {
    "id": "INTRO-16",
@@ -182,7 +182,7 @@
     "web",
     "renderer"
    ],
-   "acceptance": "si:designer runs `present add text <deck> 1 'Title'` and `present add html <deck> 1 --html w.html --css w.css --js w.js --x 960 --y 200 --w 800 --h 600`; `present read <deck>` and GET /decks/<id>/content?format=json list both elements on slide 1 (kinds text and html), and c:ada's /decks/<id> shows both on the slide."
+   "acceptance": "si:designer runs `present add text <deck> 1 'Title'` and `present add html <deck> 1 --html w.html --css w.css --js w.js --x 960 --y 200 --w 800 --h 600`; `present read <deck>` and GET /v1/decks/<id>/content?format=json list both elements on slide 1 (kinds text and html), and c:ada's /decks/<id> shows both on the slide."
   },
   {
    "id": "INTRO-17",
@@ -252,7 +252,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada, commenter on a deck, opens /decks/<id> and clicks once on a point of slide 2: a comment box opens right at that point with no button or menu first; she types 'Too busy' and submits; GET /decks/<id>/threads shows a new thread by c:ada anchored to that point of slide 2 (kind point), and it shows there on the slide."
+   "acceptance": "c:ada, commenter on a deck, opens /decks/<id> and clicks once on a point of slide 2: a comment box opens right at that point with no button or menu first; she types 'Too busy' and submits; GET /v1/decks/<id>/threads shows a new thread by c:ada anchored to that point of slide 2 (kind point), and it shows there on the slide."
   },
   {
    "id": "INTRO-23",
@@ -264,7 +264,7 @@
     "service",
     "converter"
    ],
-   "acceptance": "c:ada builds one deck in the web editor and opens a .pptx as a second one (POST /imports from the web), and shares both with si:designer as editor. On each, si:designer runs `present read <deck> --comments` (plain readable text of every slide, element, position and note, no raw Yjs or base64), `present render <deck> 1 -o s1.png` (a non-blank image), `present replace <deck> 1 --find '<passage>' --replace '<new>'` (only that passage changes) and `present comment <deck> --slide 1 '...'`; every command succeeds and c:ada sees the edit and the comment in the web."
+   "acceptance": "c:ada builds one deck in the web editor and opens a .pptx as a second one (POST /v1/imports from the web), and shares both with si:designer as editor. On each, si:designer runs `present read <deck> --comments` (plain readable text of every slide, element, position and note, no raw Yjs or base64), `present render <deck> 1 -o s1.png` (a non-blank image), `present replace <deck> 1 --find '<passage>' --replace '<new>'` (only that passage changes) and `present comment <deck> --slide 1 '...'`; every command succeeds and c:ada sees the edit and the comment in the web."
   },
   {
    "id": "GLOS-01",
@@ -311,7 +311,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer adds slides titled A, B and C with `present slide add`; GET /decks/<id>/content?format=json returns slides A, B, C in that order, `present read <deck>` prints them as slides 1-3, and c:ada's /decks/<id> shows three pages in the same order; after `present slide move <deck> 3 --first` all three show C, A, B."
+   "acceptance": "si:designer adds slides titled A, B and C with `present slide add`; GET /v1/decks/<id>/content?format=json returns slides A, B, C in that order, `present read <deck>` prints them as slides 1-3, and c:ada's /decks/<id> shows three pages in the same order; after `present slide move <deck> 3 --first` all three show C, A, B."
   },
   {
    "id": "GLOS-05",
@@ -324,7 +324,7 @@
     "web",
     "renderer"
    ],
-   "acceptance": "si:designer runs `present add text <deck> 1 'Revenue grew 40%'`; GET /decks/<id>/content?format=json has a kind text element on slide 1 with that text and c:ada's /decks/<id> shows it on the slide; a text box c:ada adds in the editor appears in `present read <deck>` as a text element."
+   "acceptance": "si:designer runs `present add text <deck> 1 'Revenue grew 40%'`; GET /v1/decks/<id>/content?format=json has a kind text element on slide 1 with that text and c:ada's /decks/<id> shows it on the slide; a text box c:ada adds in the editor appears in `present read <deck>` as a text element."
   },
   {
    "id": "GLOS-06",
@@ -415,7 +415,7 @@
     "web",
     "renderer"
    ],
-   "acceptance": "si:designer runs `present add html <deck> 1 --html w.html --css w.css --js w.js`; GET /decks/<id>/content?format=json shows the element (kind html) with html, css and js equal to the three files; `present set <deck> 1 <element> css=@new.css` changes only css, leaving html and js as they were, and c:ada's /decks/<id> shows the new styling."
+   "acceptance": "si:designer runs `present add html <deck> 1 --html w.html --css w.css --js w.js`; GET /v1/decks/<id>/content?format=json shows the element (kind html) with html, css and js equal to the three files; `present set <deck> 1 <element> css=@new.css` changes only css, leaving html and js as they were, and c:ada's /decks/<id> shows the new styling."
   },
   {
    "id": "GLOS-13",
@@ -438,7 +438,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present folder new 'Clients'` and `present move <deck> <folder>`; `present list --folder <folder>` and GET /decks?scope=mine&folder=<folder> list the deck. c:ada makes a folder from /decks in the web, moves a deck into it, and sees the deck inside that folder."
+   "acceptance": "si:designer runs `present folder new 'Clients'` and `present move <deck> <folder>`; `present list --folder <folder>` and GET /v1/decks?scope=mine&folder=<folder> list the deck. c:ada makes a folder from /decks in the web, moves a deck into it, and sees the deck inside that folder."
   },
   {
    "id": "GLOS-15",
@@ -462,7 +462,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada creates a deck in the web and si:designer creates one with `present new 'Mine'`; GET /decks/<id> shows owner c:ada for the first and owner si:designer for the second, and each deck appears among its owner's own decks (/decks in the web for c:ada, `present list` for si:designer)."
+   "acceptance": "c:ada creates a deck in the web and si:designer creates one with `present new 'Mine'`; GET /v1/decks/<id> shows owner c:ada for the first and owner si:designer for the second, and each deck appears among its owner's own decks (/decks in the web for c:ada, `present list` for si:designer)."
   },
   {
    "id": "GLOS-17",
@@ -474,7 +474,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada creates a folder from /decks in the web and si:designer creates one with `present folder new 'Work'`; GET /folders/<id> shows owner c:ada and owner si:designer respectively, and each folder appears among its owner's own folders (`present folder list` for si:designer)."
+   "acceptance": "c:ada creates a folder from /decks in the web and si:designer creates one with `present folder new 'Work'`; GET /v1/folders/<id> shows owner c:ada and owner si:designer respectively, and each folder appears among its owner's own folders (`present folder list` for si:designer)."
   },
   {
    "id": "GLOS-18",
@@ -486,7 +486,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Across a deck's life (created by c:ada, shared with si:designer as editor, offered with `present transfer <deck> si:designer` and accepted with `present transfers accept <id>`), plus a deck si:designer creates inside a folder c:ada shared with it as editor: GET /decks/<id> always reports exactly one owner (one account, never empty, never a list); editors never appear as owners in `present access <deck>` or the web's share dialog; after the transfer only si:designer is owner; the deck made in c:ada's folder has c:ada as its only owner; and removing the owner's access (`present unshare <deck> <owner>`) is refused."
+   "acceptance": "Across a deck's life (created by c:ada, shared with si:designer as editor, offered with `present transfer <deck> si:designer` and accepted with `present transfers accept <id>`), plus a deck si:designer creates inside a folder c:ada shared with it as editor: GET /v1/decks/<id> always reports exactly one owner (one account, never empty, never a list); editors never appear as owners in `present access <deck>` or the web's share dialog; after the transfer only si:designer is owner; the deck made in c:ada's folder has c:ada as its only owner; and removing the owner's access (`present unshare <deck> <owner>`) is refused."
   },
   {
    "id": "GLOS-19",
@@ -498,7 +498,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Across a folder's life (created by c:ada, shared with si:designer as editor via `present share <folder> si:designer --role editor --folder`, transferred with `present transfer <folder> si:designer --folder` and accepted), plus a subfolder si:designer creates inside it before the transfer: GET /folders/<id> always reports exactly one owner; editors never appear as owners in `present access <folder> --folder` or the web's share dialog; after the transfer only si:designer is owner; and removing the owner's access is refused."
+   "acceptance": "Across a folder's life (created by c:ada, shared with si:designer as editor via `present share <folder> si:designer --role editor --folder`, transferred with `present transfer <folder> si:designer --folder` and accepted), plus a subfolder si:designer creates inside it before the transfer: GET /v1/folders/<id> always reports exactly one owner; editors never appear as owners in `present access <folder> --folder` or the web's share dialog; after the transfer only si:designer is owner; and removing the owner's access is refused."
   },
   {
    "id": "GLOS-20",
@@ -510,7 +510,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present comment <deck> --deck 'Looks great overall'`; GET /decks/<id>/threads shows a thread with anchor kind deck, `present read <deck> --comments` shows it against the deck as a whole, and c:ada sees it in the web as a comment on the whole deck, not on any slide."
+   "acceptance": "si:designer runs `present comment <deck> --deck 'Looks great overall'`; GET /v1/decks/<id>/threads shows a thread with anchor kind deck, `present read <deck> --comments` shows it against the deck as a whole, and c:ada sees it in the web as a comment on the whole deck, not on any slide."
   },
   {
    "id": "GLOS-21",
@@ -522,7 +522,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present comment <deck> --slide 2 'Cut this slide?'`; GET /decks/<id>/threads shows a thread with anchor kind slide on slide 2, and c:ada sees it on slide 2 in /decks/<id>."
+   "acceptance": "si:designer runs `present comment <deck> --slide 2 'Cut this slide?'`; GET /v1/decks/<id>/threads shows a thread with anchor kind slide on slide 2, and c:ada sees it on slide 2 in /decks/<id>."
   },
   {
    "id": "GLOS-22",
@@ -534,7 +534,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada clicks a point on slide 2 in /decks/<id> and comments; si:designer runs `present comment <deck> --slide 2 --area 100,100,600,400 'Simplify'` and `present comment <deck> --slide 2 --element <element> 'Wrong colour'`; GET /decks/<id>/threads shows anchors of kind point, area and element on slide 2 with their coordinates or element, and each shows on that spot of the slide in the web and next to what it is on in `present read <deck> --comments`."
+   "acceptance": "c:ada clicks a point on slide 2 in /decks/<id> and comments; si:designer runs `present comment <deck> --slide 2 --area 100,100,600,400 'Simplify'` and `present comment <deck> --slide 2 --element <element> 'Wrong colour'`; GET /v1/decks/<id>/threads shows anchors of kind point, area and element on slide 2 with their coordinates or element, and each shows on that spot of the slide in the web and next to what it is on in `present read <deck> --comments`."
   },
   {
    "id": "GLOS-23",
@@ -546,7 +546,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada comments on slide 1 in the web; si:designer replies twice with `present reply <thread> '...'`; GET /decks/<id>/threads returns one thread whose comments are c:ada's comment followed by the two replies in order; the web shows them together as one thread and `present comments <deck>` prints them under one thread id."
+   "acceptance": "c:ada comments on slide 1 in the web; si:designer replies twice with `present reply <thread> '...'`; GET /v1/decks/<id>/threads returns one thread whose comments are c:ada's comment followed by the two replies in order; the web shows them together as one thread and `present comments <deck>` prints them under one thread id."
   },
   {
    "id": "SIGN-01",
@@ -598,7 +598,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "No web page (including /sign-in) has a password field or a Silicon Present sign-up form, and /sign-in only sends the browser to Silicon Accounts; the service exposes no sign-in, sign-up or password routes (e.g. POST /login and /signup return 404); migrations/ define no password or credential columns (the accounts table only caches uuid, c:id/si:id, name, pfp and email); and the CLI keeps only Silicon Accounts tokens in {home}/.present/state.json."
+   "acceptance": "No web page (including /sign-in) has a password field or a Silicon Present sign-up form, and /sign-in only sends the browser to Silicon Accounts; the service exposes no sign-in, sign-up or password routes (e.g. POST /v1/login and /v1/signup return 404); migrations/ define no password or credential columns (the accounts table only caches uuid, c:id/si:id, name, pfp and email); and the CLI keeps only Silicon Accounts tokens in {home}/.present/state.json."
   },
   {
    "id": "SIGN-06",
@@ -608,7 +608,7 @@
    "surfaces": [
     "service"
    ],
-   "acceptance": "With a valid Silicon Accounts access token for Silicon Present, GET /me returns the caller; the same call with a JWT signed by any other key, an expired Silicon Accounts token, or a Silicon Accounts token issued for another app returns 401 with an error body {error: {code, message, hint}}."
+   "acceptance": "With a valid Silicon Accounts access token for Silicon Present, GET /v1/me returns the caller; the same call with a JWT signed by any other key, an expired Silicon Accounts token, or a Silicon Accounts token issued for another app returns 401 with an error body {error: {code, message, hint}}."
   },
   {
    "id": "SIGN-07",
@@ -737,7 +737,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada makes a deck public with `present public <deck> view` (and in turn with comment and edit); for each mode a fresh browser with no session opens /decks/<id> and /decks/<id>/present, is not redirected to /sign-in or Silicon Accounts, and sees every slide; GET /decks/<id> and GET /decks/<id>/content without an Authorization header return 200."
+   "acceptance": "c:ada makes a deck public with `present public <deck> view` (and in turn with comment and edit); for each mode a fresh browser with no session opens /decks/<id> and /decks/<id>/present, is not redirected to /sign-in or Silicon Accounts, and sees every slide; GET /v1/decks/<id> and GET /v1/decks/<id>/content without an Authorization header return 200."
   },
   {
    "id": "SIGN-19",
@@ -748,7 +748,7 @@
     "web",
     "service"
    ],
-   "acceptance": "A public deck holds an uploaded image, a video and a custom font (asset:<id>); in a browser with no session at /decks/<id>, every /api/assets/<id> request returns 200 and the image, video and font show on the slides, with no 401 in the network log."
+   "acceptance": "A public deck holds an uploaded image, a video and a custom font (asset:<id>); in a browser with no session at /decks/<id>, every /api/v1/assets/<id> request returns 200 and the image, video and font show on the slides, with no 401 in the network log."
   },
   {
    "id": "SIGN-20",
@@ -770,7 +770,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "With no sign-in saved, `present render <public deck link> 1 -o s1.png` writes a non-blank image of slide 1, and GET /decks/<id>/slides/<slide>/render?format=png with no token returns that image."
+   "acceptance": "With no sign-in saved, `present render <public deck link> 1 -o s1.png` writes a non-blank image of slide 1, and GET /v1/decks/<id>/slides/<slide>/render?format=png with no token returns that image."
   },
   {
    "id": "SIGN-22",
@@ -793,7 +793,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "A browser with no session opening /decks, /trash, /transfers or a private deck's /decks/<id> is sent to sign in (/sign-in, then Silicon Accounts) and sees no deck content; without a token, GET /decks?scope=mine, GET /decks/<private id>, POST /decks and POST /decks/<public id>/threads return 401; `present list` with no sign-in saved fails and says to run `present login`."
+   "acceptance": "A browser with no session opening /decks, /trash, /transfers or a private deck's /decks/<id> is sent to sign in (/sign-in, then Silicon Accounts) and sees no deck content; without a token, GET /v1/decks?scope=mine, GET /v1/decks/<private id>, POST /v1/decks and POST /v1/decks/<public id>/threads return 401; `present list` with no sign-in saved fails and says to run `present login`."
   },
   {
    "id": "DECK-01",
@@ -805,7 +805,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada creates a deck on the web and si:designer creates one with `present new`. For each, `GET /decks/{id}` returns a single `owner` account (uuid, `id` c:... or si:..., `kind` carbon|silicon), and `present list --json` and the /decks row show that one owner. Listing own decks (`GET /decks?scope=mine`, top level and every folder) for c:ada, c:bea, si:designer and si:writer, each deck appears for exactly one of them, including while a transfer of it is pending and after it is accepted."
+   "acceptance": "c:ada creates a deck on the web and si:designer creates one with `present new`. For each, `GET /v1/decks/{id}` returns a single `owner` account (uuid, `id` c:... or si:..., `kind` carbon|silicon), and `present list --json` and the /decks row show that one owner. Listing own decks (`GET /v1/decks?scope=mine`, top level and every folder) for c:ada, c:bea, si:designer and si:writer, each deck appears for exactly one of them, including while a transfer of it is pending and after it is accepted."
   },
   {
    "id": "DECK-02",
@@ -817,7 +817,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "For a folder c:ada makes with \"New folder\" on /decks and one si:designer makes with `present folder new`, `GET /folders/{id}` returns a single `owner` account. Listing own folders (`GET /folders?scope=mine`, every parent) for c:ada, c:bea, si:designer and si:writer, each folder appears for exactly one of them, including while a transfer of it is pending and after it is accepted."
+   "acceptance": "For a folder c:ada makes with \"New folder\" on /decks and one si:designer makes with `present folder new`, `GET /v1/folders/{id}` returns a single `owner` account. Listing own folders (`GET /v1/folders?scope=mine`, every parent) for c:ada, c:bea, si:designer and si:writer, each folder appears for exactly one of them, including while a transfer of it is pending and after it is accepted."
   },
   {
    "id": "DECK-03",
@@ -828,7 +828,7 @@
     "service",
     "web"
    ],
-   "acceptance": "c:ada signs in on the web, clicks \"New deck\" on /decks (My decks) and creates \"Board update\". `GET /decks/{id}` shows `owner.id` = c:ada, `owner.kind` = carbon and `creator.id` = c:ada, and the deck is listed under My decks on /decks."
+   "acceptance": "c:ada signs in on the web, clicks \"New deck\" on /decks (My decks) and creates \"Board update\". `GET /v1/decks/{id}` shows `owner.id` = c:ada, `owner.kind` = carbon and `creator.id` = c:ada, and the deck is listed under My decks on /decks."
   },
   {
    "id": "DECK-04",
@@ -851,7 +851,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present open board.pptx --json` (`POST /imports`): the new deck's `owner.id` and `creator.id` are si:designer and it is in `present list`. c:ada opens a .pdf as a new deck from /decks: `GET /decks/{id}` shows `owner.id` = c:ada and the deck is listed under My decks."
+   "acceptance": "si:designer runs `present open board.pptx --json` (`POST /v1/imports`): the new deck's `owner.id` and `creator.id` are si:designer and it is in `present list`. c:ada opens a .pdf as a new deck from /decks: `GET /v1/decks/{id}` shows `owner.id` = c:ada and the deck is listed under My decks."
   },
   {
    "id": "DECK-06",
@@ -863,7 +863,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada owns deck D (several versions) and shares it with si:designer as editor. si:designer runs `present new \"Q4 for the client\" --from D@3 --json` (`POST /decks {from:{deck,version}}`): the new deck shows `owner.id` = `creator.id` = si:designer, is in `present list` and is not in c:ada's My decks. D's owner is still c:ada."
+   "acceptance": "c:ada owns deck D (several versions) and shares it with si:designer as editor. si:designer runs `present new \"Q4 for the client\" --from D@3 --json` (`POST /v1/decks {from:{deck,version}}`): the new deck shows `owner.id` = `creator.id` = si:designer, is in `present list` and is not in c:ada's My decks. D's owner is still c:ada."
   },
   {
    "id": "DECK-07",
@@ -875,7 +875,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Service: there are no team or workspace routes (`GET /teams` and `GET /workspaces` return 404), no team or workspace field in deck, folder, access or transfer JSON, and no listing scope beyond mine|shared|trash (`GET /decks?scope=team` is refused). CLI: `present --help` and every subcommand's `--help` have no team or workspace command, flag or wording. Web: /decks, the sidebar and the account menu show no team or workspace switcher, selector or wording (the teamofsilicons.com brand aside)."
+   "acceptance": "Service: there are no team or workspace routes (`GET /v1/teams` and `GET /v1/workspaces` return 404), no team or workspace field in deck, folder, access or transfer JSON, and no listing scope beyond mine|shared|trash (`GET /v1/decks?scope=team` is refused). CLI: `present --help` and every subcommand's `--help` have no team or workspace command, flag or wording. Web: /decks, the sidebar and the account menu show no team or workspace switcher, selector or wording (the teamofsilicons.com brand aside)."
   },
   {
    "id": "DECK-08",
@@ -887,7 +887,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer creates deck D, shares it with no one and leaves public off. c:ada (also when she is the Carbon who runs si:designer) sees D neither in My decks nor in Shared with me on /decks, and `GET /decks?scope=mine` and `?scope=shared` as c:ada exclude it. si:writer's `present list` and `present list --shared` exclude it. `GET /decks/D` as c:ada is refused (403/404)."
+   "acceptance": "si:designer creates deck D, shares it with no one and leaves public off. c:ada (also when she is the Carbon who runs si:designer) sees D neither in My decks nor in Shared with me on /decks, and `GET /v1/decks?scope=mine` and `?scope=shared` as c:ada exclude it. si:writer's `present list` and `present list --shared` exclude it. `GET /v1/decks/D` as c:ada is refused (403/404)."
   },
   {
    "id": "DECK-09",
@@ -899,7 +899,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada and si:designer each create decks, some at the top level, some in their own folders, and someone else creates a deck inside a folder of theirs that is shared with them. c:ada's My decks on /decks (top level plus each folder via /decks?folder=<id>) and si:designer's `present list --json` (plus `present list --folder <id>` for each of its folders) together list every deck whose `owner` is that account and no other deck. `GET /decks?scope=mine` agrees."
+   "acceptance": "c:ada and si:designer each create decks, some at the top level, some in their own folders, and someone else creates a deck inside a folder of theirs that is shared with them. c:ada's My decks on /decks (top level plus each folder via /decks?folder=<id>) and si:designer's `present list --json` (plus `present list --folder <id>` for each of its folders) together list every deck whose `owner` is that account and no other deck. `GET /v1/decks?scope=mine` agrees."
   },
   {
    "id": "DECK-10",
@@ -911,7 +911,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada shares deck D1 (sitting inside her unshared folder F) and folder G with si:designer as viewer: `present list --shared --json` shows D1 and G, and `present folder list --shared` shows G. si:designer shares deck E with c:ada as commenter: c:ada's Shared with me (/decks?scope=shared) lists E. `GET /decks?scope=shared` and `GET /folders?scope=shared` return the same."
+   "acceptance": "c:ada shares deck D1 (sitting inside her unshared folder F) and folder G with si:designer as viewer: `present list --shared --json` shows D1 and G, and `present folder list --shared` shows G. si:designer shares deck E with c:ada as commenter: c:ada's Shared with me (/decks?scope=shared) lists E. `GET /v1/decks?scope=shared` and `GET /v1/folders?scope=shared` return the same."
   },
   {
    "id": "DECK-11",
@@ -947,7 +947,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada clicks \"New folder\" on /decks and names it \"Clients\": it appears in My decks, and `GET /folders/{id}` shows `owner.id` = c:ada and `parent` null. si:designer runs `present folder new \"Drafts\" --json`: `owner.id` = si:designer, and `present folder list` lists it."
+   "acceptance": "c:ada clicks \"New folder\" on /decks and names it \"Clients\": it appears in My decks, and `GET /v1/folders/{id}` shows `owner.id` = c:ada and `parent` null. si:designer runs `present folder new \"Drafts\" --json`: `owner.id` = si:designer, and `present folder list` lists it."
   },
   {
    "id": "DECK-14",
@@ -959,7 +959,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present move D F` (both its own): `GET /decks/D` shows `folder` = F, `present list --folder F` lists D, and the top-level `present list` no longer does. c:ada picks More actions, then Move on a deck row and chooses one of her folders: the deck shows on /decks?folder=<id> and is no longer at the top of My decks."
+   "acceptance": "si:designer runs `present move D F` (both its own): `GET /v1/decks/D` shows `folder` = F, `present list --folder F` lists D, and the top-level `present list` no longer does. c:ada picks More actions, then Move on a deck row and chooses one of her folders: the deck shows on /decks?folder=<id> and is no longer at the top of My decks."
   },
   {
    "id": "DECK-15",
@@ -983,7 +983,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present move D root`: `GET /decks/D` shows `folder` null, and D is in the top-level `present list` and not in `present list --folder F`. On the web, Move then \"My decks\" puts c:ada's deck back at the top of My decks."
+   "acceptance": "si:designer runs `present move D root`: `GET /v1/decks/D` shows `folder` null, and D is in the top-level `present list` and not in `present list --folder F`. On the web, Move then \"My decks\" puts c:ada's deck back at the top of My decks."
   },
   {
    "id": "DECK-17",
@@ -1007,7 +1007,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present folder move G F`: `GET /folders/G` shows `parent` = F, and G is listed by `present folder list --parent F` and no longer by the top-level `present folder list`. c:ada does the same with Move on a folder row on /decks."
+   "acceptance": "si:designer runs `present folder move G F`: `GET /v1/folders/G` shows `parent` = F, and G is listed by `present folder list --parent F` and no longer by the top-level `present folder list`. c:ada does the same with Move on a folder row on /decks."
   },
   {
    "id": "DECK-19",
@@ -1055,7 +1055,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer's F1 holds F2. `present folder move F1 F1` and `present folder move F1 F2` both fail with a clear error (`PATCH /folders/F1 {parent}` returns 4xx with `{\"error\":{code,message,hint}}`). Afterwards F1 and F2 keep their parents, and every deck in them is still reachable from `present folder list` and `present list --folder`. The web Move dialog for one of c:ada's folders doesn't offer that folder or anything inside it (or shows the error and changes nothing)."
+   "acceptance": "si:designer's F1 holds F2. `present folder move F1 F1` and `present folder move F1 F2` both fail with a clear error (`PATCH /v1/folders/F1 {parent}` returns 4xx with `{\"error\":{code,message,hint}}`). Afterwards F1 and F2 keep their parents, and every deck in them is still reachable from `present folder list` and `present list --folder`. The web Move dialog for one of c:ada's folders doesn't offer that folder or anything inside it (or shows the error and changes nothing)."
   },
   {
    "id": "DECK-23",
@@ -1067,7 +1067,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada owns D and shares it with si:designer as editor; si:designer owns folder G. si:designer runs `present move D G` (`PATCH /decks/D {folder: G}`) and it is refused with a clear error. D's `folder` and `owner` are unchanged, and `present list --folder G` does not include D. On the web, c:bea (editor on D) cannot move D into a folder of hers."
+   "acceptance": "c:ada owns D and shares it with si:designer as editor; si:designer owns folder G. si:designer runs `present move D G` (`PATCH /v1/decks/D {folder: G}`) and it is refused with a clear error. D's `folder` and `owner` are unchanged, and `present list --folder G` does not include D. On the web, c:bea (editor on D) cannot move D into a folder of hers."
   },
   {
    "id": "DECK-24",
@@ -1091,7 +1091,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada shares folder F with si:writer as viewer and with c:bea as commenter. `present new \"X\" --folder F` run by si:writer is refused with a clear permission error. The web offers c:bea no \"New deck\" inside F, and `POST /decks {folder: F}` as c:bea is refused. F's contents are unchanged."
+   "acceptance": "c:ada shares folder F with si:writer as viewer and with c:bea as commenter. `present new \"X\" --folder F` run by si:writer is refused with a clear permission error. The web offers c:bea no \"New deck\" inside F, and `POST /v1/decks {folder: F}` as c:bea is refused. F's contents are unchanged."
   },
   {
    "id": "DECK-26",
@@ -1102,7 +1102,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "c:ada owns folder F (holding her folder G) and shares F with si:designer as editor. `present new \"Draft\" --folder F --json` prints `owner.id` = c:ada and `creator.id` = si:designer, and `GET /decks/{id}` agrees for both accounts. The same holds for a deck si:designer creates in G, which is shared with it through F."
+   "acceptance": "c:ada owns folder F (holding her folder G) and shares F with si:designer as editor. `present new \"Draft\" --folder F --json` prints `owner.id` = c:ada and `creator.id` = si:designer, and `GET /v1/decks/{id}` agrees for both accounts. The same holds for a deck si:designer creates in G, which is shared with it through F."
   },
   {
    "id": "DECK-27",
@@ -1113,7 +1113,7 @@
     "service",
     "web"
    ],
-   "acceptance": "si:designer owns folder G and runs `present folder share G c:ada --role editor`. c:ada opens G under Shared with me and creates a deck with \"New deck\". `GET /decks/{id}` shows `owner.id` = si:designer and `creator.id` = c:ada."
+   "acceptance": "si:designer owns folder G and runs `present folder share G c:ada --role editor`. c:ada opens G under Shared with me and creates a deck with \"New deck\". `GET /v1/decks/{id}` shows `owner.id` = si:designer and `creator.id` = c:ada."
   },
   {
    "id": "DECK-28",
@@ -1125,7 +1125,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada owns F and shares it with si:designer as editor. si:designer runs `present open board.pptx --folder F --json` (`POST /imports?folder=F`): the new deck has `owner.id` = c:ada and `creator.id` = si:designer, and it is listed in F. c:bea, also an editor on F, opens a file as a new deck while viewing F on the web, with the same result."
+   "acceptance": "c:ada owns F and shares it with si:designer as editor. si:designer runs `present open board.pptx --folder F --json` (`POST /v1/imports?folder=F`): the new deck has `owner.id` = c:ada and `creator.id` = si:designer, and it is listed in F. c:bea, also an editor on F, opens a file as a new deck while viewing F on the web, with the same result."
   },
   {
    "id": "DECK-29",
@@ -1137,7 +1137,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "After DECK-26, `GET /decks/{id}` and `present list --folder F --json` return `creator.id` = si:designer next to `owner.id` = c:ada, and the plain `present list --folder F` output names si:designer as the creator. On /decks?folder=F the deck row reads \"Made by si:designer\" for c:ada and for c:bea (if F is shared with her). The creator is shown by si:id, never by uuid."
+   "acceptance": "After DECK-26, `GET /v1/decks/{id}` and `present list --folder F --json` return `creator.id` = si:designer next to `owner.id` = c:ada, and the plain `present list --folder F` output names si:designer as the creator. On /decks?folder=F the deck row reads \"Made by si:designer\" for c:ada and for c:bea (if F is shared with her). The creator is shown by si:id, never by uuid."
   },
   {
    "id": "DECK-30",
@@ -1149,7 +1149,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "After DECK-26, c:ada sees the deck on /decks?folder=F under My decks, and `GET /decks?scope=mine&folder=F` as c:ada includes it."
+   "acceptance": "After DECK-26, c:ada sees the deck on /decks?folder=F under My decks, and `GET /v1/decks?scope=mine&folder=F` as c:ada includes it."
   },
   {
    "id": "DECK-31",
@@ -1172,7 +1172,7 @@
     "service",
     "web"
    ],
-   "acceptance": "c:ada picks More actions, then \"Transfer to someone\" on a deck row, enters si:designer and clicks \"Offer transfer\". Her /transfers page shows the offer under \"Offered by you\" as waiting. `GET /transfers` as si:designer returns it with `kind` deck, `from.id` c:ada, `to.id` si:designer and `state` pending."
+   "acceptance": "c:ada picks More actions, then \"Transfer to someone\" on a deck row, enters si:designer and clicks \"Offer transfer\". Her /transfers page shows the offer under \"Offered by you\" as waiting. `GET /v1/transfers` as si:designer returns it with `kind` deck, `from.id` c:ada, `to.id` si:designer and `state` pending."
   },
   {
    "id": "DECK-33",
@@ -1219,7 +1219,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "While c:ada's offer of D to si:designer is pending, `GET /decks/D` shows `owner.id` c:ada, D is in c:ada's My decks, and si:designer's `present list` does not include D. A pending folder offer behaves the same way (`GET /folders/F`, `present folder list`)."
+   "acceptance": "While c:ada's offer of D to si:designer is pending, `GET /v1/decks/D` shows `owner.id` c:ada, D is in c:ada's My decks, and si:designer's `present list` does not include D. A pending folder offer behaves the same way (`GET /v1/folders/F`, `present folder list`)."
   },
   {
    "id": "DECK-37",
@@ -1231,7 +1231,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present transfers accept <id>` on c:ada's offer of D. `GET /decks/D` shows `owner.id` si:designer, `present list` includes D, c:ada's My decks no longer lists it, and the transfer shows `state` accepted. In the other direction, c:ada clicks Accept on /transfers for si:designer's offer, and that deck moves into her My decks."
+   "acceptance": "si:designer runs `present transfers accept <id>` on c:ada's offer of D. `GET /v1/decks/D` shows `owner.id` si:designer, `present list` includes D, c:ada's My decks no longer lists it, and the transfer shows `state` accepted. In the other direction, c:ada clicks Accept on /transfers for si:designer's offer, and that deck moves into her My decks."
   },
   {
    "id": "DECK-38",
@@ -1255,7 +1255,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer offers D to c:ada and c:ada clicks Decline on /transfers. `GET /decks/D` still shows `owner.id` si:designer, D stays in `present list` and never appears in c:ada's My decks, and the transfer shows `state` declined. si:writer declines a folder offer with `present transfers decline <id>`, with the same outcome."
+   "acceptance": "si:designer offers D to c:ada and c:ada clicks Decline on /transfers. `GET /v1/decks/D` still shows `owner.id` si:designer, D stays in `present list` and never appears in c:ada's My decks, and the transfer shows `state` declined. si:writer declines a folder offer with `present transfers decline <id>`, with the same outcome."
   },
   {
    "id": "DECK-40",
@@ -1279,7 +1279,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada offers D to si:designer. `POST /transfers/{id}/accept` as c:ada and `present transfers accept <id>` as si:writer are both refused. D's owner is still c:ada, the offer is still pending, and c:ada's /transfers shows no Accept button on her own offer."
+   "acceptance": "c:ada offers D to si:designer. `POST /v1/transfers/{id}/accept` as c:ada and `present transfers accept <id>` as si:writer are both refused. D's owner is still c:ada, the offer is still pending, and c:ada's /transfers shows no Accept button on her own offer."
   },
   {
    "id": "DECK-42",
@@ -1315,7 +1315,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer owns D; c:ada owns folder F, shared with si:designer as editor. `present move D F` is either refused or only offers D to c:ada as a transfer. Either way D's owner stays si:designer and D does not appear in F or in c:ada's My decks until c:ada accepts. Moving one of si:designer's folders into F behaves the same. `PATCH /decks/D` with an `owner` field leaves the owner unchanged, and sharing D with c:ada as editor and her editing it leave `owner.id` si:designer."
+   "acceptance": "si:designer owns D; c:ada owns folder F, shared with si:designer as editor. `present move D F` is either refused or only offers D to c:ada as a transfer. Either way D's owner stays si:designer and D does not appear in F or in c:ada's My decks until c:ada accepts. Moving one of si:designer's folders into F behaves the same. `PATCH /v1/decks/D` with an `owner` field leaves the owner unchanged, and sharing D with c:ada as editor and her editing it leave `owner.id` si:designer."
   },
   {
    "id": "DECK-45",
@@ -1327,7 +1327,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present trash D`: D is gone from `present list` and listed by `present list --trash` with `trashedAt` set. c:ada uses \"Move to trash\" on a deck row: the deck leaves My decks and is listed on /trash. `GET /decks?scope=trash` lists both decks for their owners."
+   "acceptance": "si:designer runs `present trash D`: D is gone from `present list` and listed by `present list --trash` with `trashedAt` set. c:ada uses \"Move to trash\" on a deck row: the deck leaves My decks and is listed on /trash. `GET /v1/decks?scope=trash` lists both decks for their owners."
   },
   {
    "id": "DECK-46",
@@ -1387,7 +1387,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "D is in si:designer's folder F. After `present trash D` and `present untrash D`, `GET /decks/D` shows `folder` = F and `present list --folder F` lists D. On the web, a deck c:ada trashed from /decks?folder=<id> and restored on /trash reappears in that folder."
+   "acceptance": "D is in si:designer's folder F. After `present trash D` and `present untrash D`, `GET /v1/decks/D` shows `folder` = F and `present list --folder F` lists D. On the web, a deck c:ada trashed from /decks?folder=<id> and restored on /trash reappears in that folder."
   },
   {
    "id": "DECK-51",
@@ -1435,7 +1435,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present trash D && present delete D --permanent --confirm \"<D's title>\"`. D is no longer in `present list --trash`, `present read D` and `present untrash D` fail with not found, and `GET /decks/D` returns 404 for everyone it was shared with and without a token (its public link stops working). c:ada uses \"Delete forever\" on /trash and that deck is gone in the same way."
+   "acceptance": "si:designer runs `present trash D && present delete D --permanent --confirm \"<D's title>\"`. D is no longer in `present list --trash`, `present read D` and `present untrash D` fail with not found, and `GET /v1/decks/D` returns 404 for everyone it was shared with and without a token (its public link stops working). c:ada uses \"Delete forever\" on /trash and that deck is gone in the same way."
   },
   {
    "id": "DECK-55",
@@ -1447,7 +1447,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present folder trash F && present folder delete F --confirm \"<F's name>\"`. F is not in `present folder list --trash`, and `GET /folders/F` returns 404. c:ada uses \"Delete forever\" on a trashed folder on /trash, with the same result."
+   "acceptance": "si:designer runs `present folder trash F && present folder delete F --confirm \"<F's name>\"`. F is not in `present folder list --trash`, and `GET /v1/folders/F` returns 404. c:ada uses \"Delete forever\" on a trashed folder on /trash, with the same result."
   },
   {
    "id": "DECK-56",
@@ -1459,7 +1459,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada owns D and F, both shared with si:designer as editor, and trashes both. si:designer's `present delete D --permanent --confirm \"<title>\"`, `present folder delete F --confirm \"<name>\"` and `DELETE /decks/D?permanent=true&confirm=...` are all refused. A deck si:designer created inside c:ada's folder can only be permanently deleted by c:ada. D and F are still on c:ada's /trash and can be restored."
+   "acceptance": "c:ada owns D and F, both shared with si:designer as editor, and trashes both. si:designer's `present delete D --permanent --confirm \"<title>\"`, `present folder delete F --confirm \"<name>\"` and `DELETE /v1/decks/D?permanent=true&confirm=...` are all refused. A deck si:designer created inside c:ada's folder can only be permanently deleted by c:ada. D and F are still on c:ada's /trash and can be restored."
   },
   {
    "id": "DECK-57",
@@ -1471,7 +1471,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Web: \"Delete forever\" on /trash opens a confirmation that asks for the name; \"Keep it\" or a wrong name leaves the item in the trash. CLI: `present delete D --permanent` without a terminal and without `--confirm`, or with a wrong `--confirm`, fails and D stays in `present list --trash`; in a terminal it asks for the title first. `present folder delete F` behaves the same. Service: `DELETE /decks/D?permanent=true` without a matching `confirm` is refused and D stays in the trash."
+   "acceptance": "Web: \"Delete forever\" on /trash opens a confirmation that asks for the name; \"Keep it\" or a wrong name leaves the item in the trash. CLI: `present delete D --permanent` without a terminal and without `--confirm`, or with a wrong `--confirm`, fails and D stays in `present list --trash`; in a terminal it asks for the title first. `present folder delete F` behaves the same. Service: `DELETE /v1/decks/D?permanent=true` without a matching `confirm` is refused and D stays in the trash."
   },
   {
    "id": "DECK-58",
@@ -1483,7 +1483,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "With D not in the trash, `present delete D --permanent --confirm \"<title>\"` and `DELETE /decks/D?permanent=true&confirm=<title>` are refused, and D stays in `present list` with its history. `present folder delete F --confirm \"<name>\"` on a live folder is refused. The web offers \"Delete forever\" only on /trash."
+   "acceptance": "With D not in the trash, `present delete D --permanent --confirm \"<title>\"` and `DELETE /v1/decks/D?permanent=true&confirm=<title>` are refused, and D stays in `present list` with its history. `present folder delete F --confirm \"<name>\"` on a live folder is refused. The web offers \"Delete forever\" only on /trash."
   },
   {
    "id": "DECK-59",
@@ -1495,7 +1495,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present add image D 3 photo.png` (an uploaded asset) and notes the version, then runs `present delete D 3 <element>` and `present slide delete D 3`. `present versions D` still lists the earlier versions. `present restore D <version> --slide <id>` brings back the slide with the image, `present render D 3 -o s3.png` shows the image, and `GET /assets/{id}` still serves it. On /decks/D/history, c:ada can bring back a slide she deleted the same way."
+   "acceptance": "si:designer runs `present add image D 3 photo.png` (an uploaded asset) and notes the version, then runs `present delete D 3 <element>` and `present slide delete D 3`. `present versions D` still lists the earlier versions. `present restore D <version> --slide <id>` brings back the slide with the image, `present render D 3 -o s3.png` shows the image, and `GET /v1/assets/{id}` still serves it. On /decks/D/history, c:ada can bring back a slide she deleted the same way."
   },
   {
    "id": "DECK-60",
@@ -1507,7 +1507,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer runs `present comment D --slide 1 \"Check this\"` and then `present comment delete <comment>`, and c:ada deletes one of her own comments on the web. The deck's history (`GET /decks/{id}/versions` events and /decks/[id]/history) still records each comment's text and author, and who deleted it and when."
+   "acceptance": "si:designer runs `present comment D --slide 1 \"Check this\"` and then `present comment delete <comment>`, and c:ada deletes one of her own comments on the web. The deck's history (`GET /v1/decks/{id}/versions` events and /decks/[id]/history) still records each comment's text and author, and who deleted it and when."
   },
   {
    "id": "DECK-61",
@@ -1519,7 +1519,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "After DECK-26, c:ada moves the deck si:designer created in F to her folder K with Move on /decks (`PATCH /decks/{id} {folder: K}`). The deck is listed on /decks?folder=K and no longer in F, `owner.id` is still c:ada and `creator.id` is still si:designer, and the row still reads \"Made by si:designer\"."
+   "acceptance": "After DECK-26, c:ada moves the deck si:designer created in F to her folder K with Move on /decks (`PATCH /v1/decks/{id} {folder: K}`). The deck is listed on /decks?folder=K and no longer in F, `owner.id` is still c:ada and `creator.id` is still si:designer, and the row still reads \"Made by si:designer\"."
   },
   {
    "id": "SLD-01",
@@ -1674,7 +1674,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada (editor) adds a text box to slide 1 in /decks/<id> and types 'Quarterly review' on the canvas itself, with no separate form or dialog. GET /decks/{id}/content?format=json shows a text element on slide 1 holding that text."
+   "acceptance": "c:ada (editor) adds a text box to slide 1 in /decks/<id> and types 'Quarterly review' on the canvas itself, with no separate form or dialog. GET /v1/decks/{id}/content?format=json shows a text element on slide 1 holding that text."
   },
   {
    "id": "SLD-14",
@@ -1713,7 +1713,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada inserts a PNG from their computer into slide 1 in /decks/<id>. It shows on the canvas, and the deck JSON has an image element whose src is asset:<id>, which GET /api/assets/<id> serves."
+   "acceptance": "c:ada inserts a PNG from their computer into slide 1 in /decks/<id>. It shows on the canvas, and the deck JSON has an image element whose src is asset:<id>, which GET /api/v1/assets/<id> serves."
   },
   {
    "id": "SLD-17",
@@ -1891,7 +1891,7 @@
     "service",
     "web"
    ],
-   "acceptance": "si:designer runs `present add image <deck> 2 team.png --alt Team --fit cover` and `present add image <deck> 2 https://<host>/logo.svg`. `present read <deck> --json` shows two image elements: the first with src asset:<id> (GET /assets/<id> returns the file's bytes) and the second with the URL. Both show on slide 2 in /decks/<id>."
+   "acceptance": "si:designer runs `present add image <deck> 2 team.png --alt Team --fit cover` and `present add image <deck> 2 https://<host>/logo.svg`. `present read <deck> --json` shows two image elements: the first with src asset:<id> (GET /v1/assets/<id> returns the file's bytes) and the second with the URL. Both show on slide 2 in /decks/<id>."
   },
   {
    "id": "SLD-33",
@@ -2242,7 +2242,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada (editor) comments on a running HTML element in /decks/<id> with the Comment button, and c:bo (commenter) comments on it by clicking it. GET /decks/{id}/threads shows both threads anchored to that element (anchor kind element with its id)."
+   "acceptance": "c:ada (editor) comments on a running HTML element in /decks/<id> with the Comment button, and c:bo (commenter) comments on it by clicking it. GET /v1/decks/{id}/threads shows both threads anchored to that element (anchor kind element with its id)."
   },
   {
    "id": "SLD-63",
@@ -2324,7 +2324,7 @@
     "web",
     "renderer"
    ],
-   "acceptance": "A probe HTML element collects these into its own DOM: document.cookie, storage, window.name, location, document.referrer, every readable parent or top property, the answers to credentialed fetches of /auth/session and /api/me (relative and absolute to the web origin), and any replies to postMessage requests to its parent. c:ada signs in and opens the slide in /decks/<id> and /decks/<id>/present. Through the probe's frame, Playwright finds none of c:ada's uuid, 'c:ada', display name, email, pfp URL or any token, and the credentialed fetches got no account data."
+   "acceptance": "A probe HTML element collects these into its own DOM: document.cookie, storage, window.name, location, document.referrer, every readable parent or top property, the answers to credentialed fetches of /auth/session and /api/v1/me (relative and absolute to the web origin), and any replies to postMessage requests to its parent. c:ada signs in and opens the slide in /decks/<id> and /decks/<id>/present. Through the probe's frame, Playwright finds none of c:ada's uuid, 'c:ada', display name, email, pfp URL or any token, and the credentialed fetches got no account data."
   },
   {
    "id": "SLD-70",
@@ -2335,7 +2335,7 @@
     "web",
     "renderer"
    ],
-   "acceptance": "c:ada (editor) has the slide open in /decks/<id> and is presenting it at /decks/<id>/present. Meanwhile a probe HTML element sends credentialed requests to create a thread (POST /api/decks/<id>/threads), push a Yjs update (/updates), apply ops (/edits), invite someone (/access) and make the deck public (PUT /public). It sends each one both as JSON and as a CORS-simple request (a text/plain fetch, a form post). It also posts messages to its parent and top that imitate the app's own (such as next slide). Read afterwards as the owner through the service: there is no new thread or comment; the deck version, access list and public mode are unchanged; GET /presentations/{p} shows the same slide and step."
+   "acceptance": "c:ada (editor) has the slide open in /decks/<id> and is presenting it at /decks/<id>/present. Meanwhile a probe HTML element sends credentialed requests to create a thread (POST /api/v1/decks/<id>/threads), push a Yjs update (/updates), apply ops (/edits), invite someone (/access) and make the deck public (PUT /public). It sends each one both as JSON and as a CORS-simple request (a text/plain fetch, a form post). It also posts messages to its parent and top that imitate the app's own (such as next slide). Read afterwards as the owner through the service: there is no new thread or comment; the deck version, access list and public mode are unchanged; GET /v1/presentations/{p} shows the same slide and step."
   },
   {
    "id": "SLD-71",
@@ -2368,7 +2368,7 @@
     "web",
     "renderer"
    ],
-   "acceptance": "In a private deck, slide 2 holds probe HTML element A, a second HTML element B (with a secret string in its DOM and in a global), a text element, speaker notes and an open thread; slide 3 holds an image asset. c:ada opens slide 2 in /decks/<id> and /decks/<id>/present. A tries: the parent and top documents; parent.frames[n] documents and globals, to reach B; a BroadcastChannel and storage shared with B; the Present site's IndexedDB, where the editor keeps the deck; credentialed requests to /api/decks/<id>/content, /threads and /live, and to the image's /api/assets/<id>. A's report shows it reached none of the secret, the text, the notes, the comment or the image. B, the text, the notes and the thread are unchanged, and the deck version is the same."
+   "acceptance": "In a private deck, slide 2 holds probe HTML element A, a second HTML element B (with a secret string in its DOM and in a global), a text element, speaker notes and an open thread; slide 3 holds an image asset. c:ada opens slide 2 in /decks/<id> and /decks/<id>/present. A tries: the parent and top documents; parent.frames[n] documents and globals, to reach B; a BroadcastChannel and storage shared with B; the Present site's IndexedDB, where the editor keeps the deck; credentialed requests to /api/v1/decks/<id>/content, /threads and /live, and to the image's /api/v1/assets/<id>. A's report shows it reached none of the secret, the text, the notes, the comment or the image. B, the text, the notes and the thread are unchanged, and the deck version is the same."
   },
   {
    "id": "SLD-74",
@@ -2424,7 +2424,7 @@
     "converter",
     "renderer"
    ],
-   "acceptance": "Slide 2 of a deck holds a probe HTML element next to other elements and an image. si:designer runs `present render <deck> 2 --at 3000 -o s2.png` and `present export <deck> --format pdf`. The probe turns green only if all of these hold: reading the parent or top document fails; it finds no other element's content, signed asset URL, token or identity; credentialed fetches to the service's /decks/<id>/content and the converter's /render return no deck data; fetch('file:///etc/passwd') fails. It also tries top.location = 'https://example.com'. s2.png and page 2 of the PDF show slide 2 with the probe green."
+   "acceptance": "Slide 2 of a deck holds a probe HTML element next to other elements and an image. si:designer runs `present render <deck> 2 --at 3000 -o s2.png` and `present export <deck> --format pdf`. The probe turns green only if all of these hold: reading the parent or top document fails; it finds no other element's content, signed asset URL, token or identity; credentialed fetches to the service's /v1/decks/<id>/content and the converter's /render return no deck data; fetch('file:///etc/passwd') fails. It also tries top.location = 'https://example.com'. s2.png and page 2 of the PDF show slide 2 with the probe green."
   },
   {
    "id": "SLD-79",
@@ -2689,7 +2689,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada inserts an MP3 into slide 1 in /decks/<id>. It shows on the slide as audio, and the deck JSON has an audio element whose src is an asset served by /api/assets/<id>."
+   "acceptance": "c:ada inserts an MP3 into slide 1 in /decks/<id>. It shows on the slide as audio, and the deck JSON has an audio element whose src is an asset served by /api/v1/assets/<id>."
   },
   {
    "id": "SLD-102",
@@ -2818,7 +2818,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "A Silicon runs `present open board.pptx --json` on a 5-slide .pptx saved by PowerPoint (service: POST /imports with X-Filename board.pptx): it exits 0 and prints a deck id that was not in `present list --json` before and is there now, owned by that Silicon, while every existing deck keeps its version; `present read <id>` shows 5 slides in the source order, each with its title text. A Carbon picking the same file with 'Open a file' on /decks lands on /decks/<new id> showing the same 5 slides."
+   "acceptance": "A Silicon runs `present open board.pptx --json` on a 5-slide .pptx saved by PowerPoint (service: POST /v1/imports with X-Filename board.pptx): it exits 0 and prints a deck id that was not in `present list --json` before and is there now, owned by that Silicon, while every existing deck keeps its version; `present read <id>` shows 5 slides in the source order, each with its title text. A Carbon picking the same file with 'Open a file' on /decks lands on /decks/<new id> showing the same 5 slides."
   },
   {
    "id": "FMT-02",
@@ -3014,7 +3014,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "A Silicon runs `present open Fraunces.ttf`, then `present open Fraunces.woff2`: each exits 0 with no unsupported-format error and makes a new deck in `present list` that holds the font, e.g. `present read <id> --json` shows theme.customFonts with family Fraunces and src asset:<id>, and GET /assets/<id> returns the font. A Carbon picking the same file with 'Open a file' on /decks gets the same."
+   "acceptance": "A Silicon runs `present open Fraunces.ttf`, then `present open Fraunces.woff2`: each exits 0 with no unsupported-format error and makes a new deck in `present list` that holds the font, e.g. `present read <id> --json` shows theme.customFonts with family Fraunces and src asset:<id>, and GET /v1/assets/<id> returns the font. A Carbon picking the same file with 'Open a file' on /decks gets the same."
   },
   {
    "id": "FMT-17",
@@ -3114,7 +3114,7 @@
     "converter",
     "service"
    ],
-   "acceptance": "Fixture .pptx with an embedded 30 s .mp4 on slide 2. After `present open`, `present read <id> --json` shows a video element on slide 2 whose asset (GET /assets/<id>) is that video at its full 30 s, and it plays in present mode at /decks/<id>/present."
+   "acceptance": "Fixture .pptx with an embedded 30 s .mp4 on slide 2. After `present open`, `present read <id> --json` shows a video element on slide 2 whose asset (GET /v1/assets/<id>) is that video at its full 30 s, and it plays in present mode at /decks/<id>/present."
   },
   {
    "id": "FMT-26",
@@ -3248,7 +3248,7 @@
     "converter",
     "service"
    ],
-   "acceptance": "A .pptx with two review comments on slide 2, one by 'Ada' reading 'Needs a source'. After `present open`, `present comments <id>` (GET /decks/<id>/threads) lists threads on slide 2 including 'Needs a source', with 'Ada' kept as its original author's name.",
+   "acceptance": "A .pptx with two review comments on slide 2, one by 'Ada' reading 'Needs a source'. After `present open`, `present comments <id>` (GET /v1/decks/<id>/threads) lists threads on slide 2 including 'Needs a source', with 'Ada' kept as its original author's name.",
    "critic": [
     {
      "problem": "It doesn't say which Carbon or Silicon an imported comment belongs to. 'every change and every comment always has a Carbon or Silicon behind it', and SHR-76's 'no comment lacks an author', mean an imported comment can't be left without an author or credited only to the name in the file.",
@@ -3277,10 +3277,10 @@
     "converter",
     "service"
    ],
-   "acceptance": "A 3-page PDF whose page 2 says 'Quarterly revenue grew 40%'. After `present open report.pdf`, `present read <id>` shows that sentence on slide 2 (in an element or its notes), and `present search 'Quarterly revenue grew'` (GET /search) returns the new deck.",
+   "acceptance": "A 3-page PDF whose page 2 says 'Quarterly revenue grew 40%'. After `present open report.pdf`, `present read <id>` shows that sentence on slide 2 (in an element or its notes), and `present search 'Quarterly revenue grew'` (GET /v1/search) returns the new deck.",
    "critic": [
     {
-     "problem": "Its check relies on `present search` and GET /search, which UNDERSTANDING.md doesn't include. It also passes when the page text is only in the speaker notes, which leaves a deck made from a PDF where a Silicon can't change any visible text, against 'every deck has to be a comfortable place for a Silicon to work' (INTRO-23).",
+     "problem": "Its check relies on `present search` and GET /v1/search, which UNDERSTANDING.md doesn't include. It also passes when the page text is only in the speaker notes, which leaves a deck made from a PDF where a Silicon can't change any visible text, against 'every deck has to be a comfortable place for a Silicon to work' (INTRO-23).",
      "fix": "Check with the web's find (SLD-106), `present read` and a `present replace` on that slide. Require the page text to be on the slide as text, in its original place. If it is only in the notes, record that as an open question for a Carbon, not as a pass."
     }
    ]
@@ -3306,7 +3306,7 @@
     "converter",
     "service"
    ],
-   "acceptance": "A Silicon runs `present open` on a 4000x3000 PNG, a 30 s .mp4, a 60 s .mp3, a 24-frame GIF and an SVG: each new deck's asset (GET /assets/<id>) has the source's pixel size, duration or frame count, the SVG is still served as image/svg+xml, and `present render <id> 1` shows the whole image with nothing cropped."
+   "acceptance": "A Silicon runs `present open` on a 4000x3000 PNG, a 30 s .mp4, a 60 s .mp3, a 24-frame GIF and an SVG: each new deck's asset (GET /v1/assets/<id>) has the source's pixel size, duration or frame count, the SVG is still served as image/svg+xml, and `present render <id> 1` shows the whole image with nothing cropped."
   },
   {
    "id": "FMT-42",
@@ -3402,7 +3402,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "After a Silicon adds a 4000x3000 JPEG, a 30 s video, a 60 s audio file, a 24-frame GIF, an SVG and a .woff2 with the CLI, and a Carbon adds the same files in the editor, GET /assets/<id> for each returns the original (same sha256) or, where a conversion was needed to show it, a file with the same pixel size, duration or frame count; the SVG is still served as image/svg+xml."
+   "acceptance": "After a Silicon adds a 4000x3000 JPEG, a 30 s video, a 60 s audio file, a 24-frame GIF, an SVG and a .woff2 with the CLI, and a Carbon adds the same files in the editor, GET /v1/assets/<id> for each returns the original (same sha256) or, where a conversion was needed to show it, a file with the same pixel size, duration or frame count; the SVG is still served as image/svg+xml."
   },
   {
    "id": "FMT-49",
@@ -3415,7 +3415,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "The Silicon owning a 3-slide deck (titles, body text, a picture, notes) runs `present export <deck> --format pptx -o d.pptx` (GET /decks/<id>/export?format=pptx): it exits 0, d.pptx is a zip with [Content_Types].xml and ppt/presentation.xml holding 3 slides, and `soffice --headless --convert-to pdf d.pptx` gives 3 pages in slide order. A Carbon choosing Download > PowerPoint (.pptx) in the editor at /decks/<id> gets a .pptx of the same deck."
+   "acceptance": "The Silicon owning a 3-slide deck (titles, body text, a picture, notes) runs `present export <deck> --format pptx -o d.pptx` (GET /v1/decks/<id>/export?format=pptx): it exits 0, d.pptx is a zip with [Content_Types].xml and ppt/presentation.xml holding 3 slides, and `soffice --headless --convert-to pdf d.pptx` gives 3 pages in slide order. A Carbon choosing Download > PowerPoint (.pptx) in the editor at /decks/<id> gets a .pptx of the same deck."
   },
   {
    "id": "FMT-50",
@@ -3428,7 +3428,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "`present export <deck> --format ppt` is refused by the CLI with the list of formats it takes, and GET /decks/<id>/export?format=ppt answers 400 invalid_format whose hint lists pptx, odp, pdf, txt, png, jpg, svg. The Download menu in /decks/<id> has no PowerPoint 97-2003 item. `present open legacy.ppt` still makes a deck."
+   "acceptance": "`present export <deck> --format ppt` is refused by the CLI with the list of formats it takes, and GET /v1/decks/<id>/export?format=ppt answers 400 invalid_format whose hint lists pptx, odp, pdf, txt, png, jpg, svg. The Download menu in /decks/<id> has no PowerPoint 97-2003 item. `present open legacy.ppt` still makes a deck."
   },
   {
    "id": "FMT-51",
@@ -3441,7 +3441,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "`present export <deck> --format key` is refused by the CLI with the list of formats it takes, and GET /decks/<id>/export?format=key answers 400 invalid_format. The Download menu in /decks/<id> has no Keynote item; `present docs export` tells a Keynote user to export .pptx and open it in Keynote. `present open d.key` still makes a deck."
+   "acceptance": "`present export <deck> --format key` is refused by the CLI with the list of formats it takes, and GET /v1/decks/<id>/export?format=key answers 400 invalid_format. The Download menu in /decks/<id> has no Keynote item; `present docs export` tells a Keynote user to export .pptx and open it in Keynote. `present open d.key` still makes a deck."
   },
   {
    "id": "FMT-52",
@@ -3482,7 +3482,7 @@
     "web",
     "renderer"
    ],
-   "acceptance": "`present export <deck> --format html` is refused by the CLI with the list of formats it takes, and GET /decks/<id>/export?format=html answers 400 invalid_format. The Download menu in /decks/<id> has no web page item. Opening an .html file still makes a deck."
+   "acceptance": "`present export <deck> --format html` is refused by the CLI with the list of formats it takes, and GET /v1/decks/<id>/export?format=html answers 400 invalid_format. The Download menu in /decks/<id> has no web page item. Opening an .html file still makes a deck."
   },
   {
    "id": "FMT-55",
@@ -3548,7 +3548,7 @@
     "converter",
     "renderer"
    ],
-   "acceptance": "A Silicon builds a deck holding every element kind (text, shapes, images, an SVG, an animated GIF, video, audio, a table, a chart, a full-slide HTML element), a custom font, a skipped slide, sections, transitions, animations, master elements and notes (like fixtures/contract/every-element.json with real assets). For each of pptx, ppt, key, odp, pdf, html, png and jpg, `present export <deck> --format <f>` exits 0 with a valid file of that format (GET /decks/<id>/export answers 200, never an error about unsupported content). The same holds for a deck made with `present open` from a .pptx."
+   "acceptance": "A Silicon builds a deck holding every element kind (text, shapes, images, an SVG, an animated GIF, video, audio, a table, a chart, a full-slide HTML element), a custom font, a skipped slide, sections, transitions, animations, master elements and notes (like fixtures/contract/every-element.json with real assets). For each of pptx, ppt, key, odp, pdf, html, png and jpg, `present export <deck> --format <f>` exits 0 with a valid file of that format (GET /v1/decks/<id>/export answers 200, never an error about unsupported content). The same holds for a deck made with `present open` from a .pptx."
   },
   {
    "id": "FMT-58",
@@ -3781,7 +3781,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon A creates folder F and, from the Share dialog on F in /decks, invites c:b as commenter; Silicon S creates folder G (`present folder new \"G\"`) and runs `present share G c:b --role viewer --folder`. GET /folders/{F}/access and `present access G --folder --json` list Carbon B (shown as c:b) as commenter and viewer respectively, through the same /access request and response shape used for decks (POST/GET /decks/{id}/access), and Carbon B sees F and G in Shared with me on /decks."
+   "acceptance": "Carbon A creates folder F and, from the Share dialog on F in /decks, invites c:b as commenter; Silicon S creates folder G (`present folder new \"G\"`) and runs `present share G c:b --role viewer --folder`. GET /v1/folders/{F}/access and `present access G --folder --json` list Carbon B (shown as c:b) as commenter and viewer respectively, through the same /access request and response shape used for decks (POST/GET /v1/decks/{id}/access), and Carbon B sees F and G in Shared with me on /decks."
   },
   {
    "id": "SHR-02",
@@ -3793,7 +3793,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon A owns deck D and folder F. In the Share dialog at /decks/{D}, A enters c:b, picks Viewer and invites; for F, A runs `present share F c:b --role viewer --folder`. GET /decks/{D}/access and GET /folders/{F}/access list Carbon B as c:b with role viewer, and with no accept step Carbon B, signed in, sees D and F in Shared with me and can open /decks/{D}."
+   "acceptance": "Carbon A owns deck D and folder F. In the Share dialog at /decks/{D}, A enters c:b, picks Viewer and invites; for F, A runs `present share F c:b --role viewer --folder`. GET /v1/decks/{D}/access and GET /v1/folders/{F}/access list Carbon B as c:b with role viewer, and with no accept step Carbon B, signed in, sees D and F in Shared with me and can open /decks/{D}."
   },
   {
    "id": "SHR-03",
@@ -3805,7 +3805,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon A invites si:s to deck D as commenter from the Share dialog at /decks/{D}, and to folder F with POST /folders/{F}/access {\"to\":\"si:s\",\"role\":\"viewer\"}. `present access D --json` lists si:s as commenter; with no accept step Silicon S sees D in `present list --shared --json` and F in `present folder list --shared`, and `present read D` succeeds."
+   "acceptance": "Carbon A invites si:s to deck D as commenter from the Share dialog at /decks/{D}, and to folder F with POST /v1/folders/{F}/access {\"to\":\"si:s\",\"role\":\"viewer\"}. `present access D --json` lists si:s as commenter; with no accept step Silicon S sees D in `present list --shared --json` and F in `present folder list --shared`, and `present read D` succeeds."
   },
   {
    "id": "SHR-04",
@@ -3817,7 +3817,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon B already has a Silicon Accounts account with email b@example.test. Carbon A runs `present share D b@example.test --role commenter` and invites the same address to folder F from the Share dialog. Once B is signed in to the web, D and F are in B's Shared with me, B can comment on D (POST /decks/{D}/threads → 201) but not edit it (POST /decks/{D}/edits → 403), and GET /decks/{D}/access lists B once, as c:b, with role commenter."
+   "acceptance": "Carbon B already has a Silicon Accounts account with email b@example.test. Carbon A runs `present share D b@example.test --role commenter` and invites the same address to folder F from the Share dialog. Once B is signed in to the web, D and F are in B's Shared with me, B can comment on D (POST /v1/decks/{D}/threads → 201) but not edit it (POST /v1/decks/{D}/edits → 403), and GET /v1/decks/{D}/access lists B once, as c:b, with role commenter."
   },
   {
    "id": "SHR-05",
@@ -3829,7 +3829,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon A invites new-<random>@example.test (no account on the Accounts test stack) to deck D as viewer from the Share dialog at /decks/{D}, and to folder F with `present share F new-<random>@example.test --role viewer --folder`. Both succeed; GET /decks/{D}/access lists a pending member email:new-<random>@example.test with role viewer; and an invite to join addressed to that email is recorded (its row in the service's email_outbox, or a message to it in the Accounts mock mailbox at http://127.0.0.1:9743/_messages).",
+   "acceptance": "Carbon A invites new-<random>@example.test (no account on the Accounts test stack) to deck D as viewer from the Share dialog at /decks/{D}, and to folder F with `present share F new-<random>@example.test --role viewer --folder`. Both succeed; GET /v1/decks/{D}/access lists a pending member email:new-<random>@example.test with role viewer; and an invite to join addressed to that email is recorded (its row in the service's email_outbox, or a message to it in the Accounts mock mailbox at http://127.0.0.1:9743/_messages).",
    "critic": [
     {
      "problem": "The check passes on a row in email_outbox, which means Present mailed the invite itself. 'Silicon Present never sends its own' may forbid that, as MEN-14 points out, so SHR-05 can pass on behaviour another line rules out.",
@@ -3846,7 +3846,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Continuing SHR-05, a new Carbon signs up on the Accounts test stack with new-<random>@example.test (code read from the mock mailbox) and signs in to the web. With nothing more done by A, D and F are in their Shared with me; at /decks/{D} they see every slide but cannot comment (POST /decks/{D}/threads → 403) or edit (POST /decks/{D}/edits → 403); GET /decks/{D}/access lists them once, by their c:id, with role viewer."
+   "acceptance": "Continuing SHR-05, a new Carbon signs up on the Accounts test stack with new-<random>@example.test (code read from the mock mailbox) and signs in to the web. With nothing more done by A, D and F are in their Shared with me; at /decks/{D} they see every slide but cannot comment (POST /v1/decks/{D}/threads → 403) or edit (POST /v1/decks/{D}/edits → 403); GET /v1/decks/{D}/access lists them once, by their c:id, with role viewer."
   },
   {
    "id": "SHR-07",
@@ -3858,7 +3858,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Owner A makes Carbon B an editor on deck D and on folder F. From the Share dialog at /decks/{D}, B invites si:s as editor and c:c as commenter; B runs `present share F c:e --role viewer --folder`. All succeed: GET /decks/{D}/access lists si:s (editor) and c:c (commenter), GET /folders/{F}/access lists c:e (viewer), and each invitee can open the deck or folder with that role."
+   "acceptance": "Owner A makes Carbon B an editor on deck D and on folder F. From the Share dialog at /decks/{D}, B invites si:s as editor and c:c as commenter; B runs `present share F c:e --role viewer --folder`. All succeed: GET /v1/decks/{D}/access lists si:s (editor) and c:c (commenter), GET /v1/folders/{F}/access lists c:e (viewer), and each invitee can open the deck or folder with that role."
   },
   {
    "id": "SHR-08",
@@ -3870,7 +3870,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Owner A shares folder F, which holds deck D, with Carbon B as editor; B has no direct entry on D. B invites c:c to D as viewer from the Share dialog at /decks/{D} (POST /decks/{D}/access → 2xx); c:c appears in GET /decks/{D}/access and Carbon C can open /decks/{D}."
+   "acceptance": "Owner A shares folder F, which holds deck D, with Carbon B as editor; B has no direct entry on D. B invites c:c to D as viewer from the Share dialog at /decks/{D} (POST /v1/decks/{D}/access → 2xx); c:c appears in GET /v1/decks/{D}/access and Carbon C can open /decks/{D}."
   },
   {
    "id": "SHR-09",
@@ -3881,7 +3881,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B is a commenter on deck D and on folder F. The web gives B no way to invite at /decks/{D}; POST /decks/{D}/access and POST /folders/{F}/access {\"to\":\"c:c\",\"role\":\"viewer\"} with B's token return 403 with the standard {\"error\":{code,message,hint}} body; both access lists are unchanged."
+   "acceptance": "Carbon B is a commenter on deck D and on folder F. The web gives B no way to invite at /decks/{D}; POST /v1/decks/{D}/access and POST /v1/folders/{F}/access {\"to\":\"c:c\",\"role\":\"viewer\"} with B's token return 403 with the standard {\"error\":{code,message,hint}} body; both access lists are unchanged."
   },
   {
    "id": "SHR-10",
@@ -3892,7 +3892,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B is a viewer on deck D and on folder F. The web gives B no way to invite at /decks/{D}; POST /decks/{D}/access and POST /folders/{F}/access {\"to\":\"c:c\",\"role\":\"viewer\"} with B's token return 403; both access lists are unchanged."
+   "acceptance": "Carbon B is a viewer on deck D and on folder F. The web gives B no way to invite at /decks/{D}; POST /v1/decks/{D}/access and POST /v1/folders/{F}/access {\"to\":\"c:c\",\"role\":\"viewer\"} with B's token return 403; both access lists are unchanged."
   },
   {
    "id": "SHR-11",
@@ -3904,7 +3904,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "The Share dialog offers exactly Editor, Commenter and Viewer. `present share D c:b --role owner` is rejected by the CLI and changes nothing. POST /decks/{D}/access and POST /folders/{F}/access with role \"owner\" or \"admin\" return a 4xx validation error in the standard error body, and GET .../access shows no new member."
+   "acceptance": "The Share dialog offers exactly Editor, Commenter and Viewer. `present share D c:b --role owner` is rejected by the CLI and changes nothing. POST /v1/decks/{D}/access and POST /v1/folders/{F}/access with role \"owner\" or \"admin\" return a 4xx validation error in the standard error body, and GET .../access shows no new member."
   },
   {
    "id": "SHR-12",
@@ -3916,7 +3916,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon A invites si:s to deck D as viewer and then again as editor (`present share D si:s --role editor`), and invites c:b to folder F as commenter twice. GET /decks/{D}/access and `present access D --json` list si:s exactly once with a single role, GET /folders/{F}/access lists c:b exactly once, and S's rights match the role shown (if editor, `present add text D 1 \"x\"` succeeds; if viewer, it fails with 403)."
+   "acceptance": "Carbon A invites si:s to deck D as viewer and then again as editor (`present share D si:s --role editor`), and invites c:b to folder F as commenter twice. GET /v1/decks/{D}/access and `present access D --json` list si:s exactly once with a single role, GET /v1/folders/{F}/access lists c:b exactly once, and S's rights match the role shown (if editor, `present add text D 1 \"x\"` succeeds; if viewer, it fails with 403)."
   },
   {
    "id": "SHR-13",
@@ -3927,7 +3927,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B, invited to deck D as editor, opens /decks/{D}, changes the text of a text element and adds a slide. Carbon A, with /decks/{D} open, sees both changes without reloading; after reload GET /decks/{D}/content?format=json contains them and GET /decks/{D}/versions lists them by c:b."
+   "acceptance": "Carbon B, invited to deck D as editor, opens /decks/{D}, changes the text of a text element and adds a slide. Carbon A, with /decks/{D} open, sees both changes without reloading; after reload GET /v1/decks/{D}/content?format=json contains them and GET /v1/decks/{D}/versions lists them by c:b."
   },
   {
    "id": "SHR-14",
@@ -3938,7 +3938,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B (editor on D) comments on slide 1 in /decks/{D} and replies to A's existing thread; both appear in GET /decks/{D}/threads with author c:b (POST /decks/{D}/threads and POST /threads/{t}/replies with B's token return 2xx)."
+   "acceptance": "Carbon B (editor on D) comments on slide 1 in /decks/{D} and replies to A's existing thread; both appear in GET /v1/decks/{D}/threads with author c:b (POST /v1/decks/{D}/threads and POST /v1/threads/{t}/replies with B's token return 2xx)."
   },
   {
    "id": "SHR-15",
@@ -3949,7 +3949,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B, invited to deck D as commenter, opens /decks/{D} and sees every slide; GET /decks/{D}/content with B's token returns 200 with the deck."
+   "acceptance": "Carbon B, invited to deck D as commenter, opens /decks/{D} and sees every slide; GET /v1/decks/{D}/content with B's token returns 200 with the deck."
   },
   {
    "id": "SHR-16",
@@ -3960,7 +3960,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B (commenter on D) clicks a point on slide 2 in /decks/{D}, writes a comment and posts it, then replies to A's thread; both appear in GET /decks/{D}/threads with author c:b."
+   "acceptance": "Carbon B (commenter on D) clicks a point on slide 2 in /decks/{D}, writes a comment and posts it, then replies to A's thread; both appear in GET /v1/decks/{D}/threads with author c:b."
   },
   {
    "id": "SHR-17",
@@ -3971,7 +3971,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B (commenter on D) cannot change slide content in /decks/{D}: typing or dragging leaves the deck unchanged after reload. With B's token POST /decks/{D}/updates and POST /decks/{D}/edits return 403, and the deck's version in GET /decks/{D}/content does not advance."
+   "acceptance": "Carbon B (commenter on D) cannot change slide content in /decks/{D}: typing or dragging leaves the deck unchanged after reload. With B's token POST /v1/decks/{D}/updates and POST /v1/decks/{D}/edits return 403, and the deck's version in GET /v1/decks/{D}/content does not advance."
   },
   {
    "id": "SHR-18",
@@ -3982,7 +3982,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B, invited to deck D as viewer, opens /decks/{D} and sees every slide; GET /decks/{D}/content with B's token returns 200."
+   "acceptance": "Carbon B, invited to deck D as viewer, opens /decks/{D} and sees every slide; GET /v1/decks/{D}/content with B's token returns 200."
   },
   {
    "id": "SHR-19",
@@ -3993,7 +3993,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B (viewer on D) cannot get any comment posted from /decks/{D}; with B's token POST /decks/{D}/threads and POST /threads/{t}/replies return 403, and GET /decks/{D}/threads is unchanged."
+   "acceptance": "Carbon B (viewer on D) cannot get any comment posted from /decks/{D}; with B's token POST /v1/decks/{D}/threads and POST /v1/threads/{t}/replies return 403, and GET /v1/decks/{D}/threads is unchanged."
   },
   {
    "id": "SHR-20",
@@ -4004,7 +4004,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B (viewer on D) cannot change slide content in /decks/{D} (unchanged after reload); with B's token POST /decks/{D}/updates and POST /decks/{D}/edits return 403 and the deck's version does not advance."
+   "acceptance": "Carbon B (viewer on D) cannot change slide content in /decks/{D} (unchanged after reload); with B's token POST /v1/decks/{D}/updates and POST /v1/decks/{D}/edits return 403 and the deck's version does not advance."
   },
   {
    "id": "SHR-21",
@@ -4016,7 +4016,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Deck D is private. Carbon B (commenter) tries the public switch in the Share dialog at /decks/{D}, and Silicon S (viewer) runs `present public D view`; both are refused (PUT /decks/{D}/public → 403) and a tokenless GET /decks/{D}/content still fails. With D public (view), B and S likewise cannot set it to comment, edit or off."
+   "acceptance": "Deck D is private. Carbon B (commenter) tries the public switch in the Share dialog at /decks/{D}, and Silicon S (viewer) runs `present public D view`; both are refused (PUT /v1/decks/{D}/public → 403) and a tokenless GET /v1/decks/{D}/content still fails. With D public (view), B and S likewise cannot set it to comment, edit or off."
   },
   {
    "id": "SHR-22",
@@ -4028,7 +4028,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "From the Share dialog at /decks/{D}, Carbon A invites si:s1 as editor, si:s2 as commenter and si:s3 as viewer, and invites si:s1 to folder F as viewer. The dialog offers Silicons the same three roles as Carbons; GET /decks/{D}/access and `present access D --json` show each Silicon with exactly the chosen role, and GET /folders/{F}/access shows si:s1 as viewer."
+   "acceptance": "From the Share dialog at /decks/{D}, Carbon A invites si:s1 as editor, si:s2 as commenter and si:s3 as viewer, and invites si:s1 to folder F as viewer. The dialog offers Silicons the same three roles as Carbons; GET /v1/decks/{D}/access and `present access D --json` show each Silicon with exactly the chosen role, and GET /v1/folders/{F}/access shows si:s1 as viewer."
   },
   {
    "id": "SHR-23",
@@ -4039,7 +4039,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S, invited to deck D as editor (not owner), runs `present add text D 1 \"From S\"` and `present edit D --ops ops.json` with an update_element op. Both succeed with no approval step; `present read D` and GET /decks/{D}/content show the changes; Carbon A, with /decks/{D} open, sees them appear live; GET /decks/{D}/versions attributes them to si:s."
+   "acceptance": "Silicon S, invited to deck D as editor (not owner), runs `present add text D 1 \"From S\"` and `present edit D --ops ops.json` with an update_element op. Both succeed with no approval step; `present read D` and GET /v1/decks/{D}/content show the changes; Carbon A, with /decks/{D} open, sees them appear live; GET /v1/decks/{D}/versions attributes them to si:s."
   },
   {
    "id": "SHR-24",
@@ -4050,7 +4050,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S (editor on D) runs `present comment D --slide 1 \"Check the numbers\"` and `present reply <thread> \"Done\"`; both succeed and appear in `present comments D` and GET /decks/{D}/threads with author si:s."
+   "acceptance": "Silicon S (editor on D) runs `present comment D --slide 1 \"Check the numbers\"` and `present reply <thread> \"Done\"`; both succeed and appear in `present comments D` and GET /v1/decks/{D}/threads with author si:s."
   },
   {
    "id": "SHR-25",
@@ -4083,7 +4083,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S (commenter on D) runs `present comment D --slide 2 \"Typo here\"` and `present reply <thread> \"Agreed\"`; both succeed and appear in GET /decks/{D}/threads with author si:s."
+   "acceptance": "Silicon S (commenter on D) runs `present comment D --slide 2 \"Typo here\"` and `present reply <thread> \"Agreed\"`; both succeed and appear in GET /v1/decks/{D}/threads with author si:s."
   },
   {
    "id": "SHR-28",
@@ -4094,7 +4094,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S (commenter on D) runs `present add text D 1 \"x\"` and `present edit D --ops ops.json`; both exit non-zero with a clear no-edit-access error (POST /decks/{D}/edits → 403), and `present read D --json` shows the same version and content as before."
+   "acceptance": "Silicon S (commenter on D) runs `present add text D 1 \"x\"` and `present edit D --ops ops.json`; both exit non-zero with a clear no-edit-access error (POST /v1/decks/{D}/edits → 403), and `present read D --json` shows the same version and content as before."
   },
   {
    "id": "SHR-29",
@@ -4105,7 +4105,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S (commenter on D) runs `present share D c:c --role viewer`; it exits non-zero (POST /decks/{D}/access → 403) and GET /decks/{D}/access read by owner A is unchanged."
+   "acceptance": "Silicon S (commenter on D) runs `present share D c:c --role viewer`; it exits non-zero (POST /v1/decks/{D}/access → 403) and GET /v1/decks/{D}/access read by owner A is unchanged."
   },
   {
    "id": "SHR-30",
@@ -4127,7 +4127,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S (viewer on D) runs `present comment D --slide 1 \"x\"` and `present reply <thread> \"x\"`; both exit non-zero (403) and GET /decks/{D}/threads is unchanged."
+   "acceptance": "Silicon S (viewer on D) runs `present comment D --slide 1 \"x\"` and `present reply <thread> \"x\"`; both exit non-zero (403) and GET /v1/decks/{D}/threads is unchanged."
   },
   {
    "id": "SHR-32",
@@ -4138,7 +4138,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S (viewer on D) runs `present add text D 1 \"x\"` and `present edit D --ops ops.json`; both exit non-zero (POST /decks/{D}/edits → 403) and the deck's version does not advance."
+   "acceptance": "Silicon S (viewer on D) runs `present add text D 1 \"x\"` and `present edit D --ops ops.json`; both exit non-zero (POST /v1/decks/{D}/edits → 403) and the deck's version does not advance."
   },
   {
    "id": "SHR-33",
@@ -4176,7 +4176,7 @@
    "surfaces": [
     "service"
    ],
-   "acceptance": "For each role (editor, commenter, viewer), granted directly on deck D and, separately, only through folder F, give Carbon B and Silicon S that role. With each one's token call GET /decks/{D}/content, GET /decks/{D}/slides/{s}/render, POST /decks/{D}/threads, POST /threads/{t}/replies, POST /decks/{D}/edits, POST /decks/{D}/updates, POST /decks/{D}/access and PUT /decks/{D}/public. Every call returns the same status for B as for S."
+   "acceptance": "For each role (editor, commenter, viewer), granted directly on deck D and, separately, only through folder F, give Carbon B and Silicon S that role. With each one's token call GET /v1/decks/{D}/content, GET /v1/decks/{D}/slides/{s}/render, POST /v1/decks/{D}/threads, POST /v1/threads/{t}/replies, POST /v1/decks/{D}/edits, POST /v1/decks/{D}/updates, POST /v1/decks/{D}/access and PUT /v1/decks/{D}/public. Every call returns the same status for B as for S."
   },
   {
    "id": "SHR-36",
@@ -4188,7 +4188,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Folder F (owner A) holds decks D1 and D2. A shares F with Carbon B as commenter and with Silicon S as editor; neither has direct access to D1 or D2. B opens F from Shared with me, sees D1 and D2, and can comment on D1 (POST /decks/{D1}/threads → 201) but not edit it (POST /decks/{D1}/edits → 403); S sees both in `present list --folder F --json` and `present add text D2 1 \"x\"` succeeds."
+   "acceptance": "Folder F (owner A) holds decks D1 and D2. A shares F with Carbon B as commenter and with Silicon S as editor; neither has direct access to D1 or D2. B opens F from Shared with me, sees D1 and D2, and can comment on D1 (POST /v1/decks/{D1}/threads → 201) but not edit it (POST /v1/decks/{D1}/edits → 403); S sees both in `present list --folder F --json` and `present add text D2 1 \"x\"` succeeds."
   },
   {
    "id": "SHR-37",
@@ -4200,7 +4200,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Folder F holds folder G, which holds folder H with deck D3. A shares only F with Carbon B as viewer. B navigates F → G → H from Shared with me on /decks, opens /decks/{D3} and sees its slides (GET /decks/{D3}/content → 200), and cannot comment on it (POST /decks/{D3}/threads → 403)."
+   "acceptance": "Folder F holds folder G, which holds folder H with deck D3. A shares only F with Carbon B as viewer. B navigates F → G → H from Shared with me on /decks, opens /decks/{D3} and sees its slides (GET /v1/decks/{D3}/content → 200), and cannot comment on it (POST /v1/decks/{D3}/threads → 403)."
   },
   {
    "id": "SHR-38",
@@ -4212,7 +4212,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "After A shares folder F with Carbon B (viewer) and Silicon S (editor), A creates deck D4 in F (`present new \"D4\" --folder F`, or POST /decks {\"folder\": F}) and moves existing deck D5 into F (`present move D5 F`, or PATCH /decks/{D5} {\"folder\": F}). With no new invitation, B sees D4 and D5 in F and can open /decks/{D4} and /decks/{D5}; S's `present add text D4 1 \"x\"` and `present add text D5 1 \"x\"` succeed."
+   "acceptance": "After A shares folder F with Carbon B (viewer) and Silicon S (editor), A creates deck D4 in F (`present new \"D4\" --folder F`, or POST /v1/decks {\"folder\": F}) and moves existing deck D5 into F (`present move D5 F`, or PATCH /v1/decks/{D5} {\"folder\": F}). With no new invitation, B sees D4 and D5 in F and can open /decks/{D4} and /decks/{D5}; S's `present add text D4 1 \"x\"` and `present add text D5 1 \"x\"` succeed."
   },
   {
    "id": "SHR-39",
@@ -4224,7 +4224,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "After A shares folder F with Carbon B as commenter, A creates folder K inside F (`present folder new \"K\" --parent F`) holding a new deck D6, and moves existing folder L, holding deck D7, into F (`present folder move L F`). With no new invitation, B sees K and L inside F and can comment on D6 and D7 (POST /decks/{D6}/threads and POST /decks/{D7}/threads → 201)."
+   "acceptance": "After A shares folder F with Carbon B as commenter, A creates folder K inside F (`present folder new \"K\" --parent F`) holding a new deck D6, and moves existing folder L, holding deck D7, into F (`present folder move L F`). With no new invitation, B sees K and L inside F and can comment on D6 and D7 (POST /v1/decks/{D6}/threads and POST /v1/decks/{D7}/threads → 201)."
   },
   {
    "id": "SHR-40",
@@ -4236,7 +4236,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon B can reach deck D1 only through folder F (viewer). A moves D1 to the root (`present move D1 root`). B no longer sees D1 in F or in Shared with me, GET /decks/{D1}/content with B's token returns 403 or 404, and /decks/{D1} shows B no deck; B's access to the decks still in F is unchanged."
+   "acceptance": "Carbon B can reach deck D1 only through folder F (viewer). A moves D1 to the root (`present move D1 root`). B no longer sees D1 in F or in Shared with me, GET /v1/decks/{D1}/content with B's token returns 403 or 404, and /decks/{D1} shows B no deck; B's access to the decks still in F is unchanged."
   },
   {
    "id": "SHR-41",
@@ -4248,7 +4248,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon B is a direct viewer on deck D and an editor on folder F, which holds D. B can edit D at /decks/{D} (POST /decks/{D}/edits → 2xx) and invite others to it (POST /decks/{D}/access → 2xx). Likewise, with subfolder G inside F shared with B directly as viewer, B can edit the decks in G."
+   "acceptance": "Carbon B is a direct viewer on deck D and an editor on folder F, which holds D. B can edit D at /decks/{D} (POST /v1/decks/{D}/edits → 2xx) and invite others to it (POST /v1/decks/{D}/access → 2xx). Likewise, with subfolder G inside F shared with B directly as viewer, B can edit the decks in G."
   },
   {
    "id": "SHR-42",
@@ -4272,7 +4272,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Folder F holds folder G, which holds deck D. Carbon B is an editor on F and a viewer on G: B can edit D (POST /decks/{D}/edits → 2xx). With the roles swapped (viewer on F, editor on G), B can still edit D."
+   "acceptance": "Folder F holds folder G, which holds deck D. Carbon B is an editor on F and a viewer on G: B can edit D (POST /v1/decks/{D}/edits → 2xx). With the roles swapped (viewer on F, editor on G), B can still edit D."
   },
   {
    "id": "SHR-44",
@@ -4284,7 +4284,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon A creates deck D in the web and another with `present open board.pptx`. For both, the Share dialog shows the public switch off; a signed-out browser at /decks/{D} sees no slide content; a tokenless GET /decks/{D}/content returns 401 or 404; signed-in Carbon C (never invited) gets no deck at /decks/{D} (403 or 404 from the API); and Silicon T's `present read <link>` (link = http://localhost:4320/decks/{D}) fails."
+   "acceptance": "Carbon A creates deck D in the web and another with `present open board.pptx`. For both, the Share dialog shows the public switch off; a signed-out browser at /decks/{D} sees no slide content; a tokenless GET /v1/decks/{D}/content returns 401 or 404; signed-in Carbon C (never invited) gets no deck at /decks/{D} (403 or 404 from the API); and Silicon T's `present read <link>` (link = http://localhost:4320/decks/{D}) fails."
   },
   {
    "id": "SHR-45",
@@ -4295,7 +4295,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon A opens the Share dialog at /decks/{D} and turns on the public switch; nothing else is needed (PUT /decks/{D}/public {\"mode\":\"view\"} is sent). A fresh signed-out browser then opens /decks/{D} and sees the slides."
+   "acceptance": "Carbon A opens the Share dialog at /decks/{D} and turns on the public switch; nothing else is needed (PUT /v1/decks/{D}/public {\"mode\":\"view\"} is sent). A fresh signed-out browser then opens /decks/{D} and sees the slides."
   },
   {
    "id": "SHR-46",
@@ -4307,7 +4307,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon A makes D public in the Share dialog, private with `present public D off`, then public again with `present public D view`. After each step a tokenless GET /decks/{D}/content succeeds when public and fails when private. The same sequence works on a deck inside a folder and on a deck already shared with invitees."
+   "acceptance": "Carbon A makes D public in the Share dialog, private with `present public D off`, then public again with `present public D view`. After each step a tokenless GET /v1/decks/{D}/content succeeds when public and fails when private. The same sequence works on a deck inside a folder and on a deck already shared with invitees."
   },
   {
    "id": "SHR-47",
@@ -4318,7 +4318,7 @@
     "service",
     "web"
    ],
-   "acceptance": "D is public (view). Carbon C, signed in, never invited and with no folder access, opens /decks/{D} from the link and sees every slide; GET /decks/{D}/content with C's token returns 200."
+   "acceptance": "D is public (view). Carbon C, signed in, never invited and with no folder access, opens /decks/{D} from the link and sees every slide; GET /v1/decks/{D}/content with C's token returns 200."
   },
   {
    "id": "SHR-48",
@@ -4341,7 +4341,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Carbon A turns on only the public switch (mode view). Carbon C (signed in, never invited) cannot get a comment posted at /decks/{D} (POST /decks/{D}/threads with C's token → 403), Silicon T's `present comment <link> --slide 1 \"x\"` exits non-zero, and GET /decks/{D}/threads is unchanged."
+   "acceptance": "Carbon A turns on only the public switch (mode view). Carbon C (signed in, never invited) cannot get a comment posted at /decks/{D} (POST /v1/decks/{D}/threads with C's token → 403), Silicon T's `present comment <link> --slide 1 \"x\"` exits non-zero, and GET /v1/decks/{D}/threads is unchanged."
   },
   {
    "id": "SHR-50",
@@ -4353,7 +4353,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "With only the public switch on, Carbon C (signed in, never invited) cannot change anything at /decks/{D}; POST /decks/{D}/updates and POST /decks/{D}/edits with C's token return 403; Silicon T's `present add text <link> 1 \"x\"` exits non-zero; the deck's version does not advance."
+   "acceptance": "With only the public switch on, Carbon C (signed in, never invited) cannot change anything at /decks/{D}; POST /v1/decks/{D}/updates and POST /v1/decks/{D}/edits with C's token return 403; Silicon T's `present add text <link> 1 \"x\"` exits non-zero; the deck's version does not advance."
   },
   {
    "id": "SHR-51",
@@ -4364,7 +4364,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon A sets Anyone with the link to Comment in the Share dialog (PUT /decks/{D}/public {\"mode\":\"comment\"}). Carbon C (signed in, never invited) clicks slide 1 at /decks/{D}, posts a comment and replies to A's thread; both appear in GET /decks/{D}/threads with author c:c."
+   "acceptance": "Carbon A sets Anyone with the link to Comment in the Share dialog (PUT /v1/decks/{D}/public {\"mode\":\"comment\"}). Carbon C (signed in, never invited) clicks slide 1 at /decks/{D}, posts a comment and replies to A's thread; both appear in GET /v1/decks/{D}/threads with author c:c."
   },
   {
    "id": "SHR-52",
@@ -4376,7 +4376,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "With mode comment, Carbon C (signed in, never invited) cannot change slide content at /decks/{D}; POST /decks/{D}/updates and POST /decks/{D}/edits with C's token return 403; Silicon T's `present add text <link> 1 \"x\"` exits non-zero."
+   "acceptance": "With mode comment, Carbon C (signed in, never invited) cannot change slide content at /decks/{D}; POST /v1/decks/{D}/updates and POST /v1/decks/{D}/edits with C's token return 403; Silicon T's `present add text <link> 1 \"x\"` exits non-zero."
   },
   {
    "id": "SHR-53",
@@ -4387,7 +4387,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon A sets Anyone with the link to Edit (PUT /decks/{D}/public {\"mode\":\"edit\"}). Carbon C (signed in, never invited) changes a text element at /decks/{D}; A, with the deck open, sees it live; GET /decks/{D}/content contains it."
+   "acceptance": "Carbon A sets Anyone with the link to Edit (PUT /v1/decks/{D}/public {\"mode\":\"edit\"}). Carbon C (signed in, never invited) changes a text element at /decks/{D}; A, with the deck open, sees it live; GET /v1/decks/{D}/content contains it."
   },
   {
    "id": "SHR-54",
@@ -4398,7 +4398,7 @@
     "service",
     "web"
    ],
-   "acceptance": "With mode edit, Carbon C (signed in, never invited) posts a comment on slide 1 at /decks/{D} (POST /decks/{D}/threads → 201)."
+   "acceptance": "With mode edit, Carbon C (signed in, never invited) posts a comment on slide 1 at /decks/{D} (POST /v1/decks/{D}/threads → 201)."
   },
   {
    "id": "SHR-55",
@@ -4409,7 +4409,7 @@
     "service",
     "web"
    ],
-   "acceptance": "With mode edit, Carbon C (signed in, never invited) invites c:e as viewer from the Share dialog at /decks/{D} (POST /decks/{D}/access → 2xx); c:e appears in GET /decks/{D}/access and Carbon E can open the deck."
+   "acceptance": "With mode edit, Carbon C (signed in, never invited) invites c:e as viewer from the Share dialog at /decks/{D} (POST /v1/decks/{D}/access → 2xx); c:e appears in GET /v1/decks/{D}/access and Carbon E can open the deck."
   },
   {
    "id": "SHR-56",
@@ -4420,7 +4420,7 @@
     "service",
     "web"
    ],
-   "acceptance": "With mode edit, Carbon C (signed in, never invited) edits D through the link. A switches the level to Comment: C's next POST /decks/{D}/edits returns 403 while commenting still works. A switches to view only: C's POST /decks/{D}/threads returns 403 while /decks/{D} still shows the slides."
+   "acceptance": "With mode edit, Carbon C (signed in, never invited) edits D through the link. A switches the level to Comment: C's next POST /v1/decks/{D}/edits returns 403 while commenting still works. A switches to view only: C's POST /v1/decks/{D}/threads returns 403 while /decks/{D} still shows the slides."
   },
   {
    "id": "SHR-57",
@@ -4442,7 +4442,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S (owner of public deck D) runs `present public D comment`; Carbon C (signed in, never invited) can then comment at /decks/{D} (POST /decks/{D}/threads → 201) but not edit (POST /decks/{D}/edits → 403)."
+   "acceptance": "Silicon S (owner of public deck D) runs `present public D comment`; Carbon C (signed in, never invited) can then comment at /decks/{D} (POST /v1/decks/{D}/threads → 201) but not edit (POST /v1/decks/{D}/edits → 403)."
   },
   {
    "id": "SHR-59",
@@ -4453,7 +4453,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Silicon S (owner of public deck D) runs `present public D edit`; Carbon C (signed in, never invited) can then change a slide at /decks/{D} (POST /decks/{D}/edits → 2xx)."
+   "acceptance": "Silicon S (owner of public deck D) runs `present public D edit`; Carbon C (signed in, never invited) can then change a slide at /decks/{D} (POST /v1/decks/{D}/edits → 2xx)."
   },
   {
    "id": "SHR-60",
@@ -4464,7 +4464,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "D is public with mode comment. Silicon T (signed in, never invited) runs `present comment <link> --slide 1 \"Looks off\"` (link = http://localhost:4320/decks/{D}); it exits 0 and the thread appears in GET /decks/{D}/threads with author si:t."
+   "acceptance": "D is public with mode comment. Silicon T (signed in, never invited) runs `present comment <link> --slide 1 \"Looks off\"` (link = http://localhost:4320/decks/{D}); it exits 0 and the thread appears in GET /v1/decks/{D}/threads with author si:t."
   },
   {
    "id": "SHR-61",
@@ -4475,7 +4475,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "D is public with mode edit. Silicon T (signed in, never invited) runs `present add text <link> 1 \"From T\"`; it exits 0, `present read <link>` shows the new text and GET /decks/{D}/versions attributes it to si:t."
+   "acceptance": "D is public with mode edit. Silicon T (signed in, never invited) runs `present add text <link> 1 \"From T\"`; it exits 0, `present read <link>` shows the new text and GET /v1/decks/{D}/versions attributes it to si:t."
   },
   {
    "id": "SHR-62",
@@ -4487,7 +4487,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D is public (tried with view, comment and edit). Carbon C and Silicon T, never invited, check /decks (My decks and Shared with me), GET /decks?scope=mine and ?scope=shared, `present list` and `present list --shared --json`: D is absent. Each then opens D by its link (and C comments on it in comment mode); re-checking, D is still absent everywhere."
+   "acceptance": "D is public (tried with view, comment and edit). Carbon C and Silicon T, never invited, check /decks (My decks and Shared with me), GET /v1/decks?scope=mine and ?scope=shared, `present list` and `present list --shared --json`: D is absent. Each then opens D by its link (and C comments on it in comment mode); re-checking, D is still absent everywhere."
   },
   {
    "id": "SHR-63",
@@ -4499,7 +4499,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "Public deck D has a unique title word (for example \"zebrafjord\"). Carbon C (never invited) calls GET /search?q=zebrafjord and uses any search in the web; Silicon T (never invited) runs `present search zebrafjord --json`. Neither gets D, before or after opening its link, while owner A's GET /search?q=zebrafjord does return D."
+   "acceptance": "Public deck D has a unique title word (for example \"zebrafjord\"). Carbon C (never invited) calls GET /v1/search?q=zebrafjord and uses any search in the web; Silicon T (never invited) runs `present search zebrafjord --json`. Neither gets D, before or after opening its link, while owner A's GET /v1/search?q=zebrafjord does return D."
   },
   {
    "id": "SHR-64",
@@ -4510,7 +4510,7 @@
     "service",
     "web"
    ],
-   "acceptance": "With several public decks owned by different accounts, a signed-out client fetches /, /sitemap.xml, /llms.txt and /robots.txt, and a never-invited Carbon looks through every page under /decks and the GET /decks listings: nothing enumerates other accounts' public decks, and no /decks/{id} URL appears in sitemap.xml or llms.txt."
+   "acceptance": "With several public decks owned by different accounts, a signed-out client fetches /, /sitemap.xml, /llms.txt and /robots.txt, and a never-invited Carbon looks through every page under /decks and the GET /v1/decks listings: nothing enumerates other accounts' public decks, and no /decks/{id} URL appears in sitemap.xml or llms.txt."
   },
   {
    "id": "SHR-65",
@@ -4532,7 +4532,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D was public (view) and a signed-out browser had loaded /decks/{D}. A turns the switch off (Share dialog, or `present public D off`). A fresh signed-out load of /decks/{D} shows no slide content (a sign-in or no-access page instead); tokenless GET /decks/{D}/content, GET /decks/{D}/slides/{s}/render, GET /decks/{D}/export?format=pdf and GET /assets/{id} for an image in D return 401, 403 or 404; a logged-out `present read <link>` fails."
+   "acceptance": "D was public (view) and a signed-out browser had loaded /decks/{D}. A turns the switch off (Share dialog, or `present public D off`). A fresh signed-out load of /decks/{D} shows no slide content (a sign-in or no-access page instead); tokenless GET /v1/decks/{D}/content, GET /v1/decks/{D}/slides/{s}/render, GET /v1/decks/{D}/export?format=pdf and GET /v1/assets/{id} for an image in D return 401, 403 or 404; a logged-out `present read <link>` fails."
   },
   {
    "id": "SHR-67",
@@ -4544,7 +4544,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D was public (edit) and Carbon C and Silicon T, never invited, had viewed and edited it through the link. After A turns the switch off, C at /decks/{D} sees no slide content; GET /decks/{D}/content, POST /decks/{D}/threads and POST /decks/{D}/edits with C's token return 403 (or 404); T's `present read <link>` fails with a no-access error."
+   "acceptance": "D was public (edit) and Carbon C and Silicon T, never invited, had viewed and edited it through the link. After A turns the switch off, C at /decks/{D} sees no slide content; GET /v1/decks/{D}/content, POST /v1/decks/{D}/threads and POST /v1/decks/{D}/edits with C's token return 403 (or 404); T's `present read <link>` fails with a no-access error."
   },
   {
    "id": "SHR-68",
@@ -4555,7 +4555,7 @@
     "service",
     "web"
    ],
-   "acceptance": "A signed-out browser and never-invited Carbon C have /decks/{D} open while D is public (edit), each with its live stream (GET /decks/{D}/live) connected. A turns the switch off, then changes slide 1. Neither page receives the change (the stream ends or delivers no further update), C's next comment or edit is refused with 403, and reloading shows no deck."
+   "acceptance": "A signed-out browser and never-invited Carbon C have /decks/{D} open while D is public (edit), each with its live stream (GET /v1/decks/{D}/live) connected. A turns the switch off, then changes slide 1. Neither page receives the change (the stream ends or delivers no further update), C's next comment or edit is refused with 403, and reloading shows no deck."
   },
   {
    "id": "SHR-69",
@@ -4567,7 +4567,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D is shared directly with Carbon B (commenter) and, through folder F, with Silicon S (editor). A makes D public (edit) and then private again. B can still open /decks/{D} and comment (POST /decks/{D}/threads → 201); S's `present add text D 1 \"x\"` still succeeds; GET /decks/{D}/access is unchanged."
+   "acceptance": "D is shared directly with Carbon B (commenter) and, through folder F, with Silicon S (editor). A makes D public (edit) and then private again. B can still open /decks/{D} and comment (POST /v1/decks/{D}/threads → 201); S's `present add text D 1 \"x\"` still succeeds; GET /v1/decks/{D}/access is unchanged."
   },
   {
    "id": "SHR-70",
@@ -4578,7 +4578,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B is an invited editor on D. A makes D public with mode view. B can still edit at /decks/{D} (POST /decks/{D}/edits → 2xx) and invite others (POST /decks/{D}/access → 2xx)."
+   "acceptance": "Carbon B is an invited editor on D. A makes D public with mode view. B can still edit at /decks/{D} (POST /v1/decks/{D}/edits → 2xx) and invite others (POST /v1/decks/{D}/access → 2xx)."
   },
   {
    "id": "SHR-71",
@@ -4589,7 +4589,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B is an invited viewer on D. A sets the public level to Edit: B, signed in, can edit at /decks/{D} (POST /decks/{D}/edits → 2xx). A sets Comment: B can comment but POST /decks/{D}/edits → 403. A turns the switch off: B can only view again."
+   "acceptance": "Carbon B is an invited viewer on D. A sets the public level to Edit: B, signed in, can edit at /decks/{D} (POST /v1/decks/{D}/edits → 2xx). A sets Comment: B can comment but POST /v1/decks/{D}/edits → 403. A turns the switch off: B can only view again."
   },
   {
    "id": "SHR-72",
@@ -4600,7 +4600,7 @@
     "service",
     "web"
    ],
-   "acceptance": "For D public with each level in turn (view, comment, edit), a fresh browser context with no session opens /decks/{D}: the slides show, including an image element, with no sign-in page or prompt in the way; GET /decks/{D}/content and GET /assets/{id} for that image without an Authorization header return 200."
+   "acceptance": "For D public with each level in turn (view, comment, edit), a fresh browser context with no session opens /decks/{D}: the slides show, including an image element, with no sign-in page or prompt in the way; GET /v1/decks/{D}/content and GET /v1/assets/{id} for that image without an Authorization header return 200."
   },
   {
    "id": "SHR-73",
@@ -4623,7 +4623,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D is public with mode comment. In a signed-out browser at /decks/{D}, trying to comment leads to sign-in instead of posting, and no thread is created; tokenless POST /decks/{D}/threads, POST /threads/{t}/replies and PUT /comments/{c}/reactions/👍 return 401; a logged-out `present comment <link> --slide 1 \"x\"` fails and says to sign in. After signing in as a never-invited Carbon, the same comment posts."
+   "acceptance": "D is public with mode comment. In a signed-out browser at /decks/{D}, trying to comment leads to sign-in instead of posting, and no thread is created; tokenless POST /v1/decks/{D}/threads, POST /v1/threads/{t}/replies and PUT /v1/comments/{c}/reactions/👍 return 401; a logged-out `present comment <link> --slide 1 \"x\"` fails and says to sign in. After signing in as a never-invited Carbon, the same comment posts."
   },
   {
    "id": "SHR-75",
@@ -4635,7 +4635,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D is public with mode edit. In a signed-out browser at /decks/{D}, trying to change a slide leads to sign-in and the deck is unchanged after reload; tokenless POST /decks/{D}/updates and POST /decks/{D}/edits return 401 and the version does not advance; a logged-out `present add text <link> 1 \"x\"` fails and says to sign in. After signing in, the same edit goes through."
+   "acceptance": "D is public with mode edit. In a signed-out browser at /decks/{D}, trying to change a slide leads to sign-in and the deck is unchanged after reload; tokenless POST /v1/decks/{D}/updates and POST /v1/decks/{D}/edits return 401 and the version does not advance; a logged-out `present add text <link> 1 \"x\"` fails and says to sign in. After signing in, the same edit goes through."
   },
   {
    "id": "SHR-76",
@@ -4647,7 +4647,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D is public with mode comment. Never-invited Carbon C (in the web) and Silicon T (`present comment <link> --slide 1 \"…\"`) each comment through the link. GET /decks/{D}/threads, `present comments D` and the deck's thread list in the web show each comment with its author, c:c and si:t; no comment on D lacks an author."
+   "acceptance": "D is public with mode comment. Never-invited Carbon C (in the web) and Silicon T (`present comment <link> --slide 1 \"…\"`) each comment through the link. GET /v1/decks/{D}/threads, `present comments D` and the deck's thread list in the web show each comment with its author, c:c and si:t; no comment on D lacks an author."
   },
   {
    "id": "SHR-77",
@@ -4659,7 +4659,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D is public with mode edit. Never-invited Carbon C (in the web) and Silicon T (`present add text <link> 1 \"…\"`) each change a slide through the link. /decks/{D}/history and GET /decks/{D}/versions list the changes under c:c and si:t; every update in D's history has an author."
+   "acceptance": "D is public with mode edit. Never-invited Carbon C (in the web) and Silicon T (`present add text <link> 1 \"…\"`) each change a slide through the link. /decks/{D}/history and GET /v1/decks/{D}/versions list the changes under c:c and si:t; every update in D's history has an author."
   },
   {
    "id": "EDIT-01",
@@ -4670,7 +4670,7 @@
     "web",
     "service"
    ],
-   "acceptance": "Carbons A (c:ada) and B (c:bob), both Editors of deck D, open /decks/D in two browsers on slide 2. In the same few seconds A drags a shape and B types into a text box on that slide. Neither editor shows a lock, a 'being edited by' block or a read-only state, and every POST /decks/D/updates sent by either tab gets a 2xx."
+   "acceptance": "Carbons A (c:ada) and B (c:bob), both Editors of deck D, open /decks/D in two browsers on slide 2. In the same few seconds A drags a shape and B types into a text box on that slide. Neither editor shows a lock, a 'being edited by' block or a read-only state, and every POST /v1/decks/D/updates sent by either tab gets a 2xx."
   },
   {
    "id": "EDIT-02",
@@ -4682,7 +4682,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Silicon S (si:designer, Editor of D) runs `present add text D 2 \"From S\" --x 100 --y 100`. It exits 0. Right away, `present read D`, GET /decks/D/content?format=json and a fresh load of /decks/D by Carbon A all contain the new text box. Nobody has to accept or approve anything, and no new deck or pending suggestion appears (`present list` shows the same decks as before)."
+   "acceptance": "Silicon S (si:designer, Editor of D) runs `present add text D 2 \"From S\" --x 100 --y 100`. It exits 0. Right away, `present read D`, GET /v1/decks/D/content?format=json and a fresh load of /decks/D by Carbon A all contain the new text box. Nobody has to accept or approve anything, and no new deck or pending suggestion appears (`present list` shows the same decks as before)."
   },
   {
    "id": "EDIT-03",
@@ -4750,7 +4750,7 @@
     "web",
     "service"
    ],
-   "acceptance": "Carbons A and B both have /decks/D open on slide 2. A drags a shape to a new spot. Within 2 s, with no reload, B's canvas shows the shape in its new position, and B's GET /decks/D/live stream has delivered an `update` event whose author is c:ada."
+   "acceptance": "Carbons A and B both have /decks/D open on slide 2. A drags a shape to a new spot. Within 2 s, with no reload, B's canvas shows the shape in its new position, and B's GET /v1/decks/D/live stream has delivered an `update` event whose author is c:ada."
   },
   {
    "id": "EDIT-09",
@@ -4852,7 +4852,7 @@
    "acceptance": "Carbon B has /decks/D open. Silicon S runs `present open v2.pptx --into D`. Within 2 s of the command finishing, with no reload, B's slide list and canvas show the content from v2.pptx.",
    "critic": [
     {
-     "problem": "It requires opening a file on top of an existing deck as that deck's next version (`present open v2.pptx --into D`, POST /decks/{id}/imports). UNDERSTANDING.md has no such feature, and its own sentence says the opposite: 'Opening a file creates a new deck from it'. The item makes an extra feature the build added into a contract requirement.",
+     "problem": "It requires opening a file on top of an existing deck as that deck's next version (`present open v2.pptx --into D`, POST /v1/decks/{id}/imports). UNDERSTANDING.md has no such feature, and its own sentence says the opposite: 'Opening a file creates a new deck from it'. The item makes an extra feature the build added into a contract requirement.",
      "fix": "Drop EDIT-17 from the contract matrix: FMT-01 already checks that opening a file makes a new deck and leaves existing decks unchanged. If the Carbon wants opening a file into an existing deck, UNDERSTANDING.md needs a line for it first. Until then, a test may only check that, where the feature exists, it adds a new version and loses nothing."
     }
    ]
@@ -4937,7 +4937,7 @@
     "web",
     "service"
    ],
-   "acceptance": "Carbons A and B open /decks/D. Within 2 s, each editor shows the other Carbon in its list of people in the deck, and each GET /decks/D/live stream has delivered a `presence` event for the other's session."
+   "acceptance": "Carbons A and B open /decks/D. Within 2 s, each editor shows the other Carbon in its list of people in the deck, and each GET /v1/decks/D/live stream has delivered a `presence` event for the other's session."
   },
   {
    "id": "EDIT-25",
@@ -5021,7 +5021,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon B sends POST /decks/D/presence with his own token and a body that also claims Carbon A's account (her uuid, c:ada, her name and pfp). A's editor and A's live stream show that session as B, with B's name and pfp, and never as A."
+   "acceptance": "Carbon B sends POST /v1/decks/D/presence with his own token and a body that also claims Carbon A's account (her uuid, c:ada, her name and pfp). A's editor and A's live stream show that session as B, with B's name and pfp, and never as A."
   },
   {
    "id": "EDIT-32",
@@ -5132,7 +5132,7 @@
     "service",
     "web"
    ],
-   "acceptance": "Carbon A has /decks/D open. Silicon S runs `present edit D --ops ops.json`, where the one ops file adds a slide with three elements, rewrites a text on slide 2 and deletes a shape on slide 3. A's GET /decks/D/live stream delivers exactly one `update` event for it, and A's editor never shows only some of those changes (for example, the new slide without its elements). The same holds for a single `present slide add D --layout title-body --title \"Plan\" --body $'One\\nTwo'`."
+   "acceptance": "Carbon A has /decks/D open. Silicon S runs `present edit D --ops ops.json`, where the one ops file adds a slide with three elements, rewrites a text on slide 2 and deletes a shape on slide 3. A's GET /v1/decks/D/live stream delivers exactly one `update` event for it, and A's editor never shows only some of those changes (for example, the new slide without its elements). The same holds for a single `present slide add D --layout title-body --title \"Plan\" --body $'One\\nTwo'`."
   },
   {
    "id": "EDIT-41",
@@ -5290,7 +5290,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada (owner) runs `present share <deck> c:bea --role commenter`. c:bea opens /decks/{id} and clicks once on empty background of slide 1 at slide point (400,300). Observe: a comment box opens at or right beside that point with its text field focused, and nothing was pressed before the click (no Comment button, menu or mode switch). Clicking on a text box instead does the same and doesn't start text editing. c:bea types and posts, and GET /decks/{id}/threads shows a new open thread by c:bea on slide 1. Repeat with c:cy, who has no share, after c:ada runs `present public <deck> comment`: once signed in, the same single click opens the box, and the thread is authored by c:cy."
+   "acceptance": "c:ada (owner) runs `present share <deck> c:bea --role commenter`. c:bea opens /decks/{id} and clicks once on empty background of slide 1 at slide point (400,300). Observe: a comment box opens at or right beside that point with its text field focused, and nothing was pressed before the click (no Comment button, menu or mode switch). Clicking on a text box instead does the same and doesn't start text editing. c:bea types and posts, and GET /v1/decks/{id}/threads shows a new open thread by c:bea on slide 1. Repeat with c:cy, who has no share, after c:ada runs `present public <deck> comment`: once signed in, the same single click opens the box, and the thread is authored by c:cy."
   },
   {
    "id": "CMT-02",
@@ -5301,7 +5301,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada (owner) runs `present public <deck> comment`. In a browser with no session, open /decks/{id}: the deck shows without signing in. Click once on slide 1 at (500,400): the comment box (or its sign-in prompt) opens at that spot, with nothing pressed before. Trying to post leads through Silicon Accounts sign-in. Signed in as c:dee, they can post at that point, and GET /decks/{id}/threads shows the thread authored by c:dee. POST /decks/{id}/threads with no token is refused (401). Note: UNDERSTANDING.md doesn't define 'just viewing'. Sharing says a Viewer 'can only view', so the box must never let a Viewer-role member post (POST with their token returns 403). If the Carbon meant an Editor who is viewing rather than editing, the web needs that viewing state, so confirm this reading with the Carbon."
+   "acceptance": "c:ada (owner) runs `present public <deck> comment`. In a browser with no session, open /decks/{id}: the deck shows without signing in. Click once on slide 1 at (500,400): the comment box (or its sign-in prompt) opens at that spot, with nothing pressed before. Trying to post leads through Silicon Accounts sign-in. Signed in as c:dee, they can post at that point, and GET /v1/decks/{id}/threads shows the thread authored by c:dee. POST /v1/decks/{id}/threads with no token is refused (401). Note: UNDERSTANDING.md doesn't define 'just viewing'. Sharing says a Viewer 'can only view', so the box must never let a Viewer-role member post (POST with their token returns 403). If the Carbon meant an Editor who is viewing rather than editing, the web needs that viewing state, so confirm this reading with the Carbon."
   },
   {
    "id": "CMT-03",
@@ -5311,7 +5311,7 @@
    "surfaces": [
     "web"
    ],
-   "acceptance": "c:ada (Editor) opens /decks/{id} and clicks a text box on slide 1: it gets selected (resize handles show) and no comment box opens. Clicking empty background clears the selection and also opens no comment box. GET /decks/{id}/threads is unchanged."
+   "acceptance": "c:ada (Editor) opens /decks/{id} and clicks a text box on slide 1: it gets selected (resize handles show) and no comment box opens. Clicking empty background clears the selection and also opens no comment box. GET /v1/decks/{id}/threads is unchanged."
   },
   {
    "id": "CMT-04",
@@ -5321,7 +5321,7 @@
    "surfaces": [
     "web"
    ],
-   "acceptance": "c:ada (Editor) sees a compact 'Comment' button in the editor at /decks/{id}. She presses it and clicks slide 2 at (600,500): the comment box opens there. Posting creates a point thread at about (600,500) on slide 2 (GET /decks/{id}/threads). With the button pressed, dragging over (100,100)–(500,400) instead creates an area thread."
+   "acceptance": "c:ada (Editor) sees a compact 'Comment' button in the editor at /decks/{id}. She presses it and clicks slide 2 at (600,500): the comment box opens there. Posting creates a point thread at about (600,500) on slide 2 (GET /v1/decks/{id}/threads). With the button pressed, dragging over (100,100)–(500,400) instead creates an area thread."
   },
   {
    "id": "CMT-05",
@@ -5331,7 +5331,7 @@
    "surfaces": [
     "web"
    ],
-   "acceptance": "c:ada (Editor), with the canvas focused and no text field active, presses the editor's comment shortcut (the key named on the Comment button or in the editor's shortcut list) without touching the button. She then clicks slide 2 at (700,400): the comment box opens there, and posting creates a point thread at about (700,400) (GET /decks/{id}/threads)."
+   "acceptance": "c:ada (Editor), with the canvas focused and no text field active, presses the editor's comment shortcut (the key named on the Comment button or in the editor's shortcut list) without touching the button. She then clicks slide 2 at (700,400): the comment box opens there, and posting creates a point thread at about (700,400) (GET /v1/decks/{id}/threads)."
   },
   {
    "id": "CMT-06",
@@ -5343,7 +5343,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:bea (Commenter) clicks empty background on slide 2 at (400,300) in /decks/{id} and posts. GET /decks/{id}/threads shows anchor kind 'point' on slide 2's id at x≈400, y≈300 (±2 slide px). c:ada (owner) opens the deck at a different window size or zoom and sees the thread's marker at that same spot on slide 2. `present comments <deck> --json` reports it on slide 2 at 400,300. The other way: si:designer (Editor) runs `present comment <deck> --slide 2 --point 1500,800 'Nudge left'`, and c:ada sees a marker at (1500,800) on slide 2 that opens that thread."
+   "acceptance": "c:bea (Commenter) clicks empty background on slide 2 at (400,300) in /decks/{id} and posts. GET /v1/decks/{id}/threads shows anchor kind 'point' on slide 2's id at x≈400, y≈300 (±2 slide px). c:ada (owner) opens the deck at a different window size or zoom and sees the thread's marker at that same spot on slide 2. `present comments <deck> --json` reports it on slide 2 at 400,300. The other way: si:designer (Editor) runs `present comment <deck> --slide 2 --point 1500,800 'Nudge left'`, and c:ada sees a marker at (1500,800) on slide 2 that opens that thread."
   },
   {
    "id": "CMT-07",
@@ -5367,7 +5367,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Slide 2 holds chart e_chart and image e_img. c:bea (Commenter) comments on the chart itself in /decks/{id}, using the web's way of commenting on a whole element, and posts. GET /decks/{id}/threads shows anchor kind 'element' with element e_chart, and opening the thread highlights the chart. si:designer (Editor) runs `present comment <deck> --slide 2 --element e_img 'Crop tighter'`. c:ada (owner) sees that thread on the image, and `present read <deck> --comments` prints it next to e_img."
+   "acceptance": "Slide 2 holds chart e_chart and image e_img. c:bea (Commenter) comments on the chart itself in /decks/{id}, using the web's way of commenting on a whole element, and posts. GET /v1/decks/{id}/threads shows anchor kind 'element' with element e_chart, and opening the thread highlights the chart. si:designer (Editor) runs `present comment <deck> --slide 2 --element e_img 'Crop tighter'`. c:ada (owner) sees that thread on the image, and `present read <deck> --comments` prints it next to e_img."
   },
   {
    "id": "CMT-09",
@@ -5389,7 +5389,7 @@
    "surfaces": [
     "web"
    ],
-   "acceptance": "Slide 4 holds one HTML element at 0,0, 1920×1080 that animates and listens for clicks in its JS (`present add html <deck> 4 --html full.html --js anim.js --x 0 --y 0 --w 1920 --h 1080`). c:bea (Commenter) clicks slide 4 at (960,540) in /decks/{id}. The comment box opens at that spot and the animation keeps going. The posted thread's anchor is a point at about (960,540) on slide 4 (GET /decks/{id}/threads). The same works for c:ada (Editor) after pressing the Comment button."
+   "acceptance": "Slide 4 holds one HTML element at 0,0, 1920×1080 that animates and listens for clicks in its JS (`present add html <deck> 4 --html full.html --js anim.js --x 0 --y 0 --w 1920 --h 1080`). c:bea (Commenter) clicks slide 4 at (960,540) in /decks/{id}. The comment box opens at that spot and the animation keeps going. The posted thread's anchor is a point at about (960,540) on slide 4 (GET /v1/decks/{id}/threads). The same works for c:ada (Editor) after pressing the Comment button."
   },
   {
    "id": "CMT-11",
@@ -5399,7 +5399,7 @@
    "surfaces": [
     "web"
    ],
-   "acceptance": "On slide 4's full-slide running HTML element, c:bea (Commenter) drags from (300,200) to (800,600) in /decks/{id}. The area is drawn, the comment box opens, and the animation keeps running. The posted thread is an area of about (300,200, 500×400) on slide 4 (GET /decks/{id}/threads)."
+   "acceptance": "On slide 4's full-slide running HTML element, c:bea (Commenter) drags from (300,200) to (800,600) in /decks/{id}. The area is drawn, the comment box opens, and the animation keeps running. The posted thread is an area of about (300,200, 500×400) on slide 4 (GET /v1/decks/{id}/threads)."
   },
   {
    "id": "CMT-12",
@@ -5470,7 +5470,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:bea (Commenter) starts a thread on slide 2. si:designer (Editor) runs `present reply <thread> 'Done in the latest version'`. In /decks/{id}, c:ada (owner) opens the thread and sees c:bea's comment followed by si:designer's reply in the same thread, the reply shown by its si:id. c:ada replies 'Thanks' in the web. `present comments <deck> --json` and GET /decks/{id}/threads show one thread holding the three comments in order."
+   "acceptance": "c:bea (Commenter) starts a thread on slide 2. si:designer (Editor) runs `present reply <thread> 'Done in the latest version'`. In /decks/{id}, c:ada (owner) opens the thread and sees c:bea's comment followed by si:designer's reply in the same thread, the reply shown by its si:id. c:ada replies 'Thanks' in the web. `present comments <deck> --json` and GET /v1/decks/{id}/threads show one thread holding the three comments in order."
   },
   {
    "id": "CMT-18",
@@ -5506,7 +5506,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada (owner) opens c:bea's comment in /decks/{id} and finds no way to edit it. PATCH /comments/{id} with c:ada's token is refused with 403. si:designer (Editor) running `present comment edit <c:bea's comment id> 'x'` fails with a permission error. The text stays unchanged in the web, in `present comments` and in the API."
+   "acceptance": "c:ada (owner) opens c:bea's comment in /decks/{id} and finds no way to edit it. PATCH /v1/comments/{id} with c:ada's token is refused with 403. si:designer (Editor) running `present comment edit <c:bea's comment id> 'x'` fails with a permission error. The text stays unchanged in the web, in `present comments` and in the API."
   },
   {
    "id": "CMT-21",
@@ -5518,7 +5518,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:bea's thread is open. si:designer (Editor) runs `present resolve <thread>`. GET /decks/{id}/threads?state=open no longer includes it, and ?state=resolved does. In /decks/{id}, c:ada and c:bea see it marked resolved wherever it's listed. c:ada (owner) resolves a second thread from the web, and `present comments <deck> --resolved` lists it."
+   "acceptance": "c:bea's thread is open. si:designer (Editor) runs `present resolve <thread>`. GET /v1/decks/{id}/threads?state=open no longer includes it, and ?state=resolved does. In /decks/{id}, c:ada and c:bea see it marked resolved wherever it's listed. c:ada (owner) resolves a second thread from the web, and `present comments <deck> --resolved` lists it."
   },
   {
    "id": "CMT-22",
@@ -5530,7 +5530,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "With her thread resolved, c:bea (Commenter) finds it in /decks/{id} (e.g. with 'Show resolved' on) and reopens it. GET /decks/{id}/threads?state=open includes it again, and c:ada sees it as open. si:designer (Editor) reopens another resolved thread with `present reopen <thread>`, and `present comments <deck>` lists it as open."
+   "acceptance": "With her thread resolved, c:bea (Commenter) finds it in /decks/{id} (e.g. with 'Show resolved' on) and reopens it. GET /v1/decks/{id}/threads?state=open includes it again, and c:ada sees it as open. si:designer (Editor) reopens another resolved thread with `present reopen <thread>`, and `present comments <deck>` lists it as open."
   },
   {
    "id": "CMT-23",
@@ -5554,7 +5554,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Image e_img is at 200,200, 400×300 on slide 2. c:bea (Commenter) clicks it at (300,350), a quarter in from its left edge and halfway down, and posts. si:designer (Editor) also runs `present comment <deck> --slide 2 --point 250,250 --element e_img 'Sharper'`. Then si:designer runs `present set <deck> 2 e_img x=1000 y=400 w=800 h=600`. In /decks/{id}, c:bea's marker is now at about (1200,700) and the CLI one at about (1100,500), the same spots of the moved and scaled image, not the old coordinates. GET /decks/{id}/threads shows both anchors still tied to e_img."
+   "acceptance": "Image e_img is at 200,200, 400×300 on slide 2. c:bea (Commenter) clicks it at (300,350), a quarter in from its left edge and halfway down, and posts. si:designer (Editor) also runs `present comment <deck> --slide 2 --point 250,250 --element e_img 'Sharper'`. Then si:designer runs `present set <deck> 2 e_img x=1000 y=400 w=800 h=600`. In /decks/{id}, c:bea's marker is now at about (1200,700) and the CLI one at about (1100,500), the same spots of the moved and scaled image, not the old coordinates. GET /v1/decks/{id}/threads shows both anchors still tied to e_img."
   },
   {
    "id": "CMT-25",
@@ -5602,7 +5602,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "A thread with one reply is on chart e_chart on slide 2. si:designer (Editor) runs `present delete <deck> 2 e_chart`. GET /decks/{id}/threads?state=all still returns the thread, still open, with both comments. It stays in the web list at /decks/{id} for c:ada and c:bea and in `present comments <deck>`, and it can still be opened, replied to and resolved."
+   "acceptance": "A thread with one reply is on chart e_chart on slide 2. si:designer (Editor) runs `present delete <deck> 2 e_chart`. GET /v1/decks/{id}/threads?state=all still returns the thread, still open, with both comments. It stays in the web list at /decks/{id} for c:ada and c:bea and in `present comments <deck>`, and it can still be opened, replied to and resolved."
   },
   {
    "id": "CMT-29",
@@ -5626,7 +5626,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Slide 3 has an element comment on its title text box and a text comment on its body. si:designer (Editor) runs `present slide delete <deck> 3`. Both threads are still returned by GET /decks/{id}/threads?state=all and are still listed in the web at /decks/{id} and in `present comments <deck>`. Each still shows what it was on: a text box on slide 3, and the quoted passage."
+   "acceptance": "Slide 3 has an element comment on its title text box and a text comment on its body. si:designer (Editor) runs `present slide delete <deck> 3`. Both threads are still returned by GET /v1/decks/{id}/threads?state=all and are still listed in the web at /decks/{id} and in `present comments <deck>`. Each still shows what it was on: a text box on slide 3, and the quoted passage."
   },
   {
    "id": "CMT-31",
@@ -5638,7 +5638,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Slide 3 has a whole-slide, a point and an area comment. si:designer (Editor) runs `present slide delete <deck> 3`. All three threads stay in GET /decks/{id}/threads?state=all, in the web list at /decks/{id} and in `present comments <deck>`, each showing that it was on slide 3."
+   "acceptance": "Slide 3 has a whole-slide, a point and an area comment. si:designer (Editor) runs `present slide delete <deck> 3`. All three threads stay in GET /v1/decks/{id}/threads?state=all, in the web list at /decks/{id} and in `present comments <deck>`, each showing that it was on slide 3."
   },
   {
    "id": "CMT-32",
@@ -5650,7 +5650,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "The deck has threads on the deck and on slides 1–3 (point, area, element and text), one resolved, and one whose element was deleted. With slide 1 showing, c:ada (owner) opens the comments list in /decks/{id}. Every open thread from every slide is in that one list, the deck-wide and deleted-element ones included, and asking for resolved threads (e.g. 'Show resolved') adds the resolved one. `present comments <deck> --all` lists every thread, and GET /decks/{id}/threads?state=all returns them all in one response."
+   "acceptance": "The deck has threads on the deck and on slides 1–3 (point, area, element and text), one resolved, and one whose element was deleted. With slide 1 showing, c:ada (owner) opens the comments list in /decks/{id}. Every open thread from every slide is in that one list, the deck-wide and deleted-element ones included, and asking for resolved threads (e.g. 'Show resolved') adds the resolved one. `present comments <deck> --all` lists every thread, and GET /v1/decks/{id}/threads?state=all returns them all in one response."
   },
   {
    "id": "CMT-33",
@@ -5683,7 +5683,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "si:designer (editor) runs `present comment <deck> --slide 2 \"@c:ada can you check these numbers\"`. Within a few seconds (delivery is queued), the Ting stand-in (port 4323 in the final e2e lane) has exactly one `present.mention.received` for this comment, with `for` = c:ada's Silicon Accounts uuid (the one `GET /accounts/resolve?q=c:ada` returns). Then c:bob (editor) opens /decks/[id] in the web, uses the Comment button on slide 3, types `@c:ada please look` in the comment box and posts it. A second `present.mention.received` for c:ada appears, for that comment."
+   "acceptance": "si:designer (editor) runs `present comment <deck> --slide 2 \"@c:ada can you check these numbers\"`. Within a few seconds (delivery is queued), the Ting stand-in (port 4323 in the final e2e lane) has exactly one `present.mention.received` for this comment, with `for` = c:ada's Silicon Accounts uuid (the one `GET /v1/accounts/resolve?q=c:ada` returns). Then c:bob (editor) opens /decks/[id] in the web, uses the Comment button on slide 3, types `@c:ada please look` in the comment box and posts it. A second `present.mention.received` for c:ada appears, for that comment."
   },
   {
    "id": "MEN-02",
@@ -5771,7 +5771,7 @@
    "surfaces": [
     "service"
    ],
-   "acceptance": "c:ada posts `@si:designer simplify this` on slide 2 in the web, and si:designer gets one ting. She edits that comment in the web (`PATCH /comments/{c}`) to `@si:designer simplify this, @si:writer check the copy`. The Ting stand-in gains exactly one new `present.mention.received`, for si:writer, and no second one for si:designer. A Silicon editing its own comment with `present comment edit <comment> \"... @c:bob\"` sends c:bob one the same way."
+   "acceptance": "c:ada posts `@si:designer simplify this` on slide 2 in the web, and si:designer gets one ting. She edits that comment in the web (`PATCH /v1/comments/{c}`) to `@si:designer simplify this, @si:writer check the copy`. The Ting stand-in gains exactly one new `present.mention.received`, for si:writer, and no second one for si:designer. A Silicon editing its own comment with `present comment edit <comment> \"... @c:bob\"` sends c:bob one the same way."
   },
   {
    "id": "MEN-10",
@@ -5812,7 +5812,7 @@
    "surfaces": [
     "service"
    ],
-   "acceptance": "With `PRESENT_TING_URL` pointing at the Ting stand-in, cause one of each event: a mention, a new comment on someone else's deck, a reply, a resolve and a deck share. For each expected recipient, the stand-in receives a ting (`POST /tings`). Each is accepted with the `present` app's proof, typed with the matching `present.*` name, with `for` = the recipient's uuid. Poll for a few seconds, since delivery is queued."
+   "acceptance": "With `PRESENT_TING_URL` pointing at the Ting stand-in, cause one of each event: a mention, a new comment on someone else's deck, a reply, a resolve and a deck share. For each expected recipient, the stand-in receives a ting (`POST /v1/tings`). Each is accepted with the `present` app's proof, typed with the matching `present.*` name, with `for` = the recipient's uuid. Poll for a few seconds, since delivery is queued."
   },
   {
    "id": "MEN-14",
@@ -6319,7 +6319,7 @@
     "web",
     "renderer"
    ],
-   "acceptance": "An HTML element on slide 2 tries each of the following and writes each outcome into itself: fetch('/api/me', {credentials: 'include'}); a PUT to /api/presentations/<p> that moves the running presentation to slide 3 (the test writes <p> into its JS); reading window.top.document and document.cookie; setting window.top.location. Run it in c:ada's present mode while her follow link is running, and in c:bob's follow view. Observe on both: every attempt fails (no account data, no session cookie, no access to the surrounding page, no navigation), GET /presentations/<p> still reports slide 2, and nothing the element draws appears outside its box."
+   "acceptance": "An HTML element on slide 2 tries each of the following and writes each outcome into itself: fetch('/api/v1/me', {credentials: 'include'}); a PUT to /api/v1/presentations/<p> that moves the running presentation to slide 3 (the test writes <p> into its JS); reading window.top.document and document.cookie; setting window.top.location. Run it in c:ada's present mode while her follow link is running, and in c:bob's follow view. Observe on both: every attempt fails (no account data, no session cookie, no access to the surrounding page, no navigation), GET /v1/presentations/<p> still reports slide 2, and nothing the element draws appears outside its box."
   },
   {
    "id": "PRES-16",
@@ -6330,7 +6330,7 @@
     "web",
     "service"
    ],
-   "acceptance": "Signed-in c:ada clicks Share a follow link in /decks/{id}/present or in the presenter view. Observe: POST /decks/{id}/presentations answers 201 with {id, followUrl, slide, step}; the page shows the link /p/{id} with a copy button; c:bob, who has access, opens it in another browser and gets the follow page for that presentation."
+   "acceptance": "Signed-in c:ada clicks Share a follow link in /decks/{id}/present or in the presenter view. Observe: POST /v1/decks/{id}/presentations answers 201 with {id, followUrl, slide, step}; the page shows the link /p/{id} with a copy button; c:bob, who has access, opens it in another browser and gets the follow page for that presentation."
   },
   {
    "id": "PRES-17",
@@ -6374,7 +6374,7 @@
    "surfaces": [
     "web"
    ],
-   "acceptance": "c:bob follows c:ada's presentation, which is on slide 2. He presses the right arrow, the left arrow and Space, and clicks the slide. Observe: c:bob's follow page stays on slide 2, and GET /presentations/{p} still reports slide 2."
+   "acceptance": "c:bob follows c:ada's presentation, which is on slide 2. He presses the right arrow, the left arrow and Space, and clicks the slide. Observe: c:bob's follow page stays on slide 2, and GET /v1/presentations/{p} still reports slide 2."
   },
   {
    "id": "PRES-21",
@@ -6385,7 +6385,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "si:designer starts a presentation of c:ada's deck (present start <deck>). c:ada, the owner, sends PUT /presentations/{p} {slide: <slide 3>}, and si:scout, an Editor, runs `present goto 3 --presentation <p>`. Observe: both are refused with 403 not_the_presenter; GET /presentations/{p} still reports si:designer's slide, and followers do not move."
+   "acceptance": "si:designer starts a presentation of c:ada's deck (present start <deck>). c:ada, the owner, sends PUT /v1/presentations/{p} {slide: <slide 3>}, and si:scout, an Editor, runs `present goto 3 --presentation <p>`. Observe: both are refused with 403 not_the_presenter; GET /v1/presentations/{p} still reports si:designer's slide, and followers do not move."
   },
   {
    "id": "PRES-22",
@@ -6420,7 +6420,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "c:ada presents her private deck, shared with no one, and passes on the follow link. c:bob, signed in but without access, opens /p/{presentation}: he sees only an access error and no slide content. GET /presentations/{p} and GET /presentations/{p}/live as c:bob answer 403 (or 404). A signed-out browser sees no slide and is asked to sign in. si:scout gets an access error from `present follow <followUrl>`. After `present share <deck> c:bob --role viewer`, the same link shows c:bob the current slide."
+   "acceptance": "c:ada presents her private deck, shared with no one, and passes on the follow link. c:bob, signed in but without access, opens /p/{presentation}: he sees only an access error and no slide content. GET /v1/presentations/{p} and GET /v1/presentations/{p}/live as c:bob answer 403 (or 404). A signed-out browser sees no slide and is asked to sign in. si:scout gets an access error from `present follow <followUrl>`. After `present share <deck> c:bob --role viewer`, the same link shows c:bob the current slide."
   },
   {
    "id": "PRES-25",
@@ -6553,7 +6553,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada, a Viewer of si:designer's deck, clicks Share a follow link in /decks/{id}/present. Observe: POST /decks/{id}/presentations answers 201 with a followUrl, and the link /p/{presentation} is shown. c:bob, also a Viewer, opens it, sees c:ada's current slide, and moves when she presses the right arrow."
+   "acceptance": "c:ada, a Viewer of si:designer's deck, clicks Share a follow link in /decks/{id}/present. Observe: POST /v1/decks/{id}/presentations answers 201 with a followUrl, and the link /p/{presentation} is shown. c:bob, also a Viewer, opens it, sees c:ada's current slide, and moves when she presses the right arrow."
   },
   {
    "id": "PRES-37",
@@ -6666,7 +6666,7 @@
     "service",
     "cli"
    ],
-   "acceptance": "Within one minute, si:designer runs three separate commands: `present set <deck> 1 <el> x=100`, then `present set <deck> 1 <el> style.fill=#0000ff`, then a change to slide 1's notes. The history shows these as one version. Take the update numbers between the previous version and this one from `present versions <deck> --json` (GET /decks/{id}/versions). Reading the deck at those numbers with `present read <deck> --version N --json` (GET /decks/{id}/content?version=N&format=json) shows the deck after the first change only, then after the first two, then after all three."
+   "acceptance": "Within one minute, si:designer runs three separate commands: `present set <deck> 1 <el> x=100`, then `present set <deck> 1 <el> style.fill=#0000ff`, then a change to slide 1's notes. The history shows these as one version. Take the update numbers between the previous version and this one from `present versions <deck> --json` (GET /v1/decks/{id}/versions). Reading the deck at those numbers with `present read <deck> --version N --json` (GET /v1/decks/{id}/content?version=N&format=json) shows the deck after the first change only, then after the first two, then after all three."
   },
   {
    "id": "VER-09",
@@ -6878,7 +6878,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "c:carol and si:critic (commenters) and si:reader and c:dan (viewers) each run `present compare <deck> A B`. Each is refused with a clear error and gets no diff. On a public deck, GET /decks/{id}/compare?from=A&to=B without a token is refused too."
+   "acceptance": "c:carol and si:critic (commenters) and si:reader and c:dan (viewers) each run `present compare <deck> A B`. Each is refused with a clear error and gets no diff. On a public deck, GET /v1/decks/{id}/compare?from=A&to=B without a token is refused too."
   },
   {
    "id": "VER-26",
@@ -7139,7 +7139,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "At the Accounts test stack, mint a short-lived token for si:designer and pipe it to `present login --slt-stdin` under si:designer's own SILICON_HOME. `present login status --json` reports authenticated as si:designer. `present new \"Silicon deck\"` then succeeds, and `GET /decks/{id}` shows si:designer (its Accounts uuid, shown as si:designer) as owner and creator. No Carbon signs in at any point."
+   "acceptance": "At the Accounts test stack, mint a short-lived token for si:designer and pipe it to `present login --slt-stdin` under si:designer's own SILICON_HOME. `present login status --json` reports authenticated as si:designer. `present new \"Silicon deck\"` then succeeds, and `GET /v1/decks/{id}` shows si:designer (its Accounts uuid, shown as si:designer) as owner and creator. No Carbon signs in at any point."
   },
   {
    "id": "SIL-002",
@@ -7183,7 +7183,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "c:ada drags a text box to x=140, y=900 in the web editor, and `GET /decks/{id}/content?format=json` confirms it. In `present read <deck>`, that element's entry shows its position as 140, 900 in slide pixels."
+   "acceptance": "c:ada drags a text box to x=140, y=900 in the web editor, and `GET /v1/decks/{id}/content?format=json` confirms it. In `present read <deck>`, that element's entry shows its position as 140, 900 in slide pixels."
   },
   {
    "id": "SIL-006",
@@ -7381,7 +7381,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer saves `GET /decks/{id}/content?format=json` at version N, runs `present set <deck> 2 <box> x=300`, then reads the content again. The only difference is that box's x. The matching `update` event on `GET /decks/{id}/live` lists only slide 2 in `touched`."
+   "acceptance": "si:designer saves `GET /v1/decks/{id}/content?format=json` at version N, runs `present set <deck> 2 <box> x=300`, then reads the content again. The only difference is that box's x. The matching `update` event on `GET /v1/decks/{id}/live` lists only slide 2 in `touched`."
   },
   {
    "id": "SIL-023",
@@ -7461,7 +7461,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "In the web editor, c:ada builds a deck with a theme, a master footer, and five slides holding every element kind and speaker notes. si:designer runs `present pull <deck> q4/`. Together, the folder's files hold the theme, the master, every slide in order with all its elements and fields, and every slide's notes, all matching `GET /decks/{id}/content?format=json` at the pulled version."
+   "acceptance": "In the web editor, c:ada builds a deck with a theme, a master footer, and five slides holding every element kind and speaker notes. si:designer runs `present pull <deck> q4/`. Together, the folder's files hold the theme, the master, every slide in order with all its elements and fields, and every slide's notes, all matching `GET /v1/decks/{id}/content?format=json` at the pulled version."
   },
   {
    "id": "SIL-030",
@@ -7483,7 +7483,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "The deck uses an uploaded image, a video and an audio file. After `present pull`, the folder has one file per asset (for example under `assets/`). Each file's sha256 equals the bytes from `GET /assets/{id}`, and the slide files refer to those files."
+   "acceptance": "The deck uses an uploaded image, a video and an audio file. After `present pull`, the folder has one file per asset (for example under `assets/`). Each file's sha256 equals the bytes from `GET /v1/assets/{id}`, and the slide files refer to those files."
   },
   {
    "id": "SIL-032",
@@ -7505,7 +7505,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "In the pulled folder, si:designer changes slide 1's title text to \"Pushed title\" and a box's x to 222, then runs `present push q4/ --summary \"Folder edits\"`. `GET /decks/{id}/content` shows both changes, and c:ada's open editor shows them live."
+   "acceptance": "In the pulled folder, si:designer changes slide 1's title text to \"Pushed title\" and a box's x to 222, then runs `present push q4/ --summary \"Folder edits\"`. `GET /v1/decks/{id}/content` shows both changes, and c:ada's open editor shows them live."
   },
   {
    "id": "SIL-034",
@@ -7604,7 +7604,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer copies `photo2.png` into the folder and points an image element's src at it, then pushes. The content shows that element's src as `asset:<new id>`, `GET /assets/<new id>` returns photo2.png's bytes, and the render shows the new picture."
+   "acceptance": "si:designer copies `photo2.png` into the folder and points an image element's src at it, then pushes. The content shows that element's src as `asset:<new id>`, `GET /v1/assets/<new id>` returns photo2.png's bytes, and the render shows the new picture."
   },
   {
    "id": "SIL-043",
@@ -7637,7 +7637,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present pull <deck> q4/` and then `present push q4/` without editing anything. The deck's version is unchanged, and `GET /decks/{id}/versions` shows no new change by si:designer."
+   "acceptance": "si:designer runs `present pull <deck> q4/` and then `present push q4/` without editing anything. The deck's version is unchanged, and `GET /v1/decks/{id}/versions` shows no new change by si:designer."
   },
   {
    "id": "SIL-046",
@@ -7670,7 +7670,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present comment <deck> --deck \"Looks great\"`. `GET /decks/{id}/threads` has a new thread by si:designer anchored to the deck, and c:ada sees it in the web editor as a comment on the whole deck."
+   "acceptance": "si:designer runs `present comment <deck> --deck \"Looks great\"`. `GET /v1/decks/{id}/threads` has a new thread by si:designer anchored to the deck, and c:ada sees it in the web editor as a comment on the whole deck."
   },
   {
    "id": "SIL-049",
@@ -7736,7 +7736,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "c:ada starts a thread in the web editor. si:designer runs `present reply <thread> \"Done in v43\"`. The thread in `GET /decks/{id}/threads` and in c:ada's editor shows si:designer's reply after c:ada's comment."
+   "acceptance": "c:ada starts a thread in the web editor. si:designer runs `present reply <thread> \"Done in v43\"`. The thread in `GET /v1/decks/{id}/threads` and in c:ada's editor shows si:designer's reply after c:ada's comment."
   },
   {
    "id": "SIL-055",
@@ -7758,7 +7758,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present resolve <thread>` on c:ada's thread. `GET /decks/{id}/threads?state=resolved` lists it as resolved by si:designer, and it leaves the open threads in c:ada's editor."
+   "acceptance": "si:designer runs `present resolve <thread>` on c:ada's thread. `GET /v1/decks/{id}/threads?state=resolved` lists it as resolved by si:designer, and it leaves the open threads in c:ada's editor."
   },
   {
    "id": "SIL-057",
@@ -7769,7 +7769,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "After a thread has been resolved, si:designer runs `present reopen <thread>`. The thread is open again in `GET /decks/{id}/threads?state=open` and in c:ada's editor."
+   "acceptance": "After a thread has been resolved, si:designer runs `present reopen <thread>`. The thread is open again in `GET /v1/decks/{id}/threads?state=open` and in c:ada's editor."
   },
   {
    "id": "SIL-058",
@@ -7880,7 +7880,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present start <deck>`. It prints a presentation id and a follow link (`/p/<presentation>`), and `GET /presentations/{p}` shows the presentation on the first slide."
+   "acceptance": "si:designer runs `present start <deck>`. It prints a presentation id and a follow link (`/p/<presentation>`), and `GET /v1/presentations/{p}` shows the presentation on the first slide."
   },
   {
    "id": "SIL-068",
@@ -7891,7 +7891,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "On a deck with no click animations, during si:designer's presentation, `present next` moves the presentation to slide 2 (`GET /presentations/{p}` shows slide 2's id). Running it again moves to slide 3."
+   "acceptance": "On a deck with no click animations, during si:designer's presentation, `present next` moves the presentation to slide 2 (`GET /v1/presentations/{p}` shows slide 2's id). Running it again moves to slide 3."
   },
   {
    "id": "SIL-069",
@@ -7902,7 +7902,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "From slide 3 of si:designer's presentation, `present prev` moves it back to slide 2, as `GET /presentations/{p}` shows."
+   "acceptance": "From slide 3 of si:designer's presentation, `present prev` moves it back to slide 2, as `GET /v1/presentations/{p}` shows."
   },
   {
    "id": "SIL-070",
@@ -7925,7 +7925,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present stop`. `GET /presentations/{p}` reports the presentation ended, c:ada's `/p/<presentation>` page shows it ended, and `present next` is refused afterwards."
+   "acceptance": "si:designer runs `present stop`. `GET /v1/presentations/{p}` reports the presentation ended, c:ada's `/p/<presentation>` page shows it ended, and `present next` is refused afterwards."
   },
   {
    "id": "SIL-072",
@@ -8057,7 +8057,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present new \"Q4 review\"`, which prints a deck id. `GET /decks/{id}` shows the title \"Q4 review\" with si:designer as owner and creator, and `present list` shows the deck."
+   "acceptance": "si:designer runs `present new \"Q4 review\"`, which prints a deck id. `GET /v1/decks/{id}` shows the title \"Q4 review\" with si:designer as owner and creator, and `present list` shows the deck."
   },
   {
    "id": "SIL-084",
@@ -8090,7 +8090,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present folder new \"Clients\"`, which prints a folder id. `GET /folders/{id}` shows the name \"Clients\" with si:designer as owner."
+   "acceptance": "si:designer runs `present folder new \"Clients\"`, which prints a folder id. `GET /v1/folders/{id}` shows the name \"Clients\" with si:designer as owner."
   },
   {
    "id": "SIL-087",
@@ -8101,7 +8101,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present move <deck> <folder>`. `GET /decks?scope=mine&folder=<folder>` lists the deck, and `present list --folder <folder>` shows it."
+   "acceptance": "si:designer runs `present move <deck> <folder>`. `GET /v1/decks?scope=mine&folder=<folder>` lists the deck, and `present list --folder <folder>` shows it."
   },
   {
    "id": "SIL-088",
@@ -8112,7 +8112,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present folder move <child> <parent>`. `GET /folders/{child}` shows the parent, and `present folder list --parent <parent>` lists the child."
+   "acceptance": "si:designer runs `present folder move <child> <parent>`. `GET /v1/folders/{child}` shows the parent, and `present folder list --parent <parent>` lists the child."
   },
   {
    "id": "SIL-089",
@@ -8124,7 +8124,7 @@
     "service",
     "web"
    ],
-   "acceptance": "c:ada shares folder F with si:designer as Editor. si:designer runs `present new \"Draft\" --folder F`. `GET /decks/{id}` shows owner c:ada and creator si:designer, and c:ada sees \"Draft\" among her decks at `/decks`, shown as created by si:designer."
+   "acceptance": "c:ada shares folder F with si:designer as Editor. si:designer runs `present new \"Draft\" --folder F`. `GET /v1/decks/{id}` shows owner c:ada and creator si:designer, and c:ada sees \"Draft\" among her decks at `/decks`, shown as created by si:designer."
   },
   {
    "id": "SIL-090",
@@ -8135,7 +8135,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present transfer <deck> c:ada`. `GET /decks/{id}` still shows si:designer as owner until c:ada accepts the transfer at `/decks`. After she accepts, the owner is c:ada."
+   "acceptance": "si:designer runs `present transfer <deck> c:ada`. `GET /v1/decks/{id}` still shows si:designer as owner until c:ada accepts the transfer at `/decks`. After she accepts, the owner is c:ada."
   },
   {
    "id": "SIL-091",
@@ -8146,7 +8146,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present transfer <folder> c:ada --folder`. The folder stays si:designer's until c:ada accepts. After she accepts, `GET /folders/{id}` shows c:ada as owner."
+   "acceptance": "si:designer runs `present transfer <folder> c:ada --folder`. The folder stays si:designer's until c:ada accepts. After she accepts, `GET /v1/folders/{id}` shows c:ada as owner."
   },
   {
    "id": "SIL-092",
@@ -8168,7 +8168,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present trash <deck>`. The deck leaves `present list` and shows in `present list --trash`, and `GET /decks/{id}/versions` still lists every version."
+   "acceptance": "si:designer runs `present trash <deck>`. The deck leaves `present list` and shows in `present list --trash`, and `GET /v1/decks/{id}/versions` still lists every version."
   },
   {
    "id": "SIL-094",
@@ -8344,7 +8344,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present add image <deck> 3 photo.png --alt \"Gradient\"`, then `present set <deck> 3 <id> fit=cover`. The image's src is `asset:<id>`, `GET /assets/{id}` returns photo.png's bytes, alt is \"Gradient\" and fit is cover. `present render` shows the picture."
+   "acceptance": "si:designer runs `present add image <deck> 3 photo.png --alt \"Gradient\"`, then `present set <deck> 3 <id> fit=cover`. The image's src is `asset:<id>`, `GET /v1/assets/{id}` returns photo.png's bytes, alt is \"Gradient\" and fit is cover. `present render` shows the picture."
   },
   {
    "id": "SIL-110",
@@ -8589,7 +8589,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer adds spinner.gif to slide 2 through the CLI. `GET /assets/{id}` returns the same bytes, and the GIF animates in c:ada's editor."
+   "acceptance": "si:designer adds spinner.gif to slide 2 through the CLI. `GET /v1/assets/{id}` returns the same bytes, and the GIF animates in c:ada's editor."
   },
   {
    "id": "SIL-132",
@@ -8612,7 +8612,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present share <deck> c:ada --role commenter`. `GET /decks/{id}/access` lists c:ada as commenter, the deck shows in c:ada's shared decks at `/decks`, and the Ting stand-in records `present.deck.shared` for c:ada."
+   "acceptance": "si:designer runs `present share <deck> c:ada --role commenter`. `GET /v1/decks/{id}/access` lists c:ada as commenter, the deck shows in c:ada's shared decks at `/decks`, and the Ting stand-in records `present.deck.shared` for c:ada."
   },
   {
    "id": "SIL-134",
@@ -8623,7 +8623,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present share <deck> si:intern --role editor`. `GET /decks/{id}/access` lists si:intern as editor, and `present list --shared` run as si:intern shows the deck."
+   "acceptance": "si:designer runs `present share <deck> si:intern --role editor`. `GET /v1/decks/{id}/access` lists si:intern as editor, and `present list --shared` run as si:intern shows the deck."
   },
   {
    "id": "SIL-135",
@@ -8634,7 +8634,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "si:designer runs `present share <deck> newcomer@example.test --role viewer`. `GET /decks/{id}/access` shows a pending invite for that address. Once an account with that verified email is made at the Accounts test stack and signs in, it can view the deck."
+   "acceptance": "si:designer runs `present share <deck> newcomer@example.test --role viewer`. `GET /v1/decks/{id}/access` shows a pending invite for that address. Once an account with that verified email is made at the Accounts test stack and signs in, it can view the deck."
   },
   {
    "id": "SIL-136",
@@ -8656,7 +8656,7 @@
     "cli",
     "service"
    ],
-   "acceptance": "c:ada shares her deck with si:designer as Editor. si:designer runs `present share <deck> c:ben --role viewer`, and c:ben gets view access, as `GET /decks/{id}/access` shows."
+   "acceptance": "c:ada shares her deck with si:designer as Editor. si:designer runs `present share <deck> c:ben --role viewer`, and c:ben gets view access, as `GET /v1/decks/{id}/access` shows."
   },
   {
    "id": "SIL-138",
@@ -8756,7 +8756,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Local e2e lane (web PUBLIC_URL http://localhost:4320, service 4321, converter 4322, Ting stand-in 4323). si:designer runs `present start <deck>`: both the printed follow link and `followUrl` from POST /decks/{id}/presentations start with http://localhost:4320/p/. c:bob comments on c:ada's deck: the Ting stand-in records a `present.comment.created` whose deck link starts with http://localhost:4320/decks/<id>. After `present public <deck> view`, the link c:ada copies from the web share dialog starts with http://localhost:4320/decks/. No link contains :4321 or :4322. Against the deployed stack, the same links start with https://present.teamofsilicons.com/."
+   "acceptance": "Local e2e lane (web PUBLIC_URL http://localhost:4320, service 4321, converter 4322, Ting stand-in 4323). si:designer runs `present start <deck>`: both the printed follow link and `followUrl` from POST /v1/decks/{id}/presentations start with http://localhost:4320/p/. c:bob comments on c:ada's deck: the Ting stand-in records a `present.comment.created` whose deck link starts with http://localhost:4320/decks/<id>. After `present public <deck> view`, the link c:ada copies from the web share dialog starts with http://localhost:4320/decks/. No link contains :4321 or :4322. Against the deployed stack, the same links start with https://present.teamofsilicons.com/."
   },
   {
    "id": "LOOK-03",
@@ -8886,7 +8886,7 @@
     "web",
     "converter"
    ],
-   "acceptance": "si:designer runs `present new 'Blank'`, `present new 'Copy' --from <deck>@<version>`, `present open page.html` (an ordinary web page that links to other pages) and `present open clip.mp4`. Each returns a deck id, and `present read <id> --json` shows deck JSON with a `slides` array. The web page arrives as one slide holding one full-slide HTML element; the video arrives as one slide holding a video element. c:ada finds that every create or open-a-file action in the web leads to /decks/<id> showing slides. POST /docs, /sites and /pages return 404.",
+   "acceptance": "si:designer runs `present new 'Blank'`, `present new 'Copy' --from <deck>@<version>`, `present open page.html` (an ordinary web page that links to other pages) and `present open clip.mp4`. Each returns a deck id, and `present read <id> --json` shows deck JSON with a `slides` array. The web page arrives as one slide holding one full-slide HTML element; the video arrives as one slide holding a video element. c:ada finds that every create or open-a-file action in the web leads to /decks/<id> showing slides. POST /v1/docs, /v1/sites and /v1/pages return 404.",
    "critic": [
     {
      "problem": "Overstated: it requires an opened web page to become exactly one slide holding one full-slide HTML element, and an opened video to become exactly one slide. The text only says Silicon Present is 'just normal slides' and that opening a file creates a new deck.",
@@ -8940,7 +8940,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada opens every editor menu, the share dialog and the /decks row menu: no 'Publish', 'Publish to the web', 'Post' or 'Submit to gallery' action exists. The share dialog offers only invites (c:id, si:id or email, with a role) and the public switch (off, view, comment, edit). Turning the switch on gives the deck's own link and nothing else. si:designer's `present publish <deck>` fails as an unknown command, and `present --help` lists no publish command. POST /decks/{id}/publish returns 404."
+   "acceptance": "c:ada opens every editor menu, the share dialog and the /decks row menu: no 'Publish', 'Publish to the web', 'Post' or 'Submit to gallery' action exists. The share dialog offers only invites (c:id, si:id or email, with a role) and the public switch (off, view, comment, edit). Turning the switch on gives the deck's own link and nothing else. si:designer's `present publish <deck>` fails as an unknown command, and `present --help` lists no publish command. POST /v1/decks/{id}/publish returns 404."
   },
   {
    "id": "NOT-06",
@@ -8952,7 +8952,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada owns a public deck (`present public <deck> view`) and is presenting it. A signed-out visitor and c:bob (no access to anything of ada's) follow every link from /, /decks, ada's public deck page and /p/<presentation>. No page shows any of ada's decks except the one opened by its link. The public deck page shows no 'more from c:ada', related or recommended decks. Clicking ada's c:id or pfp opens no page listing her decks. On the web, GET /explore, /gallery and /discover return 404. GET /decks?scope=public returns a validation error with no decks. `present --help` lists no browse or explore command."
+   "acceptance": "c:ada owns a public deck (`present public <deck> view`) and is presenting it. A signed-out visitor and c:bob (no access to anything of ada's) follow every link from /, /decks, ada's public deck page and /p/<presentation>. No page shows any of ada's decks except the one opened by its link. The public deck page shows no 'more from c:ada', related or recommended decks. Clicking ada's c:id or pfp opens no page listing her decks. On the web, GET /explore, /gallery and /discover return 404. GET /v1/decks?scope=public returns a validation error with no decks. `present --help` lists no browse or explore command."
   },
   {
    "id": "NOT-07",
@@ -8964,7 +8964,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada makes a deck titled 'zebracorn 7f3', with that word on a slide, and runs `present public <deck> view`; the test then repeats with comment and edit. c:bob has never been invited and has never opened the link. He runs `present list`, `present list --shared` and `present search zebracorn`, calls GET /decks?scope=mine, GET /decks?scope=shared and GET /search?q=zebracorn, and checks the web /decks (his own and shared with him) and its search. In every mode, the deck appears in none of them. Unauthenticated GET /decks and GET /search?q=zebracorn return 401 with no decks. bob opening the deck's link still shows the deck."
+   "acceptance": "c:ada makes a deck titled 'zebracorn 7f3', with that word on a slide, and runs `present public <deck> view`; the test then repeats with comment and edit. c:bob has never been invited and has never opened the link. He runs `present list`, `present list --shared` and `present search zebracorn`, calls GET /v1/decks?scope=mine, GET /v1/decks?scope=shared and GET /v1/search?q=zebracorn, and checks the web /decks (his own and shared with him) and its search. In every mode, the deck appears in none of them. Unauthenticated GET /v1/decks and GET /v1/search?q=zebracorn return 401 with no decks. bob opening the deck's link still shows the deck."
   },
   {
    "id": "NOT-08",
@@ -8986,7 +8986,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada walks every web page and menu (header, account menu, /decks, share dialog, /transfers). No team, workspace or organization switcher, creation, membership or settings appears. No string a Carbon or Silicon reads offers a team, workspace or organization as a place decks live, an owner, or a group to join; the Team of Silicons name and domain are the only exception. `present --help` and every subcommand's --help show no team, org or workspace command or flag; `present teams` and `present list --team x` fail as unknown. GET /teams, /orgs and /workspaces return 404."
+   "acceptance": "c:ada walks every web page and menu (header, account menu, /decks, share dialog, /transfers). No team, workspace or organization switcher, creation, membership or settings appears. No string a Carbon or Silicon reads offers a team, workspace or organization as a place decks live, an owner, or a group to join; the Team of Silicons name and domain are the only exception. `present --help` and every subcommand's --help show no team, org or workspace command or flag; `present teams` and `present list --team x` fail as unknown. GET /v1/teams, /v1/orgs and /v1/workspaces return 404."
   },
   {
    "id": "NOT-10",
@@ -8998,7 +8998,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada runs `present transfer <deck> team:design` and `present transfer <folder> team:design --folder`, and POSTs a body with to set to team:design to /decks/{id}/transfer and /folders/{id}/transfer. Each is refused with a 4xx whose hint says only a c:id or si:id can receive it. GET /decks/{id}, `present read <deck> --json` and the web each show owner and creator as a single c:id or si:id with name and pfp. That includes a deck c:bob created inside ada's shared folder (owner c:ada, creator c:bob)."
+   "acceptance": "c:ada runs `present transfer <deck> team:design` and `present transfer <folder> team:design --folder`, and POSTs a body with to set to team:design to /v1/decks/{id}/transfer and /v1/folders/{id}/transfer. Each is refused with a 4xx whose hint says only a c:id or si:id can receive it. GET /v1/decks/{id}, `present read <deck> --json` and the web each show owner and creator as a single c:id or si:id with name and pfp. That includes a deck c:bob created inside ada's shared folder (owner c:ada, creator c:bob)."
   },
   {
    "id": "NOT-11",
@@ -9010,7 +9010,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada runs `present share <deck> team:design --role viewer`, `present share <deck> @example.com --role viewer` and `present share <folder> example.com --role viewer --folder`. She also POSTs the same `to` values to /decks/{id}/access and /folders/{id}/access. Each is refused with a 4xx naming the accepted forms: c:id, si:id or an email address. The web share dialog's invite field accepts only a c:id, si:id or email and offers no group, team or domain option. GET /decks/{id}/access lists only accounts and pending emails."
+   "acceptance": "c:ada runs `present share <deck> team:design --role viewer`, `present share <deck> @example.com --role viewer` and `present share <folder> example.com --role viewer --folder`. She also POSTs the same `to` values to /v1/decks/{id}/access and /v1/folders/{id}/access. Each is refused with a 4xx naming the accepted forms: c:id, si:id or an email address. The web share dialog's invite field accepts only a c:id, si:id or email and offers no group, team or domain option. GET /v1/decks/{id}/access lists only accounts and pending emails."
   },
   {
    "id": "NOT-12",
@@ -9022,7 +9022,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada sends PUT /decks/{id}/public with mode 'team', 'org' and 'domain'. Each returns a 400 validation error listing off, view, comment and edit. `present public <deck> team` is refused with the same choices. The web share dialog's public switch offers only those modes, each worded for anyone with the link."
+   "acceptance": "c:ada sends PUT /v1/decks/{id}/public with mode 'team', 'org' and 'domain'. Each returns a 400 validation error listing off, view, comment and edit. `present public <deck> team` is refused with the same choices. The web share dialog's public switch offers only those modes, each worded for anyone with the link."
   },
   {
    "id": "X-SIGN-01",
@@ -9044,7 +9044,7 @@
     "web",
     "service"
    ],
-   "acceptance": "c:ada edits /decks/<id> while the test makes her access token expire (short token lifetime on the Accounts test stack). She types 'After expiry', and within 5 s it is in GET /decks/<id>/content with no sign-in prompt. Then her session is revoked at Silicon Accounts. She types 'Before sign-in', is asked to sign in, signs in through Silicon Accounts and lands back in the deck. Both texts are in the deck JSON and in c:bea's open editor.",
+   "acceptance": "c:ada edits /decks/<id> while the test makes her access token expire (short token lifetime on the Accounts test stack). She types 'After expiry', and within 5 s it is in GET /v1/decks/<id>/content with no sign-in prompt. Then her session is revoked at Silicon Accounts. She types 'Before sign-in', is asked to sign in, signs in through Silicon Accounts and lands back in the deck. Both texts are in the deck JSON and in c:bea's open editor.",
    "critic_added": true
   },
   {
@@ -9057,7 +9057,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada shares folder F with si:designer as editor and with si:writer as viewer. si:designer runs `present folder new 'Drafts' --parent F --json`. GET /folders/<new> shows owner c:ada and creator si:designer. c:ada sees the folder inside F on /decks?folder=F, marked as made by si:designer. The folder is not in si:designer's own `present folder list`, but si:designer can still reach it through F. The same command run by si:writer is refused.",
+   "acceptance": "c:ada shares folder F with si:designer as editor and with si:writer as viewer. si:designer runs `present folder new 'Drafts' --parent F --json`. GET /v1/folders/<new> shows owner c:ada and creator si:designer. c:ada sees the folder inside F on /decks?folder=F, marked as made by si:designer. The folder is not in si:designer's own `present folder list`, but si:designer can still reach it through F. The same command run by si:writer is refused.",
    "critic_added": true
   },
   {
@@ -9070,7 +9070,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "si:designer's folder F holds deck D (shared with c:ada) and folder G, which holds deck H (public). Deck K was moved out of F earlier. si:designer runs `present folder trash F`, then `present folder delete F --confirm '<F's name>'`. GET /decks/D, /folders/G and /decks/H return 404 for si:designer, for c:ada and with no token. `present untrash D` fails with not found. H's public link no longer opens. K is unchanged and still in `present list`.",
+   "acceptance": "si:designer's folder F holds deck D (shared with c:ada) and folder G, which holds deck H (public). Deck K was moved out of F earlier. si:designer runs `present folder trash F`, then `present folder delete F --confirm '<F's name>'`. GET /v1/decks/D, /v1/folders/G and /v1/decks/H return 404 for si:designer, for c:ada and with no token. `present untrash D` fails with not found. H's public link no longer opens. K is unchanged and still in `present list`.",
    "critic_added": true
   },
   {
@@ -9083,7 +9083,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "Public deck D has an uploaded image, two threads, several versions and a running presentation that someone follows at /p/<p>. Its owner trashes D and runs `present delete D --permanent --confirm '<title>'`. With the owner's token and with no token, all of these return 404: GET /assets/<image id>, GET /decks/D/threads, GET /decks/D/versions, GET /decks/D/content?version=1 and GET /presentations/<p>. The open follow page says the presentation is gone.",
+   "acceptance": "Public deck D has an uploaded image, two threads, several versions and a running presentation that someone follows at /p/<p>. Its owner trashes D and runs `present delete D --permanent --confirm '<title>'`. With the owner's token and with no token, all of these return 404: GET /v1/assets/<image id>, GET /v1/decks/D/threads, GET /v1/decks/D/versions, GET /v1/decks/D/content?version=1 and GET /v1/presentations/<p>. The open follow page says the presentation is gone.",
    "critic_added": true
   },
   {
@@ -9121,7 +9121,7 @@
     "service",
     "renderer"
    ],
-   "acceptance": "c:ada copies a slide holding an uploaded image and a video from her private deck A. She pastes it into deck B and shares B with c:bea, who has no access to A. In B, c:bea sees the image and can play the video. GET /assets/<id> for B's elements returns 200 for c:bea, and `present render B <n>` shows the picture. After c:ada permanently deletes A, the image and video in B still work.",
+   "acceptance": "c:ada copies a slide holding an uploaded image and a video from her private deck A. She pastes it into deck B and shares B with c:bea, who has no access to A. In B, c:bea sees the image and can play the video. GET /v1/assets/<id> for B's elements returns 200 for c:bea, and `present render B <n>` shows the picture. After c:ada permanently deletes A, the image and video in B still work.",
    "critic_added": true
   },
   {
@@ -9162,7 +9162,7 @@
     "renderer",
     "converter"
    ],
-   "acceptance": "In /decks/<id>, c:ada crops an image to its left half (Crop, then drag the handles). The editor, present mode, `present render` and the .pptx download (as a cropped picture) show only the left half. GET /assets/<id> still returns the whole original file. Resetting the crop shows the whole image again.",
+   "acceptance": "In /decks/<id>, c:ada crops an image to its left half (Crop, then drag the handles). The editor, present mode, `present render` and the .pptx download (as a cropped picture) show only the left half. GET /v1/assets/<id> still returns the whole original file. Resetting the crop shows the whole image again.",
    "critic_added": true
   },
   {
@@ -9378,7 +9378,7 @@
    "surfaces": [
     "web"
    ],
-   "acceptance": "c:ada zooms /decks/<id> to 200%. The slide is drawn twice as large and can be scrolled, and dragging an element 100 screen px moves it 50 slide px. Fit shows the whole slide again. GET /decks/<id> shows the same version before and after zooming.",
+   "acceptance": "c:ada zooms /decks/<id> to 200%. The slide is drawn twice as large and can be scrolled, and dragging an element 100 screen px moves it 50 slide px. Fit shows the whole slide again. GET /v1/decks/<id> shows the same version before and after zooming.",
    "critic_added": true
   },
   {
@@ -9523,7 +9523,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada (the owner) shares deck D with c:bea as editor and with si:designer as viewer. While c:bea has /decks/D open, c:ada changes her to commenter in the share dialog. Within 2 s c:bea can no longer edit (her next POST /decks/D/updates returns 403), but she can still comment. c:ada runs `present share D si:designer --role editor`, and `present add text D 1 'x'` run by si:designer then succeeds. GET /decks/D/access lists each of them once, with the new role. The same works on a folder.",
+   "acceptance": "c:ada (the owner) shares deck D with c:bea as editor and with si:designer as viewer. While c:bea has /decks/D open, c:ada changes her to commenter in the share dialog. Within 2 s c:bea can no longer edit (her next POST /v1/decks/D/updates returns 403), but she can still comment. c:ada runs `present share D si:designer --role editor`, and `present add text D 1 'x'` run by si:designer then succeeds. GET /v1/decks/D/access lists each of them once, with the new role. The same works on a folder.",
    "critic_added": true
   },
   {
@@ -9536,7 +9536,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada shares deck D with c:bea (editor), si:designer (commenter) and the pending address new-<random>@example.test, and shares folder F (which holds deck E) with c:bea as viewer. c:bea has /decks/D open and has edited and commented on it. c:ada removes c:bea from D in the share dialog, runs `present unshare D si:designer`, withdraws the email invite and removes c:bea from F. Within a few seconds c:bea's open editor shows she no longer has access and receives no further updates. D and E leave her Shared with me, and GET /decks/D/content and /decks/E/content return 403 or 404 for her token. `present read D` fails for si:designer. Signing up with the withdrawn email gives no access. c:bea's earlier changes and comments are still in D's history and threads, attributed to c:bea.",
+   "acceptance": "c:ada shares deck D with c:bea (editor), si:designer (commenter) and the pending address new-<random>@example.test, and shares folder F (which holds deck E) with c:bea as viewer. c:bea has /decks/D open and has edited and commented on it. c:ada removes c:bea from D in the share dialog, runs `present unshare D si:designer`, withdraws the email invite and removes c:bea from F. Within a few seconds c:bea's open editor shows she no longer has access and receives no further updates. D and E leave her Shared with me, and GET /v1/decks/D/content and /v1/decks/E/content return 403 or 404 for her token. `present read D` fails for si:designer. Signing up with the withdrawn email gives no access. c:bea's earlier changes and comments are still in D's history and threads, attributed to c:bea.",
    "critic_added": true
   },
   {
@@ -9549,7 +9549,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "c:ada owns D and shares it with si:designer and c:bea as editors. si:designer runs `present public D comment` and `present public D edit`, and c:bea tries the same in the share dialog (PUT /decks/D/public {mode: 'comment' or 'edit'} with her token). Each attempt is refused with a clear error, and GET /decks/D still shows the public mode c:ada set. c:ada can still set comment and edit herself (SHR-51, SHR-53).",
+   "acceptance": "c:ada owns D and shares it with si:designer and c:bea as editors. si:designer runs `present public D comment` and `present public D edit`, and c:bea tries the same in the share dialog (PUT /v1/decks/D/public {mode: 'comment' or 'edit'} with her token). Each attempt is refused with a clear error, and GET /v1/decks/D still shows the public mode c:ada set. c:ada can still set comment and edit herself (SHR-51, SHR-53).",
    "critic_added": true
   },
   {
@@ -9562,7 +9562,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "D is public (view). c:ada presents it with a follow link. One signed-out browser has /p/<presentation> open, another has /decks/D/present open, and si:writer, who was never invited, runs `present follow <followUrl>`. c:ada turns the public switch off and moves to the next slide. None of the three receives the move: their streams end or deliver nothing more, and reloading shows no slide. GET /presentations/<p> with no token returns 401, 403 or 404, and `present follow` exits with a no-access error. c:bea, invited as a viewer, keeps following.",
+   "acceptance": "D is public (view). c:ada presents it with a follow link. One signed-out browser has /p/<presentation> open, another has /decks/D/present open, and si:writer, who was never invited, runs `present follow <followUrl>`. c:ada turns the public switch off and moves to the next slide. None of the three receives the move: their streams end or deliver nothing more, and reloading shows no slide. GET /v1/presentations/<p> with no token returns 401, 403 or 404, and `present follow` exits with a no-access error. c:bea, invited as a viewer, keeps following.",
    "critic_added": true
   },
   {
@@ -9602,7 +9602,7 @@
     "cli",
     "converter"
    ],
-   "acceptance": "c:ada runs `present public <deck> view`. A browser with no session at /decks/<id> downloads .pdf and .pptx, and GET /decks/<id>/export?format=... with no token returns 200 with the file. `present export <link> --format png` with no sign-in saved writes the images. After `present public <deck> off`, the same downloads are refused (SHR-66).",
+   "acceptance": "c:ada runs `present public <deck> view`. A browser with no session at /decks/<id> downloads .pdf and .pptx, and GET /v1/decks/<id>/export?format=... with no token returns 200 with the file. `present export <link> --format png` with no sign-in saved writes the images. After `present public <deck> off`, the same downloads are refused (SHR-66).",
    "critic_added": true
   },
   {
@@ -9628,7 +9628,7 @@
     "cli",
     "web"
    ],
-   "acceptance": "On c:ada's deck, c:bea and si:writer are commenters, and c:cy and si:reader are viewers. c:bea resolves c:ada's thread in /decks/<id>, and si:writer runs `present resolve <thread>` on another thread. Both succeed, and GET /decks/<id>/threads?state=resolved shows them resolved by c:bea and by si:writer. c:cy is offered no resolve or reopen control. si:reader's `present resolve <thread>` and `present reopen <thread>` are refused with 403, and the threads stay as they were.",
+   "acceptance": "On c:ada's deck, c:bea and si:writer are commenters, and c:cy and si:reader are viewers. c:bea resolves c:ada's thread in /decks/<id>, and si:writer runs `present resolve <thread>` on another thread. Both succeed, and GET /v1/decks/<id>/threads?state=resolved shows them resolved by c:bea and by si:writer. c:cy is offered no resolve or reopen control. si:reader's `present resolve <thread>` and `present reopen <thread>` are refused with 403, and the threads stay as they were.",
    "critic_added": true
   },
   {
@@ -9690,7 +9690,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "c:ada types 'Durable' in /decks/<id> and waits until its POST /decks/<id>/updates returns 2xx. si:designer's `present set <deck> 1 <element> x=321` exits 0, and si:writer posts a comment. The service process is killed at once (SIGKILL) and started again. `present read <deck> --comments`, a freshly opened /decks/<id> and GET /decks/<id>/versions all show 'Durable', x=321 and the comment, attributed as before.",
+   "acceptance": "c:ada types 'Durable' in /decks/<id> and waits until its POST /v1/decks/<id>/updates returns 2xx. si:designer's `present set <deck> 1 <element> x=321` exits 0, and si:writer posts a comment. The service process is killed at once (SIGKILL) and started again. `present read <deck> --comments`, a freshly opened /decks/<id> and GET /v1/decks/<id>/versions all show 'Durable', x=321 and the comment, attributed as before.",
    "critic_added": true
   },
   {
@@ -9703,7 +9703,7 @@
     "web",
     "cli"
    ],
-   "acceptance": "On deck D, c:ada shares it with si:designer, changes its role, turns the public switch on and off, moves D into a folder, trashes and restores it, and transfers it to si:designer, who accepts. /decks/D/history and GET /decks/D/versions (with its events) list each of these, in order, with the actor's c:id or si:id and the time. They are still listed after the transfer and after further edits.",
+   "acceptance": "On deck D, c:ada shares it with si:designer, changes its role, turns the public switch on and off, moves D into a folder, trashes and restores it, and transfers it to si:designer, who accepts. /decks/D/history and GET /v1/decks/D/versions (with its events) list each of these, in order, with the actor's c:id or si:id and the time. They are still listed after the transfer and after further edits.",
    "critic_added": true
   },
   {
@@ -9779,7 +9779,7 @@
     "converter",
     "renderer"
    ],
-   "acceptance": "A probe HTML element tries a fetch, an img, a script tag and a WebSocket against http://127.0.0.1:<service port>/decks, http://127.0.0.1:<converter port>/health, 127.0.0.1:<postgres port>, http://169.254.169.254/latest/meta-data/, and other asset ids under the signed asset base the converter was given. It writes what it got into its own DOM. `present render <deck> <slide> --at 3000 -o p.png` and `present export <deck> --format pdf` both show the probe reporting that nothing was reached, while a public https fetch from the same element succeeds.",
+   "acceptance": "A probe HTML element tries a fetch, an img, a script tag and a WebSocket against http://127.0.0.1:<service port>/v1/decks, http://127.0.0.1:<converter port>/health, 127.0.0.1:<postgres port>, http://169.254.169.254/latest/meta-data/, and other asset ids under the signed asset base the converter was given. It writes what it got into its own DOM. `present render <deck> <slide> --at 3000 -o p.png` and `present export <deck> --format pdf` both show the probe reporting that nothing was reached, while a public https fetch from the same element succeeds.",
    "critic_added": true
   },
   {

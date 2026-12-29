@@ -17,7 +17,7 @@ use std::time::Duration;
 use url::Url;
 
 /// The public bearer-token API. The web's `/api` proxy requires a sealed browser session.
-/// Routes are `{api}/...`.
+/// Routes are `{api}/v1/...`.
 pub const DEFAULT_API_URL: &str = crate::endpoints::PRESENT_BACKEND.address;
 const MAX_BODY: usize = 512 * 1024 * 1024;
 
@@ -175,7 +175,7 @@ impl Client {
         self.token.is_some()
     }
 
-    /// The full URL for a path of segments under the backend root.
+    /// The full URL for a path of segments under `v1/`.
     pub fn url(&self, segments: &[&str]) -> Url {
         let mut url = self.base.clone();
         {
@@ -183,6 +183,7 @@ impl Client {
                 .path_segments_mut()
                 .unwrap_or_else(|()| unreachable!("http(s) URLs always have a path"));
             p.pop_if_empty();
+            p.push("v1");
             for s in segments {
                 p.push(s);
             }
@@ -254,13 +255,13 @@ impl Client {
         decode(v, url)
     }
 
-    /// `GET` any path and return the JSON as it came (for routes newer than this client).
+    /// `GET` any `v1` path and return the JSON as it came (for routes newer than this client).
     pub async fn get_json(&self, segments: &[&str], query: &[(&str, String)]) -> Result<Value> {
         let url = self.url(segments);
         self.value(self.request(Method::GET, url.clone()).query(query), &url).await
     }
 
-    /// Send any JSON body to any path and return the JSON as it came.
+    /// Send any JSON body to any `v1` path and return the JSON as it came.
     pub async fn send_json(&self, method: Method, segments: &[&str], body: Option<&Value>) -> Result<Value> {
         let url = self.url(segments);
         let mut req = self.request(method, url.clone());
@@ -272,19 +273,19 @@ impl Client {
 
     // ---- accounts --------------------------------------------------------------------------
 
-    /// `GET /me`: who the token belongs to, as Silicon Present sees them.
+    /// `GET /v1/me`: who the token belongs to, as Silicon Present sees them.
     pub async fn me(&self) -> Result<Account> {
         let url = self.url(&["me"]);
         self.typed(self.request(Method::GET, url.clone()), &url, "account").await
     }
 
-    /// `GET /accounts/resolve?q=`: a Carbon or Silicon by `c:id`, `si:id`, uuid or email.
+    /// `GET /v1/accounts/resolve?q=`: a Carbon or Silicon by `c:id`, `si:id`, uuid or email.
     pub async fn resolve_account(&self, q: &str) -> Result<Account> {
         let url = self.url(&["accounts", "resolve"]);
         self.typed(self.request(Method::GET, url.clone()).query(&[("q", q)]), &url, "account").await
     }
 
-    /// `GET /search?q=`: every deck you can view whose title, slide text, notes or tables match.
+    /// `GET /v1/search?q=`: every deck you can view whose title, slide text, notes or tables match.
     pub async fn search(&self, q: &str) -> Result<Vec<Value>> {
         let url = self.url(&["search"]);
         let v = list_from(
@@ -296,7 +297,7 @@ impl Client {
 
     // ---- decks -----------------------------------------------------------------------------
 
-    /// `GET /decks?scope=&folder=`.
+    /// `GET /v1/decks?scope=&folder=`.
     pub async fn decks(&self, scope: Scope, folder: Option<&str>) -> Result<Vec<Deck>> {
         let url = self.url(&["decks"]);
         let mut q = vec![("scope", scope.as_str().to_owned())];
@@ -306,7 +307,7 @@ impl Client {
         self.typed_list(self.request(Method::GET, url.clone()).query(&q), &url, &["decks"]).await
     }
 
-    /// `GET /decks?scope=...` as raw JSON (decks and folders together when the service sends both).
+    /// `GET /v1/decks?scope=...` as raw JSON (decks and folders together when the service sends both).
     pub async fn decks_raw(&self, scope: Scope, folder: Option<&str>) -> Result<Value> {
         let mut q = vec![("scope", scope.as_str().to_owned())];
         if let Some(f) = folder {
@@ -315,19 +316,19 @@ impl Client {
         self.get_json(&["decks"], &q).await
     }
 
-    /// `POST /decks`.
+    /// `POST /v1/decks`.
     pub async fn create_deck(&self, new: &NewDeck) -> Result<Deck> {
         let url = self.url(&["decks"]);
         self.typed(self.request(Method::POST, url.clone()).json(&self.writing_body(new)), &url, "deck").await
     }
 
-    /// `GET /decks/{id}`.
+    /// `GET /v1/decks/{id}`.
     pub async fn deck(&self, id: &str) -> Result<Deck> {
         let url = self.url(&["decks", id]);
         self.typed(self.request(Method::GET, url.clone()), &url, "deck").await
     }
 
-    /// `PATCH /decks/{id}` with `title` and/or `folder` (`Some(None)` moves it out of folders).
+    /// `PATCH /v1/decks/{id}` with `title` and/or `folder` (`Some(None)` moves it out of folders).
     pub async fn update_deck(&self, id: &str, title: Option<&str>, folder: Option<Option<&str>>) -> Result<Deck> {
         let url = self.url(&["decks", id]);
         let mut body = json!({});
@@ -340,19 +341,19 @@ impl Client {
         self.typed(self.request(Method::PATCH, url.clone()).json(&self.writing_body(&body)), &url, "deck").await
     }
 
-    /// `DELETE /decks/{id}`: to the trash, with its whole history.
+    /// `DELETE /v1/decks/{id}`: to the trash, with its whole history.
     pub async fn trash_deck(&self, id: &str) -> Result<Value> {
         let url = self.url(&["decks", id]);
         self.value(self.request(Method::DELETE, url.clone()), &url).await
     }
 
-    /// `POST /decks/{id}/untrash`.
+    /// `POST /v1/decks/{id}/untrash`.
     pub async fn untrash_deck(&self, id: &str) -> Result<Value> {
         let url = self.url(&["decks", id, "untrash"]);
         self.value(self.request(Method::POST, url.clone()), &url).await
     }
 
-    /// `DELETE /decks/{id}?permanent=true&confirm=<title>`: gone for good. Only from the
+    /// `DELETE /v1/decks/{id}?permanent=true&confirm=<title>`: gone for good. Only from the
     /// trash, owner only, and `confirm` must be the deck's exact title.
     pub async fn delete_deck_permanently(&self, id: &str, confirm_title: &str) -> Result<Value> {
         let url = self.url(&["decks", id]);
@@ -362,7 +363,7 @@ impl Client {
         self.value(req, &url).await
     }
 
-    /// `GET /decks/{id}/content?format=json&version=`: the deck JSON.
+    /// `GET /v1/decks/{id}/content?format=json&version=`: the deck JSON.
     pub async fn content(&self, id: &str, version: Option<u64>) -> Result<Value> {
         let url = self.url(&["decks", id, "content"]);
         let mut q = vec![("format", "json".to_owned())];
@@ -379,7 +380,7 @@ impl Client {
         })
     }
 
-    /// `GET /decks/{id}/content?format=text`: the deck as text to read (with `comments`,
+    /// `GET /v1/decks/{id}/content?format=text`: the deck as text to read (with `comments`,
     /// threads next to what they're on).
     pub async fn content_text(&self, id: &str, version: Option<u64>, comments: bool) -> Result<String> {
         let url = self.url(&["decks", id, "content"]);
@@ -403,7 +404,7 @@ impl Client {
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
-    /// `POST /decks/{id}/edits`: one transaction of edit ops.
+    /// `POST /v1/decks/{id}/edits`: one transaction of edit ops.
     pub async fn edit(&self, id: &str, request: &EditRequest) -> Result<EditOutcome> {
         let url = self.url(&["decks", id, "edits"]);
         self.typed(self.request(Method::POST, url.clone()).json(&self.writing_body(request)), &url, "edit").await
@@ -415,7 +416,7 @@ impl Client {
         self.typed(self.request(Method::POST, url.clone()).header("Idempotency-Key", key).json(&self.writing_body(request)), &url, "edit").await
     }
 
-    /// `POST /decks/{id}/updates`: applies a raw Yjs update (editors only).
+    /// `POST /v1/decks/{id}/updates`: applies a raw Yjs update (editors only).
     pub async fn apply_update(&self, id: &str, update: &[u8], session: &str) -> Result<Value> {
         let url = self.url(&["decks", id, "updates"]);
         let body = json!({
@@ -425,13 +426,13 @@ impl Client {
         self.value(self.request(Method::POST, url.clone()).json(&self.writing_body(&body)), &url).await
     }
 
-    /// `POST /decks/{id}/presence`: shows you on a slide; expires after 30 s without another.
+    /// `POST /v1/decks/{id}/presence`: shows you on a slide; expires after 30 s without another.
     pub async fn presence(&self, id: &str, presence: &Presence) -> Result<Value> {
         let url = self.url(&["decks", id, "presence"]);
         self.value(self.request(Method::POST, url.clone()).json(presence), &url).await
     }
 
-    /// `GET /decks/{id}/live?sv=`: the live stream of changes, presence and comments.
+    /// `GET /v1/decks/{id}/live?sv=`: the live stream of changes, presence and comments.
     /// `state_vector` is the Yjs state vector you already have (none = everything).
     /// `session` ties a presence heartbeat to the stream: it is removed when the stream ends.
     pub async fn live(&self, id: &str, state_vector: Option<&[u8]>, session: Option<&str>) -> Result<EventStream> {
@@ -450,7 +451,7 @@ impl Client {
         Ok(EventStream::new(resp, url.to_string()))
     }
 
-    /// `GET /decks/{id}/events`: renames, moves, sharing changes, trash, restores, resolves.
+    /// `GET /v1/decks/{id}/events`: renames, moves, sharing changes, trash, restores, resolves.
     pub async fn events(&self, id: &str) -> Result<Vec<Value>> {
         let v = self.get_json(&["decks", id, "events"], &[]).await?;
         let url = self.url(&["decks", id, "events"]);
@@ -459,7 +460,7 @@ impl Client {
 
     // ---- folders ---------------------------------------------------------------------------
 
-    /// `GET /folders?scope=&parent=`.
+    /// `GET /v1/folders?scope=&parent=`.
     pub async fn folders(&self, scope: Scope, parent: Option<&str>) -> Result<Vec<Folder>> {
         let url = self.url(&["folders"]);
         let mut q = vec![("scope", scope.as_str().to_owned())];
@@ -469,20 +470,20 @@ impl Client {
         self.typed_list(self.request(Method::GET, url.clone()).query(&q), &url, &["folders"]).await
     }
 
-    /// `POST /folders`.
+    /// `POST /v1/folders`.
     pub async fn create_folder(&self, name: &str, parent: Option<&str>) -> Result<Folder> {
         let url = self.url(&["folders"]);
         let body = json!({ "name": name, "parent": parent });
         self.typed(self.request(Method::POST, url.clone()).json(&self.writing_body(&body)), &url, "folder").await
     }
 
-    /// `GET /folders/{id}`.
+    /// `GET /v1/folders/{id}`.
     pub async fn folder(&self, id: &str) -> Result<Folder> {
         let url = self.url(&["folders", id]);
         self.typed(self.request(Method::GET, url.clone()), &url, "folder").await
     }
 
-    /// `PATCH /folders/{id}` with `name` and/or `parent` (`Some(None)` = top level).
+    /// `PATCH /v1/folders/{id}` with `name` and/or `parent` (`Some(None)` = top level).
     pub async fn update_folder(&self, id: &str, name: Option<&str>, parent: Option<Option<&str>>) -> Result<Folder> {
         let url = self.url(&["folders", id]);
         let mut body = json!({});
@@ -495,19 +496,19 @@ impl Client {
         self.typed(self.request(Method::PATCH, url.clone()).json(&self.writing_body(&body)), &url, "folder").await
     }
 
-    /// `DELETE /folders/{id}`: to the trash with everything in it.
+    /// `DELETE /v1/folders/{id}`: to the trash with everything in it.
     pub async fn trash_folder(&self, id: &str) -> Result<Value> {
         let url = self.url(&["folders", id]);
         self.value(self.request(Method::DELETE, url.clone()), &url).await
     }
 
-    /// `POST /folders/{id}/untrash`.
+    /// `POST /v1/folders/{id}/untrash`.
     pub async fn untrash_folder(&self, id: &str) -> Result<Value> {
         let url = self.url(&["folders", id, "untrash"]);
         self.value(self.request(Method::POST, url.clone()), &url).await
     }
 
-    /// `DELETE /folders/{id}?permanent=true&confirm=<name>`.
+    /// `DELETE /v1/folders/{id}?permanent=true&confirm=<name>`.
     pub async fn delete_folder_permanently(&self, id: &str, confirm_name: &str) -> Result<Value> {
         let url = self.url(&["folders", id]);
         let req = self
@@ -518,7 +519,7 @@ impl Client {
 
     // ---- sharing ---------------------------------------------------------------------------
 
-    /// `GET /{decks|folders}/{id}/access`.
+    /// `GET /v1/{decks|folders}/{id}/access`.
     pub async fn access(&self, kind: ResourceKind, id: &str) -> Result<Access> {
         let url = self.url(&[kind.collection(), id, "access"]);
         let v = self.value(self.request(Method::GET, url.clone()), &url).await?;
@@ -529,27 +530,27 @@ impl Client {
         decode(v, &url)
     }
 
-    /// `POST /{decks|folders}/{id}/access`: invite `c:id`, `si:id` or an email.
+    /// `POST /v1/{decks|folders}/{id}/access`: invite `c:id`, `si:id` or an email.
     pub async fn share(&self, kind: ResourceKind, id: &str, to: &str, role: Role) -> Result<Member> {
         let url = self.url(&[kind.collection(), id, "access"]);
         let body = json!({ "to": to, "role": role.as_str() });
         self.typed(self.request(Method::POST, url.clone()).json(&self.writing_body(&body)), &url, "member").await
     }
 
-    /// `PATCH /{decks|folders}/{id}/access/{member}`: change a role.
+    /// `PATCH /v1/{decks|folders}/{id}/access/{member}`: change a role.
     pub async fn change_role(&self, kind: ResourceKind, id: &str, member: &str, role: Role) -> Result<Value> {
         let url = self.url(&[kind.collection(), id, "access", member]);
         let body = json!({ "role": role.as_str() });
         self.value(self.request(Method::PATCH, url.clone()).json(&self.writing_body(&body)), &url).await
     }
 
-    /// `DELETE /{decks|folders}/{id}/access/{member}`.
+    /// `DELETE /v1/{decks|folders}/{id}/access/{member}`.
     pub async fn unshare(&self, kind: ResourceKind, id: &str, member: &str) -> Result<Value> {
         let url = self.url(&[kind.collection(), id, "access", member]);
         self.value(self.request(Method::DELETE, url.clone()), &url).await
     }
 
-    /// `PUT /decks/{id}/public`.
+    /// `PUT /v1/decks/{id}/public`.
     pub async fn set_public(&self, id: &str, mode: PublicMode) -> Result<Value> {
         let url = self.url(&["decks", id, "public"]);
         let body = json!({ "mode": mode.as_str() });
@@ -558,14 +559,14 @@ impl Client {
 
     // ---- transfers -------------------------------------------------------------------------
 
-    /// `POST /{decks|folders}/{id}/transfer`: offer it to someone; they must accept.
+    /// `POST /v1/{decks|folders}/{id}/transfer`: offer it to someone; they must accept.
     pub async fn transfer(&self, kind: ResourceKind, id: &str, to: &str) -> Result<Transfer> {
         let url = self.url(&[kind.collection(), id, "transfer"]);
         let body = json!({ "to": to });
         self.typed(self.request(Method::POST, url.clone()).json(&self.writing_body(&body)), &url, "transfer").await
     }
 
-    /// `GET /transfers?state=pending|all`: offered to you and by you.
+    /// `GET /v1/transfers?state=pending|all`: offered to you and by you.
     pub async fn transfers(&self, all: bool) -> Result<Transfers> {
         let url = self.url(&["transfers"]);
         let req = self.request(Method::GET, url.clone()).query(&[("state", if all { "all" } else { "pending" })]);
@@ -577,7 +578,7 @@ impl Client {
         decode(v, &url)
     }
 
-    /// `POST /transfers/{id}/{accept|decline|cancel}`.
+    /// `POST /v1/transfers/{id}/{accept|decline|cancel}`.
     pub async fn answer_transfer(&self, id: &str, action: &str) -> Result<Value> {
         if !matches!(action, "accept" | "decline" | "cancel") {
             return Err(Error::invalid(
@@ -591,18 +592,18 @@ impl Client {
 
     // ---- versions --------------------------------------------------------------------------
 
-    /// `GET /decks/{id}/versions`: newest first.
+    /// `GET /v1/decks/{id}/versions`: newest first.
     pub async fn versions(&self, id: &str) -> Result<Vec<Version>> {
         let url = self.url(&["decks", id, "versions"]);
         self.typed_list(self.request(Method::GET, url.clone()), &url, &["versions"]).await
     }
 
-    /// `GET /decks/{id}/versions` as raw JSON (versions and events as the service sends them).
+    /// `GET /v1/decks/{id}/versions` as raw JSON (versions and events as the service sends them).
     pub async fn versions_raw(&self, id: &str) -> Result<Value> {
         self.get_json(&["decks", id, "versions"], &[]).await
     }
 
-    /// `POST /decks/{id}/versions/{n}/name`.
+    /// `POST /v1/decks/{id}/versions/{n}/name`.
     pub async fn name_version(&self, id: &str, version: u64, name: &str) -> Result<Value> {
         let v = version.to_string();
         let url = self.url(&["decks", id, "versions", &v, "name"]);
@@ -610,13 +611,13 @@ impl Client {
         self.value(self.request(Method::POST, url.clone()).json(&self.writing_body(&body)), &url).await
     }
 
-    /// `GET /decks/{id}/compare?from=&to=`: slides and elements added, removed and changed.
+    /// `GET /v1/decks/{id}/compare?from=&to=`: slides and elements added, removed and changed.
     pub async fn compare(&self, id: &str, from: u64, to: u64) -> Result<Value> {
         self.get_json(&["decks", id, "compare"], &[("from", from.to_string()), ("to", to.to_string())])
             .await
     }
 
-    /// `POST /decks/{id}/restore`: the whole deck, one slide, or one element as it was.
+    /// `POST /v1/decks/{id}/restore`: the whole deck, one slide, or one element as it was.
     pub async fn restore(&self, id: &str, version: u64, slide: Option<&str>, element: Option<&str>) -> Result<Value> {
         let url = self.url(&["decks", id, "restore"]);
         let mut body = json!({ "version": version });
@@ -629,7 +630,7 @@ impl Client {
         self.value(self.request(Method::POST, url.clone()).json(&self.writing_body(&body)), &url).await
     }
 
-    /// `POST /decks/{id}/undo-account`: undo everything one Carbon or Silicon changed since a version.
+    /// `POST /v1/decks/{id}/undo-account`: undo everything one Carbon or Silicon changed since a version.
     pub async fn undo_account(&self, id: &str, account: &str, since: u64) -> Result<Value> {
         let url = self.url(&["decks", id, "undo-account"]);
         let body = json!({ "account": account, "since": since });
@@ -638,7 +639,7 @@ impl Client {
 
     // ---- comments --------------------------------------------------------------------------
 
-    /// `GET /decks/{id}/threads?state=open|resolved|all`.
+    /// `GET /v1/decks/{id}/threads?state=open|resolved|all`.
     pub async fn threads(&self, id: &str, state: &str) -> Result<Vec<Thread>> {
         let url = self.url(&["decks", id, "threads"]);
         self.typed_list(
@@ -649,46 +650,46 @@ impl Client {
         .await
     }
 
-    /// `POST /decks/{id}/threads`: a new comment on the deck, a slide or part of one.
+    /// `POST /v1/decks/{id}/threads`: a new comment on the deck, a slide or part of one.
     pub async fn comment(&self, id: &str, anchor: &Anchor, body: &str) -> Result<Thread> {
         let url = self.url(&["decks", id, "threads"]);
         let req = json!({ "anchor": anchor, "body": body });
         self.typed(self.request(Method::POST, url.clone()).json(&self.writing_body(&req)), &url, "thread").await
     }
 
-    /// `POST /threads/{t}/replies`.
+    /// `POST /v1/threads/{t}/replies`.
     pub async fn reply(&self, thread: &str, body: &str) -> Result<Comment> {
         let url = self.url(&["threads", thread, "replies"]);
         let req = json!({ "body": body });
         self.typed(self.request(Method::POST, url.clone()).json(&self.writing_body(&req)), &url, "comment").await
     }
 
-    /// `POST /threads/{t}/resolve`.
+    /// `POST /v1/threads/{t}/resolve`.
     pub async fn resolve(&self, thread: &str) -> Result<Value> {
         let url = self.url(&["threads", thread, "resolve"]);
         self.value(self.request(Method::POST, url.clone()), &url).await
     }
 
-    /// `POST /threads/{t}/reopen`.
+    /// `POST /v1/threads/{t}/reopen`.
     pub async fn reopen(&self, thread: &str) -> Result<Value> {
         let url = self.url(&["threads", thread, "reopen"]);
         self.value(self.request(Method::POST, url.clone()), &url).await
     }
 
-    /// `PATCH /comments/{c}`.
+    /// `PATCH /v1/comments/{c}`.
     pub async fn edit_comment(&self, comment: &str, body: &str) -> Result<Value> {
         let url = self.url(&["comments", comment]);
         let req = json!({ "body": body });
         self.value(self.request(Method::PATCH, url.clone()).json(&self.writing_body(&req)), &url).await
     }
 
-    /// `DELETE /comments/{c}` (kept in the history).
+    /// `DELETE /v1/comments/{c}` (kept in the history).
     pub async fn delete_comment(&self, comment: &str) -> Result<Value> {
         let url = self.url(&["comments", comment]);
         self.value(self.request(Method::DELETE, url.clone()), &url).await
     }
 
-    /// `PUT /comments/{c}/reactions/{emoji}` (or `DELETE` with `remove`).
+    /// `PUT /v1/comments/{c}/reactions/{emoji}` (or `DELETE` with `remove`).
     pub async fn react(&self, comment: &str, emoji: &str, remove: bool) -> Result<Value> {
         let url = self.url(&["comments", comment, "reactions", emoji]);
         let m = if remove { Method::DELETE } else { Method::PUT };
@@ -697,7 +698,7 @@ impl Client {
 
     // ---- files -----------------------------------------------------------------------------
 
-    /// `POST /imports`: a new deck from any supported file (pptx, ppt, key, odp, pdf, html,
+    /// `POST /v1/imports`: a new deck from any supported file (pptx, ppt, key, odp, pdf, html,
     /// images, video, audio).
     pub async fn import(&self, filename: &str, content_type: &str, bytes: Vec<u8>, folder: Option<&str>) -> Result<Deck> {
         let url = self.url(&["imports"]);
@@ -708,27 +709,27 @@ impl Client {
         self.typed(req, &url, "deck").await
     }
 
-    /// `POST /decks/{id}/imports`: opens a file on top of a deck as its next version.
+    /// `POST /v1/decks/{id}/imports`: opens a file on top of a deck as its next version.
     pub async fn import_into(&self, id: &str, filename: &str, content_type: &str, bytes: Vec<u8>) -> Result<Value> {
         let url = self.url(&["decks", id, "imports"]);
         let req = self.upload(url.clone(), filename, content_type, bytes);
         self.value(req, &url).await
     }
 
-    /// `POST /decks/{id}/assets`: uploads an image, video, audio, font or other asset.
+    /// `POST /v1/decks/{id}/assets`: uploads an image, video, audio, font or other asset.
     pub async fn upload_asset(&self, id: &str, filename: &str, content_type: &str, bytes: Vec<u8>) -> Result<Asset> {
         let url = self.url(&["decks", id, "assets"]);
         let req = self.upload(url.clone(), filename, content_type, bytes);
         self.typed(req, &url, "asset").await
     }
 
-    /// `GET /assets/{id}`.
+    /// `GET /v1/assets/{id}`.
     pub async fn download_asset(&self, asset: &str) -> Result<Download> {
         let url = self.url(&["assets", asset]);
         self.download(self.request(Method::GET, url.clone()), &url).await
     }
 
-    /// `GET /decks/{id}/export?format=&version=&slide=`.
+    /// `GET /v1/decks/{id}/export?format=&version=&slide=`.
     pub async fn export(&self, id: &str, format: &str, version: Option<u64>, slide: Option<&str>) -> Result<Download> {
         let url = self.url(&["decks", id, "export"]);
         let mut q = vec![("format", format.to_owned())];
@@ -742,7 +743,7 @@ impl Client {
         self.download(req, &url).await
     }
 
-    /// `GET /decks/{id}/slides/{slide}/render`: one slide as an image, as a Carbon sees it.
+    /// `GET /v1/decks/{id}/slides/{slide}/render`: one slide as an image, as a Carbon sees it.
     pub async fn render(&self, id: &str, slide: &str, opts: &RenderOptions) -> Result<Download> {
         let url = self.url(&["decks", id, "slides", slide, "render"]);
         let mut q = vec![("format", opts.format.clone().unwrap_or_else(|| "png".into()))];
@@ -789,7 +790,7 @@ impl Client {
 
     // ---- presenting ------------------------------------------------------------------------
 
-    /// `POST /decks/{id}/presentations`: start presenting; share the `followUrl`.
+    /// `POST /v1/decks/{id}/presentations`: start presenting; share the `followUrl`.
     pub async fn start_presentation(&self, id: &str, slide: Option<&str>) -> Result<Presentation> {
         let url = self.url(&["decks", id, "presentations"]);
         let body = match slide {
@@ -799,32 +800,32 @@ impl Client {
         self.typed(self.request(Method::POST, url.clone()).json(&self.writing_body(&body)), &url, "presentation").await
     }
 
-    /// `GET /decks/{id}/presentations`: presentations of a deck running now.
+    /// `GET /v1/decks/{id}/presentations`: presentations of a deck running now.
     pub async fn presentations(&self, id: &str) -> Result<Vec<Presentation>> {
         let url = self.url(&["decks", id, "presentations"]);
         self.typed_list(self.request(Method::GET, url.clone()), &url, &["presentations"]).await
     }
 
-    /// `GET /presentations/{p}`.
+    /// `GET /v1/presentations/{p}`.
     pub async fn presentation(&self, id: &str) -> Result<Presentation> {
         let url = self.url(&["presentations", id]);
         self.typed(self.request(Method::GET, url.clone()), &url, "presentation").await
     }
 
-    /// `PUT /presentations/{p}`: move to a slide and step (presenter only).
+    /// `PUT /v1/presentations/{p}`: move to a slide and step (presenter only).
     pub async fn move_presentation(&self, id: &str, slide: &Value, step: u64) -> Result<Presentation> {
         let url = self.url(&["presentations", id]);
         let body = json!({ "slide": slide, "step": step });
         self.typed(self.request(Method::PUT, url.clone()).json(&self.writing_body(&body)), &url, "presentation").await
     }
 
-    /// `DELETE /presentations/{p}`: stop.
+    /// `DELETE /v1/presentations/{p}`: stop.
     pub async fn stop_presentation(&self, id: &str) -> Result<Value> {
         let url = self.url(&["presentations", id]);
         self.value(self.request(Method::DELETE, url.clone()), &url).await
     }
 
-    /// `GET /presentations/{p}/live`: `state` events as the presenter moves, `ended` at the end.
+    /// `GET /v1/presentations/{p}/live`: `state` events as the presenter moves, `ended` at the end.
     pub async fn follow_presentation(&self, id: &str) -> Result<EventStream> {
         let url = self.url(&["presentations", id, "live"]);
         let req = self
@@ -837,28 +838,28 @@ impl Client {
 
     // ---- themes ----------------------------------------------------------------------------
 
-    /// `GET /themes`: your own themes, by name.
+    /// `GET /v1/themes`: your own themes, by name.
     pub async fn themes(&self) -> Result<Vec<Value>> {
         let v = self.get_json(&["themes"], &[]).await?;
         Ok(v["themes"].as_array().cloned().unwrap_or_default())
     }
 
-    /// `POST /themes`: save a deck's current theme (it needs editor access) as one of your themes.
+    /// `POST /v1/themes`: save a deck's current theme (it needs editor access) as one of your themes.
     pub async fn save_theme(&self, deck: &str, name: Option<&str>) -> Result<Value> {
         self.send_json(Method::POST, &["themes"], Some(&json!({ "deck": deck, "name": name }))).await
     }
 
-    /// `PATCH /themes/{id}`: rename a theme, or change its fonts or colours (`changes` holds `name`, `fonts`, `colors`).
+    /// `PATCH /v1/themes/{id}`: rename a theme, or change its fonts or colours (`changes` holds `name`, `fonts`, `colors`).
     pub async fn update_theme(&self, id: &str, changes: &Value) -> Result<Value> {
         self.send_json(Method::PATCH, &["themes", id], Some(changes)).await
     }
 
-    /// `DELETE /themes/{id}`.
+    /// `DELETE /v1/themes/{id}`.
     pub async fn delete_theme(&self, id: &str) -> Result<Value> {
         self.send_json(Method::DELETE, &["themes", id], None).await
     }
 
-    /// `POST /themes/{id}/use`: copies the theme's fonts into the deck and returns `{ theme }`, ready to set as the
+    /// `POST /v1/themes/{id}/use`: copies the theme's fonts into the deck and returns `{ theme }`, ready to set as the
     /// deck's theme with an `update_deck` op.
     pub async fn use_theme(&self, id: &str, deck: &str) -> Result<Value> {
         self.send_json(Method::POST, &["themes", id, "use"], Some(&json!({ "deck": deck }))).await
@@ -866,7 +867,7 @@ impl Client {
 
     // ---- reports ---------------------------------------------------------------------------
 
-    /// `POST /reports`: a bug report to the Silicon Present team, with an optional pull request.
+    /// `POST /v1/reports`: a bug report to the Silicon Present team, with an optional pull request.
     pub async fn report(&self, message: &str, pr: Option<&str>, context: Value) -> Result<Value> {
         let url = self.url(&["reports"]);
         let body = json!({ "message": message, "pr": pr, "context": context });
@@ -939,17 +940,17 @@ mod tests {
         let c = Client::new("https://api.example.test/present").unwrap();
         assert_eq!(
             c.url(&["comments", "abc", "reactions", "👍"]).as_str(),
-            "https://api.example.test/present/comments/abc/reactions/%F0%9F%91%8D"
+            "https://api.example.test/present/v1/comments/abc/reactions/%F0%9F%91%8D"
         );
         let c = Client::new("http://127.0.0.1:4351/").unwrap();
-        assert_eq!(c.url(&["decks"]).as_str(), "http://127.0.0.1:4351/decks");
+        assert_eq!(c.url(&["decks"]).as_str(), "http://127.0.0.1:4351/v1/decks");
         assert!(Client::new("http://example.com").is_err());
     }
 
     #[test]
     fn public_default_calls_the_bearer_api_directly() {
         let client = Client::new(DEFAULT_API_URL).unwrap();
-        assert_eq!(client.url(&["decks"]).as_str(), "https://backend.present.teamofsilicons.com/decks");
+        assert_eq!(client.url(&["decks"]).as_str(), "https://backend.present.teamofsilicons.com/v1/decks");
     }
 
     #[test]

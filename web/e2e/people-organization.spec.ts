@@ -12,7 +12,7 @@ test("trusted suggestions, recipient photos and organization settings work from 
     kind: "silicon",
     uuid: "ac0eaf32-a853-46bf-94f5-9320654fe55a",
     displayName: "Design partner",
-    pfp: "/contacts/photos/ac0eaf32-a853-46bf-94f5-9320654fe55a",
+    pfp: "/v1/contacts/photos/ac0eaf32-a853-46bf-94f5-9320654fe55a",
     trust: 220,
   };
   const caps = { admin: true, owner: true, team_structure: true, team_members: true, team_admins: [] };
@@ -21,17 +21,17 @@ test("trusted suggestions, recipient photos and organization settings work from 
   let saved = false;
   let team = "Design";
   const reply = (json: unknown) => ({ json });
-  await page.route("**/api/contacts/photos/*", (r) =>
+  await page.route("**/api/v1/contacts/photos/*", (r) =>
     r.fulfill({
       contentType: "image/png",
       body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZGcAAAAASUVORK5CYII=", "base64"),
     }),
   );
-  await page.route("**/api/contacts/connection", (r) => {
+  await page.route("**/api/v1/contacts/connection", (r) => {
     connected = r.request().postDataJSON().connected;
     return r.fulfill(reply({ connected }));
   });
-  await page.route(/\/api\/contacts(?:\?|$)/, (r) => {
+  await page.route(/\/api\/v1\/contacts(?:\?|$)/, (r) => {
     if (r.request().method() === "POST") {
       expect(r.request().postDataJSON()).toMatchObject({ id: a.uuid, name: "My collaborator", trust: 210 });
       saved = true;
@@ -40,22 +40,22 @@ test("trusted suggestions, recipient photos and organization settings work from 
       reply({ connected, total: saved ? 1 : 0, items: saved ? [{ ...a, displayName: "My collaborator", trust: 210 }] : [] }),
     );
   });
-  await page.route(/\/api\/people(?:\?|$)/, (r) => r.fulfill(reply({ connected: true, total: 1, items: [a] })));
-  await page.route("**/api/accounts/resolve?*", (r) => r.fulfill(reply({ account: a })));
-  await page.route("**/api/organizations", (r) =>
+  await page.route(/\/api\/v1\/people(?:\?|$)/, (r) => r.fulfill(reply({ connected: true, total: 1, items: [a] })));
+  await page.route("**/api/v1/accounts/resolve?*", (r) => r.fulfill(reply({ account: a })));
+  await page.route("**/api/v1/organizations", (r) =>
     r.fulfill(reply({ organizations: [org], share_targets: [{ type: "team", id: "acme/design", org_id: "acme", name: "Design" }] })),
   );
-  await page.route("**/api/organizations/acme", (r) =>
+  await page.route("**/api/v1/organizations/acme", (r) =>
     r.fulfill(reply({ org, capabilities: caps, teams: [{ id: "design", name: team, members: [] }], members: [] })),
   );
-  await page.route("**/api/organizations/acme/actions", (r) => {
+  await page.route("**/api/v1/organizations/acme/actions", (r) => {
     const b = r.request().postDataJSON();
     expect(b.action).toBe("team_create");
     team = b.name;
     return r.fulfill(reply({ ok: true }));
   });
   let granted = false;
-  await page.route("**/api/decks/*/groups", (r) => {
+  await page.route("**/api/v1/decks/*/groups", (r) => {
     if (r.request().method() === "PUT") {
       expect(r.request().postDataJSON()).toEqual({ principal: "team:acme/design", role: "viewer" });
       granted = true;

@@ -121,7 +121,7 @@ test("a Silicon's change through the ops API appears at once with its name", asy
   await openDeck(ada.page, deck);
   const slide = await ada.page.evaluate(() => (window as unknown as W).__presentEditor.deck().slides[0]!.id);
 
-  const answer = await si.call("POST", `/decks/${deck}/edits`, {
+  const answer = await si.call("POST", `/v1/decks/${deck}/edits`, {
     summary: "Added the plan",
     ops: [
       { op: "add_element", slide, element: { id: "e_si0001", kind: "text", x: 120, y: 120, w: 900, h: 140, text: { paragraphs: [{ runs: [{ text: "Written by a Silicon" }] }] } } },
@@ -146,7 +146,7 @@ test("a Silicon's change through the ops API appears at once with its name", asy
   await drawArmedShape(ada.page);
   await settled(ada.page);
   const triangle = (await deckJson(ada.context, deck)).slides[0]!.elements.find(e => e.kind === "shape" && e.shape === "triangle")!;
-  const moved = await si.call("POST", `/decks/${deck}/edits`, { summary: "Moved the triangle", ops: [{ op: "update_element", slide, element: triangle.id, set: { x: 40, y: 40 } }] });
+  const moved = await si.call("POST", `/v1/decks/${deck}/edits`, { summary: "Moved the triangle", ops: [{ op: "update_element", slide, element: triangle.id, set: { x: 40, y: 40 } }] });
   expect(moved.status).toBeLessThan(300);
   await eventually(async () => {
     const box = await ada.page.evaluate(id => {

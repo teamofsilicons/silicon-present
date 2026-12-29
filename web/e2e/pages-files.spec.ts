@@ -93,7 +93,7 @@ test("current-slide exports follow the selected history slide and download indiv
 for (const format of ["pptx", "odp", "pdf", "txt", "png", "jpg"] as const) {
   test(`export as ${format}`, async () => {
     test.setTimeout(240_000);
-    const response = await me.context.request.get(`${BASE}/api/decks/${deck}/export?format=${format}`, { timeout: 200_000 });
+    const response = await me.context.request.get(`${BASE}/api/v1/decks/${deck}/export?format=${format}`, { timeout: 200_000 });
     const body = await response.body();
     expect(response.status(), body.subarray(0, 300).toString()).toBe(200);
     expect(response.headers()["content-disposition"] ?? "").toMatch(/attachment|filename/);
@@ -104,18 +104,18 @@ for (const format of ["pptx", "odp", "pdf", "txt", "png", "jpg"] as const) {
 
 test("ppt, key and html are not download formats", async () => {
   for (const format of ["ppt", "key", "html"]) {
-    const response = await me.context.request.get(`${BASE}/api/decks/${deck}/export?format=${format}`);
+    const response = await me.context.request.get(`${BASE}/api/v1/decks/${deck}/export?format=${format}`);
     expect(response.status(), format).toBe(400);
     expect((await response.json() as { error: { code: string } }).error.code).toBe("invalid_format");
   }
 });
 
 test("one slide as a picture: the export answers the image itself, and a slide render", async () => {
-  const single = await me.context.request.get(`${BASE}/api/decks/${deck}/export?format=png&slide=s_exp001`, { timeout: 120_000 });
+  const single = await me.context.request.get(`${BASE}/api/v1/decks/${deck}/export?format=png&slide=s_exp001`, { timeout: 120_000 });
   expect(single.status()).toBe(200);
   expect(single.headers()["content-disposition"] ?? "").toMatch(/\.png/);
   expect((await single.body()).subarray(1, 4).toString()).toBe("PNG");
-  const render = await me.context.request.get(`${BASE}/api/decks/${deck}/slides/s_exp002/render?format=jpg&width=960`, { timeout: 120_000 });
+  const render = await me.context.request.get(`${BASE}/api/v1/decks/${deck}/slides/s_exp002/render?format=jpg&width=960`, { timeout: 120_000 });
   expect(render.status()).toBe(200);
   expect((await render.body()).subarray(0, 2).toString("hex")).toBe("ffd8");
 });
@@ -134,7 +134,7 @@ test("opening a .pptx makes a new deck, with progress on the way", async () => {
   await expect(page.getByRole("status").filter({ hasText: /Uploading|Building a deck/ }).first()).toBeVisible();
   await page.waitForURL(/\/decks\/[A-Za-z0-9]+(\?.*)?$/, { timeout: 200_000 });
   const id = new URL(page.url()).pathname.split("/").pop()!;
-  const content = await me.context.request.get(`${BASE}/api/decks/${id}/content?format=json`);
+  const content = await me.context.request.get(`${BASE}/api/v1/decks/${id}/content?format=json`);
   expect(content.status()).toBe(200);
   const json = (await content.json()) as { slides: Array<{ elements: unknown[] }> };
   expect(json.slides.length).toBeGreaterThan(0);

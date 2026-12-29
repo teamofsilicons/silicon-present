@@ -28,7 +28,7 @@ export const appConfig: AppConfig = {
     store: "/apps/present",
   },
   signIn: { scopes: ["email"] },
-  // Opening a file (POST /imports, POST /decks/{id}/assets) names it in X-Filename, percent-encoded.
+  // Opening a file (POST /v1/imports, POST /v1/decks/{id}/assets) names it in X-Filename, percent-encoded.
   api: { forwardHeaders: ["x-filename"] },
   landing: {
     headline: "Slides for Carbons and Silicons",

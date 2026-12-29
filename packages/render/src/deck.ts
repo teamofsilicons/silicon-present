@@ -118,7 +118,7 @@ export function renderDeckHtml(deck: DeckJson, opts: DeckHtmlOptions = {}): stri
   const W = n(deck.size.width);
   const H = n(deck.size.height);
   const ropts: RenderOptions = { ...opts, includeCss: false };
-  if (opts.assets) ropts.assetUrl = (id) => (opts.assets![id] ? `sp-asset:${id}` : (opts.assetUrl ?? ((x: string) => `/api/assets/${x}`))(id));
+  if (opts.assets) ropts.assetUrl = (id) => (opts.assets![id] ? `sp-asset:${id}` : (opts.assetUrl ?? ((x: string) => `/api/v1/assets/${x}`))(id));
   const title = escapeHtml(opts.title ?? deck.title ?? "Slides");
   const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="generator" content="Silicon Present"><title>${title}</title>`;
   const fonts = fontCss(deck, ropts, slides);

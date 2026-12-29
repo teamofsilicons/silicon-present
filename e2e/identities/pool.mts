@@ -93,7 +93,7 @@ async function firstParty(name: string): Promise<string> {
   const pool = readPool();
   const s = pool.silicons.find(x => x.name === name);
   if (s) {
-    const res = await fetch(`${API}/silicons/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: s.id, stk: s.stk, client_label: 'present pool' }) });
+    const res = await fetch(`${API}/v1/silicons/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: s.id, stk: s.stk, client_label: 'present pool' }) });
     const json: any = await res.json().catch(() => null);
     if (!res.ok) fail(`Silicon sign-in for ${s.id} answered ${res.status}: ${JSON.stringify(json)}`);
     return json.access_token;
@@ -102,7 +102,7 @@ async function firstParty(name: string): Promise<string> {
   return withLock(async () => {
     const fresh = readPool();
     const c = fresh.carbons.find(x => x.name === name)!;
-    const t = await form('/oauth/token', { grant_type: 'refresh_token', refresh_token: c.rt, client_id: 'silicon-accounts' });
+    const t = await form('/v1/oauth/token', { grant_type: 'refresh_token', refresh_token: c.rt, client_id: 'silicon-accounts' });
     c.rt = t.refresh_token;
     writePool(fresh);
     return t.access_token as string;
@@ -111,13 +111,13 @@ async function firstParty(name: string): Promise<string> {
 
 async function slt(name: string): Promise<string> {
   const token = await firstParty(name);
-  const r = await api('POST', '/me/short-lived-tokens', token, { app_id: 'present' });
+  const r = await api('POST', '/v1/me/short-lived-tokens', token, { app_id: 'present' });
   if (r.status !== 200 && r.status !== 201) fail(`short-lived token for ${name} refused: ${r.status} ${JSON.stringify(r.body)}`);
   return r.body.slt;
 }
 
 async function presentTokens(name: string) {
-  const t = await form('/oauth/token', { grant_type: 'urn:silicon:params:oauth:grant-type:slt', slt: await slt(name), client_id: 'present' });
+  const t = await form('/v1/oauth/token', { grant_type: 'urn:silicon:params:oauth:grant-type:slt', slt: await slt(name), client_id: 'present' });
   const now = Date.now();
   return {
     access_token: t.access_token as string,
@@ -160,7 +160,7 @@ if (cmd === 'init') {
       tokens = (await accounts.cliLogin(messaging, { email })).tokens; me = created.me;
     }
     const names = ['Ada', 'Bo', 'Cy', 'Di', 'Ez', 'Fay', 'Gus', 'Hal'];
-    await api('PATCH', '/me', tokens.access_token, { display_name: `${names[(i - 1) % names.length]} Pool` });
+    await api('PATCH', '/v1/me', tokens.access_token, { display_name: `${names[(i - 1) % names.length]} Pool` });
     pool.carbons.push({ name: `carbon-${i}`, kind: 'carbon', email, uuid: me.uuid, id: me.id, rt: tokens.refresh_token });
     writePool(pool);
   }
@@ -169,7 +169,7 @@ if (cmd === 'init') {
   Object.assign(pool, readPool());
   for (let i = 1; i <= nS; i++) {
     const id = `si:present-pool-${stamp}-${i}`;
-    const created = await api('POST', '/me/silicons', custodian, { id, display_name: `Pool Silicon ${i}` });
+    const created = await api('POST', '/v1/me/silicons', custodian, { id, display_name: `Pool Silicon ${i}` });
     if (created.status !== 200 && created.status !== 201) fail(`creating ${id} answered ${created.status}: ${JSON.stringify(created.body)}`);
     pool.silicons.push({ name: `silicon-${i}`, kind: 'silicon', uuid: created.body.silicon.uuid, id: created.body.silicon.id, stk: created.body.stk });
     writePool(pool);

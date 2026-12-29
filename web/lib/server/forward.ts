@@ -95,12 +95,12 @@ export function upstreamPath(rest: string): string | null {
  * still needs a session. Paths are what follows `/api/` (no leading slash), still percent-encoded.
  */
 const PUBLIC_READS: readonly RegExp[] = [
-  /^decks\/[^/]+$/,
-  /^decks\/[^/]+\/(content|live|threads|export)$/,
-  /^decks\/[^/]+\/slides\/[^/]+\/render$/,
-  /^assets\/[^/]+$/,
-  /^presentations\/[^/]+$/,
-  /^presentations\/[^/]+\/live$/,
+  /^v1\/decks\/[^/]+$/,
+  /^v1\/decks\/[^/]+\/(content|live|threads|export)$/,
+  /^v1\/decks\/[^/]+\/slides\/[^/]+\/render$/,
+  /^v1\/assets\/[^/]+$/,
+  /^v1\/presentations\/[^/]+$/,
+  /^v1\/presentations\/[^/]+\/live$/,
 ];
 
 export function publicReadPath(method: string, path: string): boolean {

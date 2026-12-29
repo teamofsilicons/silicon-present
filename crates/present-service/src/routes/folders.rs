@@ -160,7 +160,7 @@ pub async fn delete(State(st): State<AppState>, caller: Caller, Path(id): Path<S
             return Err(ApiError::conflict(
                 "not_in_trash",
                 format!("Folder `{id}` isn't in the trash, and only folders in the trash can be permanently deleted."),
-                "Move it to the trash first (DELETE /folders/{id}), then delete it permanently.",
+                "Move it to the trash first (DELETE /v1/folders/{id}), then delete it permanently.",
             ));
         }
         if q.confirm.as_deref() != Some(folder.name.as_str()) {

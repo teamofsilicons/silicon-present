@@ -50,7 +50,7 @@ export function Contacts({ tingUrl }: { tingUrl: string }) {
     e.preventDefault();
     if (
       await change(
-        () => api.post("/contacts", { id: selected?.uuid ?? id.trim(), name: name.trim(), trust }),
+        () => api.post("/v1/contacts", { id: selected?.uuid ?? id.trim(), name: name.trim(), trust }),
         "Contact saved in Silicon Contacts.",
       )
     ) {
@@ -137,7 +137,7 @@ export function Contacts({ tingUrl }: { tingUrl: string }) {
                     disabled={busy}
                     onClick={() => {
                       if (window.confirm("Remove " + (a.displayName || a.id) + " from Silicon Contacts?"))
-                        void change(() => api.delete("/contacts/" + seg(a.uuid)), "Contact removed.");
+                        void change(() => api.delete("/v1/contacts/" + seg(a.uuid)), "Contact removed.");
                     }}
                   >
                     Remove
@@ -174,14 +174,14 @@ export function Contacts({ tingUrl }: { tingUrl: string }) {
             <Button
               variant="secondary"
               loading={busy}
-              onClick={() => void change(() => api.put("/contacts/connection", { connected: false }), "Contacts disconnected.")}
+              onClick={() => void change(() => api.put("/v1/contacts/connection", { connected: false }), "Contacts disconnected.")}
             >
               Disconnect Contacts
             </Button>
           ) : (
             <Button
               loading={busy}
-              onClick={() => void change(() => api.put("/contacts/connection", { connected: true }), "Contacts connected.")}
+              onClick={() => void change(() => api.put("/v1/contacts/connection", { connected: true }), "Contacts connected.")}
             >
               Connect Silicon Contacts
             </Button>

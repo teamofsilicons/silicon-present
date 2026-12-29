@@ -23,7 +23,7 @@ export function person(value: unknown): Person | null {
   return { ...a, trust };
 }
 export async function findPeople(q: string, signal?: AbortSignal, contacts = false, offset = 0, limit = 20): Promise<PeoplePage> {
-  const result = await api.get<WirePage>(contacts ? "/contacts" : "/people", { query: { q, offset, limit }, signal });
+  const result = await api.get<WirePage>(contacts ? "/v1/contacts" : "/v1/people", { query: { q, offset, limit }, signal });
   return { ...result, items: result.items.map(person).filter((item): item is Person => item !== null) };
 }
 

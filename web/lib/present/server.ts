@@ -41,13 +41,13 @@ export async function loadPlace(scope: Scope, folder: string | null): Promise<Lo
 }
 
 export async function loadFolderPath(id: string): Promise<Loaded<FolderPath>> {
-  const first = await tryApiFetch<unknown>(`/folders/${encodeURIComponent(id)}`, { notFound: true });
+  const first = await tryApiFetch<unknown>(`/v1/folders/${encodeURIComponent(id)}`, { notFound: true });
   if (first.error) return first;
   const folder = toFolder(first.data);
   const ancestors: Folder[] = [];
   let parent = folder.parent;
   for (let depth = 0; parent && depth < 32; depth++) {
-    const next = await tryApiFetch<unknown>(`/folders/${encodeURIComponent(parent)}`);
+    const next = await tryApiFetch<unknown>(`/v1/folders/${encodeURIComponent(parent)}`);
     if (next.error) break;
     const above = toFolder(next.data);
     ancestors.unshift(above);
@@ -57,16 +57,16 @@ export async function loadFolderPath(id: string): Promise<Loaded<FolderPath>> {
 }
 
 export async function loadDeck(id: string): Promise<Loaded<Deck>> {
-  const answer = await tryApiFetch<unknown>(`/decks/${encodeURIComponent(id)}`, { notFound: true });
+  const answer = await tryApiFetch<unknown>(`/v1/decks/${encodeURIComponent(id)}`, { notFound: true });
   return answer.error ? answer : loaded(toDeck(answer.data));
 }
 
 export async function loadTransfers(): Promise<Loaded<Transfer[]>> {
-  const answer = await tryApiFetch<unknown>("/transfers", { query: { state: "all" } });
+  const answer = await tryApiFetch<unknown>("/v1/transfers", { query: { state: "all" } });
   return answer.error ? answer : loaded(transfersFrom(answer.data));
 }
 
 export async function loadVersions(deck: string): Promise<Loaded<Version[]>> {
-  const answer = await tryApiFetch<unknown>(`/decks/${encodeURIComponent(deck)}/versions`);
+  const answer = await tryApiFetch<unknown>(`/v1/decks/${encodeURIComponent(deck)}/versions`);
   return answer.error ? answer : loaded(toVersions(answer.data));
 }

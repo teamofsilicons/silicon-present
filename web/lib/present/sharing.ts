@@ -6,7 +6,7 @@ import { api, seg } from "../client/api";
 import { toAccess, toAccount, toDeckViewers } from "./normalize";
 import type { Access, Account, DeckViewer, PublicMode, ResourceKind, Role } from "./types";
 
-const base = (kind: ResourceKind, id: string) => `/${kind === "deck" ? "decks" : "folders"}/${seg(id)}`;
+const base = (kind: ResourceKind, id: string) => `/v1/${kind === "deck" ? "decks" : "folders"}/${seg(id)}`;
 
 export async function getAccess(kind: ResourceKind, id: string, signal?: AbortSignal): Promise<Access> {
   return toAccess(await api.get<unknown>(`${base(kind, id)}/access`, { signal }));
@@ -26,7 +26,7 @@ export async function removeMember(kind: ResourceKind, id: string, member: strin
 }
 
 export async function setPublic(id: string, mode: PublicMode, requireEmail?: boolean): Promise<void> {
-  await api.put(`/decks/${seg(id)}/public`, { mode, ...(requireEmail === undefined ? {} : { requireEmail }) });
+  await api.put(`/v1/decks/${seg(id)}/public`, { mode, ...(requireEmail === undefined ? {} : { requireEmail }) });
 }
 
 /** The service permits only the deck's owner to read viewer email addresses. */
@@ -36,7 +36,7 @@ export async function getDeckViewers(id: string, signal?: AbortSignal): Promise<
 
 /** Who a c:/si: id is, for the invite field. Null when nobody has it. */
 export async function resolveAccount(q: string, signal?: AbortSignal): Promise<Account | null> {
-  const answer = await api.get<unknown>("/accounts/resolve", { query: { q }, signal });
+  const answer = await api.get<unknown>("/v1/accounts/resolve", { query: { q }, signal });
   const value = answer && typeof answer === "object" && "account" in answer ? (answer as { account: unknown }).account : answer;
   return toAccount(value);
 }

@@ -157,7 +157,7 @@ pub fn check(what: &str, id: &str, access: Access, caller: Option<Uuid>, need: N
         return Err(ApiError::conflict(
             &format!("{what}_in_trash"),
             format!("The {what} `{id}` is in the trash, so it can't be changed."),
-            format!("Restore it first (POST /{what}s/{id}/untrash, or `present untrash {id}`)."),
+            format!("Restore it first (POST /v1/{what}s/{id}/untrash, or `present untrash {id}`)."),
         ));
     }
     if access.role >= need_role(need) {

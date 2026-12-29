@@ -2,7 +2,7 @@
 
 /**
  * Following a presentation live (/p/<id>): the slide being shown, moving whenever the presenter moves, from the
- * service's server-sent events (`GET /presentations/{id}/live`: `state` with the slide and step, `ended`). Works for
+ * service's server-sent events (`GET /v1/presentations/{id}/live`: `state` with the slide and step, `ended`). Works for
  * anonymous viewers of a public deck. The service ends a stream after 5 minutes; each reconnect needs a new ticket
  * (lib/client/direct.ts), so this reconnects itself.
  */
@@ -56,7 +56,7 @@ export function FollowView({ presentation, deck: initialDeck, title }: { present
       source?.close();
     };
     const checkEmailRequirement = () => {
-      void fetch(`/api/presentations/${encodeURIComponent(presentation.id)}`, { cache: "no-store" })
+      void fetch(`/api/v1/presentations/${encodeURIComponent(presentation.id)}`, { cache: "no-store" })
         .then(async response => {
           if (response.status !== 403) return;
           const body = await response.json().catch(() => null);

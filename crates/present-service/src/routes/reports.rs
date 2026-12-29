@@ -1,4 +1,4 @@
-//! `POST /reports`: any signed-in Carbon or Silicon reports a problem or an idea (`present report`). Each report
+//! `POST /v1/reports`: any signed-in Carbon or Silicon reports a problem or an idea (`present report`). Each report
 //! is kept in `reports` and mailed to the team, like the other Silicon apps' report commands.
 
 use axum::extract::State;
