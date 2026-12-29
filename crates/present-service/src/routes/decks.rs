@@ -386,6 +386,7 @@ pub async fn delete(
                 ),
             ));
         }
+        crate::auth::still_signed_in(&st, &caller).await?;
         permanently_delete_deck(&st, &id).await?;
         crate::ting_sessions::enqueue_accounts(&mut *st.pool.acquire().await?, &[me]).await?;
         st.ting_notify.notify_one();

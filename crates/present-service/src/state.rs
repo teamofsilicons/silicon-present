@@ -36,6 +36,7 @@ pub struct Inner {
     pub ting: Option<Arc<dyn TingSender>>,
     pub converter: Option<Arc<dyn Converter>>,
     pub pictures: crate::pictures::Pictures,
+    pub organizations: crate::routes::organizations::Remembered,
     pub rooms: Rooms,
     /// Live followers of each running presentation.
     pub presentations: crate::routes::presentations::Followers,
@@ -92,6 +93,7 @@ impl AppState {
             ting: deps.ting,
             converter: deps.converter,
             pictures: Default::default(),
+            organizations: Default::default(),
             rooms: Rooms::default(),
             presentations: Default::default(),
             bus: Default::default(),

@@ -1,6 +1,7 @@
 //! Access tokens: Silicon Accounts EdDSA JWTs (`aud` = present), verified locally against the JWKS with the
 //! official `silicon-accounts-client`. The JWKS is cached and refetched (at most every 30 s) when a token names a
-//! key it doesn't have.
+//! key it doesn't have. Whether the sign-in still exists is asked once per token and remembered (`TokenChecker`):
+//! Accounts says at once when somebody signs out, and while that connection is broken an answer counts for 3 minutes.
 
 use std::time::{Duration, Instant};
 
@@ -8,7 +9,8 @@ use async_trait::async_trait;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use silicon_accounts_client::{
-    AccountsClient, Error as AccountsError, Jwks, TokenError, VerifyOptions, verify_access_token,
+    AccountsClient, Error as AccountsError, Jwks, TokenChecker, TokenError, VerifyOptions,
+    verify_access_token,
 };
 use tokio::sync::{OnceCell, RwLock};
 use uuid::Uuid;
@@ -31,6 +33,8 @@ pub struct VerifiedToken {
 #[async_trait]
 pub trait TokenVerifier: Send + Sync {
     async fn verify(&self, token: &str) -> Result<VerifiedToken, ApiError>;
+    /// The same, but Accounts is asked in any case.
+    async fn verify_live(&self, token: &str) -> Result<VerifiedToken, ApiError>;
 }
 
 /// The real verifier.
@@ -39,7 +43,7 @@ pub struct AccountsTokenVerifier {
     /// What a token must be; the issuer comes from the settings, or once from Accounts itself.
     options: OnceCell<VerifyOptions>,
     app_id: String,
-    app_secret: String,
+    checker: TokenChecker,
     jwks: RwLock<Option<(Jwks, Instant)>>,
 }
 
@@ -54,10 +58,10 @@ impl AccountsTokenVerifier {
     ) -> Self {
         let options = OnceCell::new_with(issuer.map(|issuer| options(app_id, issuer)));
         Self {
+            checker: TokenChecker::new(client.clone(), app_id, app_secret),
             client,
             options,
             app_id: app_id.into(),
-            app_secret: app_secret.into(),
             jwks: RwLock::new(None),
         }
     }
@@ -132,9 +136,8 @@ fn token_error(e: AccountsError) -> ApiError {
     }
 }
 
-#[async_trait]
-impl TokenVerifier for AccountsTokenVerifier {
-    async fn verify(&self, token: &str) -> Result<VerifiedToken, ApiError> {
+impl AccountsTokenVerifier {
+    async fn verified(&self, token: &str, ask: bool) -> Result<VerifiedToken, ApiError> {
         let options = self.options().await?;
         let (jwks, fetched) = self.keys().await?;
         let claims = match verify_access_token(&jwks, token, options) {
@@ -154,18 +157,18 @@ impl TokenVerifier for AccountsTokenVerifier {
                 "Sign in again with `present login`.",
             )
         })?;
-        let live = self
-            .client
-            .as_app(&self.app_id, &self.app_secret)
-            .introspect(token)
-            .await
-            .map_err(|_| {
-                ApiError::unavailable(
-                    "accounts_unreachable",
-                    "Silicon Accounts could not verify this sign-in.",
-                    "Retry shortly.",
-                )
-            })?;
+        let live = if ask {
+            self.checker.check_live(token).await
+        } else {
+            self.checker.check(token).await
+        }
+        .map_err(|_| {
+            ApiError::unavailable(
+                "accounts_unreachable",
+                "Silicon Accounts could not verify this sign-in.",
+                "Retry shortly.",
+            )
+        })?;
         if !live.active
             || live.token_type.as_deref() != Some("access_token")
             || live.client_id.as_deref() != Some(&self.app_id)
@@ -184,6 +187,26 @@ impl TokenVerifier for AccountsTokenVerifier {
             token: token.to_string(),
         })
     }
+}
+
+#[async_trait]
+impl TokenVerifier for AccountsTokenVerifier {
+    async fn verify(&self, token: &str) -> Result<VerifiedToken, ApiError> {
+        self.verified(token, false).await
+    }
+
+    async fn verify_live(&self, token: &str) -> Result<VerifiedToken, ApiError> {
+        self.verified(token, true).await
+    }
+}
+
+/// Asks Accounts whether the caller is still signed in. For what can't be undone.
+pub async fn still_signed_in(state: &AppState, caller: &Caller) -> Result<(), ApiError> {
+    state
+        .verifier
+        .verify_live(caller.token.expose())
+        .await
+        .map(|_| ())
 }
 
 /// A signed-in caller (the request must carry a valid token).

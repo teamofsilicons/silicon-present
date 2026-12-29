@@ -261,6 +261,7 @@ pub async fn delete(
                 ),
             ));
         }
+        crate::auth::still_signed_in(&st, &caller).await?;
         // Every deck below goes too (with its assets on disk); folders cascade in the database.
         let decks: Vec<String> = sqlx::query_scalar(
             "with recursive below as (select id from folders where id = $1 union all select f.id from folders f join below b on f.parent = b.id)

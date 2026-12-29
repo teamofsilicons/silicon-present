@@ -689,6 +689,9 @@ pub async fn decide_transfer(
             ));
         }
     };
+    if new_state == "accepted" {
+        crate::auth::still_signed_in(&st, &caller).await?;
+    }
     let mut tx = st.pool.begin().await?;
     if new_state == "accepted" {
         // Decision: the previous owner keeps editor access, so handing a deck over never locks its maker out.

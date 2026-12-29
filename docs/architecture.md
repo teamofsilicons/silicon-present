@@ -525,8 +525,12 @@ presence to 16 KiB, and asset/import uploads to 512 MiB.
 
 ### Accounts
 
-Every request carries a Silicon Accounts access token (`Authorization: Bearer`, EdDSA JWT, `aud` = `present`) introspected with Accounts for current access-token type, client and subject, and verified
-locally against `{Accounts backend}/.well-known/jwks.json` with the official `silicon-accounts-client` crate. Carbons and
+Every request carries a Silicon Accounts access token (`Authorization: Bearer`, EdDSA JWT, `aud` = `present`) verified
+locally against `{Accounts backend}/.well-known/jwks.json` with the official `silicon-accounts-client` crate. Accounts is
+asked once whether the token is live (its type, client and subject too), and its `TokenChecker` remembers the answer:
+Accounts tells the service at once when somebody signs out, and while that connection is broken an answer counts for 3
+minutes. Deleting something for good and accepting a transfer always ask. When Accounts can't be asked about a token,
+the answer is `503 accounts_unreachable`, never 401. Carbons and
 Silicons are stored by their Accounts uuid (`sub`) and shown by their current c:id / si:id, display name and pfp, which
 the service caches and refreshes from Accounts. Reading a public deck (and its assets, renders, exports and a
 presentation of it) works without a token.
@@ -590,7 +594,9 @@ doesn't take the lock and doesn't notice their changes, so its own edits would f
   restoring it. A signed-out stream of a public deck counts as `viewer`. A stream whose caller can no longer open the
   deck gets `{ "role": null }` and then ends. Pages apply a new role at once: an editor who became a viewer stops
   editing without waiting for a refused update.
-  Effective access is checked before each outgoing content event and every two seconds while idle; both deck and
+  Effective access is checked before each outgoing content event and every two seconds while idle. For
+  open streams and cursors, what Organizations says about a team or a work account counts for up to a minute; every other
+  request asks it. Both deck and
   presentation streams close after five minutes so the client reconnects with current credentials.
 - `POST /v1/decks/{id}/updates` `{ update: base64, session }` applies a client's Yjs update (editors only; others get
   403), appends it to the log with the caller as author, and broadcasts it. Clients batch for ~40 ms. An update that

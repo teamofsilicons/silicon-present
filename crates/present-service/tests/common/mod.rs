@@ -292,6 +292,7 @@ pub struct Stack {
     pub directory: Arc<FakeDirectory>,
     pub ting: Arc<FakeTing>,
     pub converter: Arc<FakeConverter>,
+    pub accounts: Arc<FakeAccounts>,
     pub http: reqwest::Client,
     keys: Arc<Keys>,
     data_dir: std::path::PathBuf,
@@ -320,7 +321,65 @@ impl Drop for Copy {
     }
 }
 
-async fn serve_jwks(jwks: Value) -> String {
+/// What the stand-in for Silicon Accounts was asked, and what it says.
+#[derive(Default)]
+pub struct FakeAccounts {
+    /// How often somebody asked whether a token is live.
+    pub questions: AtomicUsize,
+    /// It answers no question about tokens.
+    pub down: std::sync::atomic::AtomicBool,
+    signed_out: Mutex<Vec<String>>,
+    feeds: Mutex<Vec<mpsc::UnboundedSender<String>>>,
+}
+
+impl FakeAccounts {
+    pub fn questions(&self) -> usize {
+        self.questions.load(Ordering::SeqCst)
+    }
+
+    pub fn listeners(&self) -> usize {
+        self.feeds.lock().unwrap().len()
+    }
+
+    /// Ends the sign-ins of an account and says so on the feed.
+    pub fn sign_out(&self, account: Uuid) {
+        let mut gone = self.signed_out.lock().unwrap();
+        gone.push(account.to_string());
+        let id = gone.len();
+        let frame =
+            format!("event: signed_out\ndata: {{\"account_uuid\":\"{account}\"}}\nid: {id}\n\n");
+        self.feeds
+            .lock()
+            .unwrap()
+            .retain(|feed| feed.send(frame.clone()).is_ok());
+    }
+
+    /// Ends them, and nobody hears of it.
+    pub fn sign_out_silently(&self, account: Uuid) {
+        self.signed_out.lock().unwrap().push(account.to_string());
+    }
+
+    fn feed(&self) -> axum::response::Response {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let latest = self.signed_out.lock().unwrap().len();
+        let _ = tx.send(format!(
+            "event: reset\ndata: {{}}\nid: {latest}\n\nevent: ready\ndata: {{}}\n\n"
+        ));
+        self.feeds.lock().unwrap().push(tx);
+        let frames = futures::stream::unfold(rx, |mut rx| async move {
+            rx.recv()
+                .await
+                .map(|f| (Ok::<_, std::convert::Infallible>(f), rx))
+        });
+        axum::response::IntoResponse::into_response((
+            [("content-type", "text/event-stream")],
+            axum::body::Body::from_stream(frames),
+        ))
+    }
+}
+
+async fn serve_jwks(jwks: Value) -> (String, Arc<FakeAccounts>) {
+    let accounts = Arc::new(FakeAccounts::default());
     let app = axum::Router::new().route(
         "/.well-known/jwks.json",
         axum::routing::get(move || {
@@ -331,11 +390,32 @@ async fn serve_jwks(jwks: Value) -> String {
     let app = app.route("/.well-known/openid-configuration", axum::routing::get(|| async {
         axum::Json(json!({"issuer":ISSUER,"authorization_endpoint":format!("{ISSUER}/authorize"),"token_endpoint":format!("{ISSUER}/v1/oauth/token"),"jwks_uri":format!("{ISSUER}/.well-known/jwks.json")}))
     }));
-    let app = app.route("/v1/oauth/introspect", axum::routing::post(|axum::Form(form): axum::Form<HashMap<String, String>>| async move {
-        let part = form.get("token").and_then(|token| token.split('.').nth(1)).unwrap_or("");
-        let claims: Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(part).unwrap_or_default()).unwrap_or_default();
-        axum::Json(json!({"active": claims["id"] != "c:revoked", "token_type": if claims["id"] == "c:wrongtype" { "refresh_token" } else { "access_token" }, "sub":claims["sub"], "client_id":claims["aud"]}))
+    let fake = accounts.clone();
+    let app = app.route("/v1/oauth/introspect", axum::routing::post(move |axum::Form(form): axum::Form<HashMap<String, String>>| {
+        let fake = fake.clone();
+        async move {
+            fake.questions.fetch_add(1, Ordering::SeqCst);
+            if fake.down.load(Ordering::SeqCst) {
+                return Err(axum::http::StatusCode::SERVICE_UNAVAILABLE);
+            }
+            let part = form.get("token").and_then(|token| token.split('.').nth(1)).unwrap_or("");
+            let claims: Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(part).unwrap_or_default()).unwrap_or_default();
+            let ended = fake.signed_out.lock().unwrap().iter().any(|a| claims["sub"] == a.as_str());
+            Ok(axum::Json(json!({"active": claims["id"] != "c:revoked" && !ended, "token_type": if claims["id"] == "c:wrongtype" { "refresh_token" } else { "access_token" }, "sub":claims["sub"], "client_id":claims["aud"], "exp":claims["exp"]})))
+        }
     }));
+    let fake = accounts.clone();
+    let app = app.route(
+        "/v1/events/stream",
+        axum::routing::get(move || {
+            let fake = fake.clone();
+            async move { fake.feed() }
+        }),
+    );
+    let app = app.route(
+        "/v1/events/ack",
+        axum::routing::post(|| async { axum::http::StatusCode::NO_CONTENT }),
+    );
     let app = app.route(
         "/v1/proofs/user-verification",
         axum::routing::post(|axum::Json(body): axum::Json<Value>| async move {
@@ -358,7 +438,7 @@ async fn serve_jwks(jwks: Value) -> String {
     tokio::spawn(async move {
         axum::serve(listener, app).await.unwrap();
     });
-    format!("http://{addr}")
+    (format!("http://{addr}"), accounts)
 }
 
 impl Stack {
@@ -416,7 +496,7 @@ impl Stack {
         present_service::migrate(&database_url).await.unwrap();
         let pool = present_service::connect(&database_url, 5).await.unwrap();
         let keys = Arc::new(keys());
-        let accounts_url = serve_jwks(keys.jwks.clone()).await;
+        let (accounts_url, accounts) = serve_jwks(keys.jwks.clone()).await;
         let data_dir = std::env::temp_dir().join(format!("present-test-{db_name}"));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr: SocketAddr = listener.local_addr().unwrap();
@@ -480,6 +560,7 @@ impl Stack {
             directory,
             ting: ting_fake,
             converter: converter_fake,
+            accounts,
             http: reqwest::Client::new(),
             keys,
             data_dir,

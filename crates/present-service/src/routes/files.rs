@@ -24,6 +24,7 @@ use crate::auth::{Caller, MaybeCaller};
 use crate::error::{ApiError, ApiResult};
 use crate::extract::Q;
 use crate::rooms::{self, CommitInfo};
+use crate::routes::organizations::Ask;
 use crate::state::AppState;
 use crate::storage::{Key, StorageError, Stored};
 use crate::store::{self, DeckRow};
@@ -899,7 +900,12 @@ pub async fn render(
                 st.pictures.keep(key, &file);
             }
             // Drawing can take a while, and somebody may have lost access meanwhile.
-            crate::viewers::deck_for(&st, &id, caller.uuid(), need, &viewer).await?;
+            crate::routes::organizations::scope(
+                caller.0.clone(),
+                Ask::Now,
+                crate::viewers::deck_for(&st, &id, caller.uuid(), need, &viewer),
+            )
+            .await?;
             file
         }
     };

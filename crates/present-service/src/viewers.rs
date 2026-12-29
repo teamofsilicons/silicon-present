@@ -14,6 +14,7 @@ use uuid::Uuid;
 use crate::access::{self, Access, Need, Role};
 use crate::auth::Caller;
 use crate::error::{ApiError, ApiResult};
+use crate::routes::organizations::Ask;
 use crate::state::AppState;
 use crate::store::{DeckRow, ts};
 
@@ -206,7 +207,12 @@ pub async fn middleware(State(st): State<AppState>, req: Request, next: Next) ->
     };
     let stream_caller = caller.clone();
     let stream_state = st.clone();
-    let response = crate::routes::organizations::scope(caller.clone(), async move {
+    let ask = if matched.ends_with("/presence") {
+        Ask::WithinAMinute
+    } else {
+        Ask::Now
+    };
+    let response = crate::routes::organizations::scope(caller.clone(), ask, async move {
         if let Some(c) = &caller
             && let Err(e) = crate::routes::organizations::check_work(&st, c).await
         {
@@ -302,8 +308,8 @@ pub async fn middleware(State(st): State<AppState>, req: Request, next: Next) ->
                     // A reader without a sign-in has nothing to check again here.
                     let Some(c) = &stream_caller else { return input.next().await };
                     // A stream polls its body after the request handler returns. Restore the actor for
-                    // each poll so team membership and a work account's app policy stay live.
-                    crate::routes::organizations::scope(Some(c.clone()),async {
+                    // each poll so team membership and a work account's app policy are looked up again.
+                    crate::routes::organizations::scope(Some(c.clone()), Ask::WithinAMinute, async {
                         if last.elapsed() >= std::time::Duration::from_secs(10) {
                             if !stream_state.verifier.verify(c.token.expose()).await.is_ok_and(|v| v.uuid==c.uuid) {return None;}
                             last=std::time::Instant::now();
