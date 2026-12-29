@@ -152,17 +152,14 @@ pub async fn middleware(State(st): State<AppState>, req: Request, next: Next) ->
         Ok(sqlx::query_scalar(query).bind(id).fetch_optional(&st.pool).await?)
     }.await;
     let deck = match result { Ok(deck) => deck, Err(error) => return error.into_response() };
-    if let Some(id) = &deck {
-        if let Err(error) = deck_for(&st, id, account, Need::View, &viewer).await { return error.into_response(); }
-    }
+    if let Some(id) = &deck
+        && let Err(error) = deck_for(&st, id, account, Need::View, &viewer).await { return error.into_response(); }
     let count = parts.method == Method::GET && (matched.ends_with("/content") || matched.ends_with("/export")
         || matched.ends_with("/render") || matched == "/v1/presentations/{id}");
     let mut response = next.run(Request::from_parts(parts, body)).await;
-    if response.status().is_success() && count {
-        if let Some(deck) = &deck {
-            if let Err(error) = record(&st, deck, account, &viewer).await { return error.into_response(); }
-        }
-    }
+    if response.status().is_success() && count
+        && let Some(deck) = &deck
+            && let Err(error) = record(&st, deck, account, &viewer).await { return error.into_response(); }
     if deck.is_some() || account.is_some() { response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store")); }
     response
     }).await;

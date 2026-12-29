@@ -201,8 +201,8 @@ pub async fn invite(State(st): State<AppState>, caller: Caller, Path((plural, id
     };
     let (row_id, inserted) = row;
     let (deck_ev, folder_ev) = if kind == "deck" { (Some(id.as_str()), None) } else { (None, Some(id.as_str())) };
-    if inserted {
-        if let Some(a) = account {
+    if inserted
+        && let Some(a) = account {
             crate::tings::enqueue_in(
                 &mut tx, &st,
                 "present.deckShared",
@@ -218,12 +218,11 @@ pub async fn invite(State(st): State<AppState>, caller: Caller, Path((plural, id
             )
             .await?;
         }
-    }
     tx.commit().await?;
     st.ting_notify.notify_one();
     store::event(&st, deck_ev, folder_ev, me, if inserted { "shared" } else { "role_changed" }, json!({ "to": account.map(|a| a.to_string()).or(email.clone()), "role": role.as_str() })).await?;
-    if inserted {
-        if let Some(e) = &email {
+    if inserted
+        && let Some(e) = &email {
             let who = by["id"].as_str().unwrap_or("Someone").to_string();
             crate::mail::queue_email(
                 &st,
@@ -239,7 +238,6 @@ pub async fn invite(State(st): State<AppState>, caller: Caller, Path((plural, id
             )
             .await?;
         }
-    }
     let r: AccessRow = sqlx::query_as("select resource_kind, resource_id, account, email, role, invited_by, created_at from access where id = $1")
         .bind(row_id)
         .fetch_one(&st.pool)

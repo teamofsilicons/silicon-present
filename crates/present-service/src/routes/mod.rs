@@ -108,6 +108,7 @@ async fn idempotency(State(st): State<AppState>, req: Request, next: Next) -> Re
         Err(e) => return ApiError::internal(e).into_response(),
     };
     if !claimed {
+        #[allow(clippy::type_complexity)]
         let stored: Result<Option<(String, String, i32, Vec<u8>, String, String)>, _> =
             sqlx::query_as("select method, path, status, body, content_type, request_hash from idempotency_keys where account=$1 and key=$2")
                 .bind(caller.uuid).bind(&key).fetch_optional(&st.pool).await;

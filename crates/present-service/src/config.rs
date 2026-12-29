@@ -186,14 +186,14 @@ impl Config {
         };
         // Sign-ins and proofs go to these, so they are https (http on this machine only).
         let mut backend = |endpoint: &Endpoint| {
-            let url = endpoints::usable(&endpoint.resolve(&get));
+            let url = endpoints::usable(&endpoint.resolve(get));
             if url.is_none() { problems.push(format!("{} must be an HTTPS address (HTTP on loopback).", endpoint.name)); }
             url
         };
         let contacts_url = backend(&CONTACTS_BACKEND);
         let organizations_url = backend(&ORGANIZATIONS_BACKEND);
         backend(&ACCOUNTS_BACKEND);
-        let accounts_backend_url = ACCOUNTS_BACKEND.resolve(&get);
+        let accounts_backend_url = ACCOUNTS_BACKEND.resolve(get);
         // The issuer is a name of its own: never built from the address Accounts is called at.
         let accounts_issuer = (accounts_backend_url == ACCOUNTS_BACKEND.address).then(|| endpoints::ACCOUNTS_ISSUER.into());
         for (url, name) in [(&contacts_url, CONTACTS_BACKEND.name), (&organizations_url, ORGANIZATIONS_BACKEND.name)] {
@@ -211,8 +211,8 @@ impl Config {
             database_connections,
             bind,
             stop_wait,
-            public_url: PRESENT_BACKEND.resolve(&get),
-            web_url: PRESENT.resolve(&get),
+            public_url: PRESENT_BACKEND.resolve(get),
+            web_url: PRESENT.resolve(get),
             files_bucket,
             files_endpoint: get("PRESENT_FILES_ENDPOINT"),
             data_dir,
@@ -222,10 +222,10 @@ impl Config {
             app_secret,
             organizations_url: organizations_url.expect("validated Organizations origin"),
             contacts_url: contacts_url.expect("validated Contacts origin"),
-            iris_url: IRIS.resolve(&get),
+            iris_url: IRIS.resolve(get),
             converter_url,
             converter_secret,
-            ting_url: TING_BACKEND.from_settings(&get),
+            ting_url: TING_BACKEND.from_settings(get),
             ting_app_id: get("PRESENT_TING_APP_ID").unwrap_or_else(|| "ting".into()),
             ting_timeout,
             postmark_token: get("PRESENT_POSTMARK_TOKEN"),

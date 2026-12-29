@@ -248,6 +248,7 @@ pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
         if state.stopping.is_cancelled() { break; }
         // Claim immediately before sending; a slow catalog/send must not let a
         // later row's lease expire before this worker even reaches it.
+        #[allow(clippy::type_complexity)]
         let row: Option<(i64, String, String, Uuid, Value, i32, Option<Uuid>, Option<String>)> = sqlx::query_as(
             "update ting_outbox set next_attempt_at = now() + interval '120 seconds'
              where id in (select id from ting_outbox where state = 'pending' and next_attempt_at <= now()

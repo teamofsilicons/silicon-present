@@ -58,7 +58,7 @@ pub async fn events(
     let client = Client::new(url).map_err(|_| unavailable())?;
     let mut receiver = tokio::time::timeout(st.cfg.ting_timeout, async {
         let mut receiver = WebSocket::connect(&client).await?;
-        let reply = receiver.register(&[st.cfg.app_id.clone()], None).await?;
+        let reply = receiver.register(std::slice::from_ref(&st.cfg.app_id), None).await?;
         if reply["session_id"] != receiver.session_id()
             || reply.get("for") != Some(&Value::Null)
             || reply["app_ids"] != json!([st.cfg.app_id])
