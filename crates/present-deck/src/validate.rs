@@ -34,9 +34,10 @@ fn optional(
     check: impl FnOnce(&Value) -> bool,
 ) -> Result<(), DeckError> {
     if let Some(v) = v.filter(|v| !v.is_null())
-        && !check(v) {
-            return Err(invalid_value(path));
-        }
+        && !check(v)
+    {
+        return Err(invalid_value(path));
+    }
     Ok(())
 }
 fn object(v: Option<&Value>, path: &str) -> Result<Map<String, Value>, DeckError> {
@@ -315,9 +316,10 @@ fn elements(v: Option<&Value>) -> Result<(), DeckError> {
             .get("id")
             .and_then(Value::as_str)
             .filter(|s| !s.is_empty())
-            && !seen.insert(id) {
-                return Err(duplicate(id));
-            }
+            && !seen.insert(id)
+        {
+            return Err(duplicate(id));
+        }
     }
     Ok(())
 }
@@ -374,9 +376,10 @@ pub(crate) fn deck(v: &Value) -> Result<(), DeckError> {
             .get("id")
             .and_then(Value::as_str)
             .filter(|s| !s.is_empty())
-            && !seen.insert(id) {
-                return Err(duplicate(id));
-            }
+            && !seen.insert(id)
+        {
+            return Err(duplicate(id));
+        }
     }
     Ok(())
 }

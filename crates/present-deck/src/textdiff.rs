@@ -25,10 +25,11 @@ pub(crate) fn diff(old: &str, new: &str) -> Vec<(Kind, String)> {
             return;
         }
         if let Some((last, text)) = out.last_mut()
-            && *last == k {
-                text.push_str(&s);
-                return;
-            }
+            && *last == k
+        {
+            text.push_str(&s);
+            return;
+        }
         out.push((k, s));
     }
     push(&mut out, Kind::Equal, a[..prefix].iter().copied());

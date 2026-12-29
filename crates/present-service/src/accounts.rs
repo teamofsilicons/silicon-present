@@ -53,7 +53,10 @@ pub struct AccountsAppDirectory {
 fn accounts_down(e: silicon_accounts_client::Error) -> ApiError {
     ApiError::unavailable(
         "accounts_unreachable",
-        format!("Silicon Present couldn't reach Silicon Accounts to look up an account: {}", e.message()),
+        format!(
+            "Silicon Present couldn't reach Silicon Accounts to look up an account: {}",
+            e.message()
+        ),
         "Try again in a moment.",
     )
 }
@@ -61,27 +64,44 @@ fn accounts_down(e: silicon_accounts_client::Error) -> ApiError {
 #[async_trait]
 impl AccountsDirectory for AccountsAppDirectory {
     async fn lookup(&self, q: &str) -> Result<Option<DirAccount>, ApiError> {
-        let app = self.client.as_app(self.app_id.clone(), self.app_secret.clone());
+        let app = self
+            .client
+            .as_app(self.app_id.clone(), self.app_secret.clone());
         match app.resolve(q).await {
             Ok(a) => {
-                let Ok(uuid) = Uuid::parse_str(&a.uuid) else { return Ok(None) };
+                let Ok(uuid) = Uuid::parse_str(&a.uuid) else {
+                    return Ok(None);
+                };
                 if a.status == "deleted" {
                     return Ok(None);
                 }
-                Ok(Some(DirAccount { uuid, handle: a.id, kind: a.kind.as_str().to_string(), display_name: a.display_name, pfp_url: a.pfp_url }))
+                Ok(Some(DirAccount {
+                    uuid,
+                    handle: a.id,
+                    kind: a.kind.as_str().to_string(),
+                    display_name: a.display_name,
+                    pfp_url: a.pfp_url,
+                }))
             }
-            Err(e) if e.is_not_found() || e.status() == Some(400) || e.status() == Some(422) => Ok(None),
+            Err(e) if e.is_not_found() || e.status() == Some(400) || e.status() == Some(422) => {
+                Ok(None)
+            }
             Err(e) => Err(accounts_down(e)),
         }
     }
 
     async fn profile(&self, uuid: Uuid) -> Result<Option<Profile>, ApiError> {
-        let app = self.client.as_app(self.app_id.clone(), self.app_secret.clone());
+        let app = self
+            .client
+            .as_app(self.app_id.clone(), self.app_secret.clone());
         match app.user(&uuid.to_string()).await {
             Ok(u) => Ok(Some(Profile {
                 display_name: u.display_name,
                 pfp_url: u.pfp_url.filter(|p| !p.is_empty()),
-                email: u.email.map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty()),
+                email: u
+                    .email
+                    .map(|e| e.trim().to_lowercase())
+                    .filter(|e| !e.is_empty()),
             })),
             Err(e) if e.is_not_found() => Ok(None),
             Err(e) => Err(accounts_down(e)),
@@ -98,19 +118,37 @@ pub fn is_handle(s: &str) -> bool {
 pub fn is_email(s: &str) -> bool {
     let s = s.trim();
     match s.split_once('@') {
-        Some((a, b)) => !a.is_empty() && b.contains('.') && !b.starts_with('.') && !b.ends_with('.') && !s.contains(' '),
+        Some((a, b)) => {
+            !a.is_empty()
+                && b.contains('.')
+                && !b.starts_with('.')
+                && !b.ends_with('.')
+                && !s.contains(' ')
+        }
         None => false,
     }
 }
 
 pub(crate) fn default_pfp(state: &AppState, kind: &str, uuid: Uuid) -> String {
-    format!("{}/pfp/{}?id={}", state.cfg.iris_url, if kind == "silicon" { "silicon" } else { "carbon" }, uuid)
+    format!(
+        "{}/pfp/{}?id={}",
+        state.cfg.iris_url,
+        if kind == "silicon" {
+            "silicon"
+        } else {
+            "carbon"
+        },
+        uuid
+    )
 }
 
 /// Photo links that were saved before Accounts' backend had its own address still name the old one. They stay as they are
 /// in the database, where an earlier version may read them too, and are put right here.
 pub(crate) fn photo_link(saved: &str) -> String {
-    match saved.strip_prefix(ACCOUNTS_ISSUER).filter(|rest| rest.starts_with("/v1/photos/")) {
+    match saved
+        .strip_prefix(ACCOUNTS_ISSUER)
+        .filter(|rest| rest.starts_with("/v1/photos/"))
+    {
         Some(rest) => format!("{}{rest}", ACCOUNTS_BACKEND.address),
         None => saved.to_owned(),
     }
@@ -176,13 +214,20 @@ pub async fn refresh(state: &AppState, uuid: Uuid) -> Result<(), ApiError> {
             claim_email_invites(state, uuid, email).await?;
         }
     } else {
-        sqlx::query("update accounts set refreshed_at = now() where uuid = $1").bind(uuid).execute(&state.pool).await?;
+        sqlx::query("update accounts set refreshed_at = now() where uuid = $1")
+            .bind(uuid)
+            .execute(&state.pool)
+            .await?;
     }
     Ok(())
 }
 
 /// Turns pending email invites for `email` into real access for `uuid`.
-pub async fn claim_email_invites(state: &AppState, uuid: Uuid, email: &str) -> Result<(), ApiError> {
+pub async fn claim_email_invites(
+    state: &AppState,
+    uuid: Uuid,
+    email: &str,
+) -> Result<(), ApiError> {
     let mut tx = state.pool.begin().await?;
     sqlx::query(
         "update access a set account = $2, email = null
@@ -193,7 +238,10 @@ pub async fn claim_email_invites(state: &AppState, uuid: Uuid, email: &str) -> R
     .bind(uuid)
     .execute(&mut *tx)
     .await?;
-    sqlx::query("delete from access where email = $1").bind(email).execute(&mut *tx).await?;
+    sqlx::query("delete from access where email = $1")
+        .bind(email)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -223,13 +271,15 @@ pub async fn on_signed_in(state: &AppState, t: VerifiedToken) {
     let st = state.clone();
     let uuid = t.uuid;
     tokio::spawn(async move {
-        let stale: bool = sqlx::query_scalar("select refreshed_at < now() - interval '10 minutes' from accounts where uuid = $1")
-            .bind(uuid)
-            .fetch_optional(&st.pool)
-            .await
-            .ok()
-            .flatten()
-            .unwrap_or(true);
+        let stale: bool = sqlx::query_scalar(
+            "select refreshed_at < now() - interval '10 minutes' from accounts where uuid = $1",
+        )
+        .bind(uuid)
+        .fetch_optional(&st.pool)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(true);
         if stale && let Err(e) = refresh(&st, uuid).await {
             tracing::warn!("refreshing account {uuid} failed: {e}");
         }
@@ -241,18 +291,25 @@ pub async fn on_signed_in(state: &AppState, t: VerifiedToken) {
 
 /// How each account is shown (`{uuid, id, kind, displayName, pfp}`), from the cache; unknown ones are looked up.
 pub async fn accounts_json(state: &AppState, uuids: &[Uuid]) -> HashMap<Uuid, Value> {
-    let unique: Vec<Uuid> = uuids.iter().copied().collect::<HashSet<_>>().into_iter().collect();
+    let unique: Vec<Uuid> = uuids
+        .iter()
+        .copied()
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
     let mut out = HashMap::new();
     if unique.is_empty() {
         return out;
     }
-    let rows: Vec<Row> = sqlx::query_as("select uuid, handle, kind, display_name, pfp_url,
+    let rows: Vec<Row> = sqlx::query_as(
+        "select uuid, handle, kind, display_name, pfp_url,
                 case when isfinite(refreshed_at) then refreshed_at else 'epoch' end as refreshed_at
-         from accounts where uuid = any($1)")
-        .bind(&unique)
-        .fetch_all(&state.pool)
-        .await
-        .unwrap_or_default();
+         from accounts where uuid = any($1)",
+    )
+    .bind(&unique)
+    .fetch_all(&state.pool)
+    .await
+    .unwrap_or_default();
     let stale_before = time::OffsetDateTime::now_utc() - time::Duration::hours(1);
     for r in &rows {
         out.insert(r.uuid, row_json(state, r));
@@ -289,7 +346,10 @@ pub async fn accounts_json(state: &AppState, uuids: &[Uuid]) -> HashMap<Uuid, Va
 }
 
 pub async fn account_json(state: &AppState, uuid: Uuid) -> Value {
-    accounts_json(state, &[uuid]).await.remove(&uuid).unwrap_or_else(|| unknown_json(state, uuid))
+    accounts_json(state, &[uuid])
+        .await
+        .remove(&uuid)
+        .unwrap_or_else(|| unknown_json(state, uuid))
 }
 
 /// `c:ada` / `si:writer` / uuid → the account and how it's shown. None when Accounts has no such account.
@@ -302,14 +362,25 @@ pub async fn resolve(state: &AppState, q: &str) -> Result<Option<(Uuid, Value)>,
         Some(a) => {
             upsert_identity(state, &a).await?;
             let mut result = account_json(state, a.uuid).await;
-            if !a.display_name.is_empty() { result["displayName"] = json!(a.display_name); }
-            if !a.pfp_url.is_empty() { result["pfp"] = json!(a.pfp_url); }
-            if (a.display_name.is_empty() || a.pfp_url.is_empty())
-                && let Some(profile) = state.directory.profile(a.uuid).await? {
-                if a.display_name.is_empty() && !profile.display_name.is_empty() { result["displayName"] = json!(profile.display_name); }
-                if a.pfp_url.is_empty() && let Some(pfp) = profile.pfp_url { result["pfp"] = json!(pfp); }
+            if !a.display_name.is_empty() {
+                result["displayName"] = json!(a.display_name);
             }
-            Ok(Some((a.uuid,result)))
+            if !a.pfp_url.is_empty() {
+                result["pfp"] = json!(a.pfp_url);
+            }
+            if (a.display_name.is_empty() || a.pfp_url.is_empty())
+                && let Some(profile) = state.directory.profile(a.uuid).await?
+            {
+                if a.display_name.is_empty() && !profile.display_name.is_empty() {
+                    result["displayName"] = json!(profile.display_name);
+                }
+                if a.pfp_url.is_empty()
+                    && let Some(pfp) = profile.pfp_url
+                {
+                    result["pfp"] = json!(pfp);
+                }
+            }
+            Ok(Some((a.uuid, result)))
         }
         None => Ok(None),
     }
@@ -317,7 +388,12 @@ pub async fn resolve(state: &AppState, q: &str) -> Result<Option<(Uuid, Value)>,
 
 /// The account with this email, when it has signed in to Present and shares its email.
 pub async fn find_by_email(state: &AppState, email: &str) -> Result<Option<Uuid>, ApiError> {
-    Ok(sqlx::query_scalar("select uuid from accounts where email = $1 limit 1").bind(email.trim().to_lowercase()).fetch_optional(&state.pool).await?)
+    Ok(
+        sqlx::query_scalar("select uuid from accounts where email = $1 limit 1")
+            .bind(email.trim().to_lowercase())
+            .fetch_optional(&state.pool)
+            .await?,
+    )
 }
 
 #[cfg(test)]

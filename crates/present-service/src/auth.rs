@@ -7,7 +7,9 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
-use silicon_accounts_client::{AccountsClient, Error as AccountsError, Jwks, TokenError, VerifyOptions, verify_access_token};
+use silicon_accounts_client::{
+    AccountsClient, Error as AccountsError, Jwks, TokenError, VerifyOptions, verify_access_token,
+};
 use tokio::sync::{OnceCell, RwLock};
 use uuid::Uuid;
 
@@ -44,9 +46,20 @@ pub struct AccountsTokenVerifier {
 impl AccountsTokenVerifier {
     /// `issuer`: the `iss` tokens must carry. `None` reads it from `/.well-known/openid-configuration` at the client's
     /// Accounts, the first time a token is checked.
-    pub fn new(client: AccountsClient, app_id: &str, issuer: Option<&str>, app_secret: &str) -> Self {
+    pub fn new(
+        client: AccountsClient,
+        app_id: &str,
+        issuer: Option<&str>,
+        app_secret: &str,
+    ) -> Self {
         let options = OnceCell::new_with(issuer.map(|issuer| options(app_id, issuer)));
-        Self { client, options, app_id: app_id.into(), app_secret: app_secret.into(), jwks: RwLock::new(None) }
+        Self {
+            client,
+            options,
+            app_id: app_id.into(),
+            app_secret: app_secret.into(),
+            jwks: RwLock::new(None),
+        }
     }
 
     async fn options(&self) -> Result<&VerifyOptions, ApiError> {
@@ -103,12 +116,17 @@ fn token_error(e: AccountsError) -> ApiError {
         ),
         AccountsError::Token(TokenError::WrongIssuer { expected }) => ApiError::unauthorized(
             "token_wrong_issuer",
-            format!("The access token wasn't issued by the Silicon Accounts this service trusts ({expected})."),
+            format!(
+                "The access token wasn't issued by the Silicon Accounts this service trusts ({expected})."
+            ),
             "Sign in against the same Silicon Accounts the service uses.",
         ),
         _ => ApiError::unauthorized(
             "token_invalid",
-            format!("The access token isn't valid: {}.", e.message().trim_end_matches('.')),
+            format!(
+                "The access token isn't valid: {}.",
+                e.message().trim_end_matches('.')
+            ),
             "Sign in again with `present login` and send the new token as `Authorization: Bearer <token>`.",
         ),
     }
@@ -120,7 +138,9 @@ impl TokenVerifier for AccountsTokenVerifier {
         let options = self.options().await?;
         let (jwks, fetched) = self.keys().await?;
         let claims = match verify_access_token(&jwks, token, options) {
-            Err(AccountsError::Token(TokenError::UnknownKey { .. })) if fetched.elapsed() > Duration::from_secs(30) => {
+            Err(AccountsError::Token(TokenError::UnknownKey { .. }))
+                if fetched.elapsed() > Duration::from_secs(30) =>
+            {
                 let jwks = self.fetch().await?;
                 verify_access_token(&jwks, token, options)
             }
@@ -134,12 +154,28 @@ impl TokenVerifier for AccountsTokenVerifier {
                 "Sign in again with `present login`.",
             )
         })?;
-        let live = self.client.as_app(&self.app_id, &self.app_secret).introspect(token).await
-            .map_err(|_| ApiError::unavailable("accounts_unreachable", "Silicon Accounts could not verify this sign-in.", "Retry shortly."))?;
-        if !live.active || live.token_type.as_deref() != Some("access_token")
-            || live.client_id.as_deref() != Some(&self.app_id) || live.sub.as_deref() != Some(&claims.sub)
+        let live = self
+            .client
+            .as_app(&self.app_id, &self.app_secret)
+            .introspect(token)
+            .await
+            .map_err(|_| {
+                ApiError::unavailable(
+                    "accounts_unreachable",
+                    "Silicon Accounts could not verify this sign-in.",
+                    "Retry shortly.",
+                )
+            })?;
+        if !live.active
+            || live.token_type.as_deref() != Some("access_token")
+            || live.client_id.as_deref() != Some(&self.app_id)
+            || live.sub.as_deref() != Some(&claims.sub)
         {
-            return Err(ApiError::unauthorized("token_inactive", "This Present access token is inactive or invalid.", "Get a current access token for present."));
+            return Err(ApiError::unauthorized(
+                "token_inactive",
+                "This Present access token is inactive or invalid.",
+                "Get a current access token for present.",
+            ));
         }
         Ok(VerifiedToken {
             uuid,
@@ -174,7 +210,11 @@ fn bearer(parts: &Parts) -> Result<Option<String>, ApiError> {
     };
     let s = h.to_str().unwrap_or("").trim();
     match s.split_once(' ') {
-        Some((scheme, token)) if scheme.eq_ignore_ascii_case("bearer") && !token.trim().is_empty() => Ok(Some(token.trim().to_string())),
+        Some((scheme, token))
+            if scheme.eq_ignore_ascii_case("bearer") && !token.trim().is_empty() =>
+        {
+            Ok(Some(token.trim().to_string()))
+        }
         _ => Err(ApiError::unauthorized(
             "token_invalid",
             "The Authorization header isn't `Bearer <token>`.",
@@ -183,11 +223,22 @@ fn bearer(parts: &Parts) -> Result<Option<String>, ApiError> {
     }
 }
 
-pub async fn caller_from_parts(parts: &Parts, state: &AppState) -> Result<Option<Caller>, ApiError> {
-    if let Some(caller) = parts.extensions.get::<Caller>() { return Ok(Some(caller.clone())); }
-    let Some(token) = bearer(parts)? else { return Ok(None) };
+pub async fn caller_from_parts(
+    parts: &Parts,
+    state: &AppState,
+) -> Result<Option<Caller>, ApiError> {
+    if let Some(caller) = parts.extensions.get::<Caller>() {
+        return Ok(Some(caller.clone()));
+    }
+    let Some(token) = bearer(parts)? else {
+        return Ok(None);
+    };
     let verified = state.verifier.verify(&token).await?;
-    let caller = Caller { token: silicon_accounts_client::Secret::new(token), uuid: verified.uuid, handle: verified.handle.clone() };
+    let caller = Caller {
+        token: silicon_accounts_client::Secret::new(token),
+        uuid: verified.uuid,
+        handle: verified.handle.clone(),
+    };
     crate::accounts::on_signed_in(state, verified).await;
     Ok(Some(caller))
 }
@@ -204,7 +255,9 @@ where
         if let Some(c) = parts.extensions.get::<Caller>() {
             return Ok(c.clone());
         }
-        let caller = caller_from_parts(parts, &st).await?.ok_or_else(ApiError::sign_in_required)?;
+        let caller = caller_from_parts(parts, &st)
+            .await?
+            .ok_or_else(ApiError::sign_in_required)?;
         parts.extensions.insert(caller.clone());
         Ok(caller)
     }

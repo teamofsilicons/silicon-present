@@ -28,7 +28,8 @@ use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
 /// A database of the test server: the dev cluster on 5490, or the server in PRESENT_TEST_POSTGRES
 /// (`postgres://role@host:port`).
 pub fn database(name: &str) -> String {
-    let server = std::env::var("PRESENT_TEST_POSTGRES").unwrap_or_else(|_| "postgres://present@127.0.0.1:5490".into());
+    let server = std::env::var("PRESENT_TEST_POSTGRES")
+        .unwrap_or_else(|_| "postgres://present@127.0.0.1:5490".into());
     format!("{server}/{name}")
 }
 pub fn admin_url() -> String {
@@ -125,14 +126,23 @@ impl TingSender for FakeTing {
     async fn enrol(&self, account: Uuid, _token: &str) -> Result<(), SendFailure> {
         let transport = self.transport_url.lock().unwrap().clone();
         if let Some(url) = transport {
-            reqwest::Client::new().post(format!("{url}/v1/subscriptions"))
-                .bearer_auth("sap_test").json(&json!({"app_id":"present","for":account}))
-                .send().await.unwrap().error_for_status().unwrap();
+            reqwest::Client::new()
+                .post(format!("{url}/v1/subscriptions"))
+                .bearer_auth("sap_test")
+                .json(&json!({"app_id":"present","for":account}))
+                .send()
+                .await
+                .unwrap()
+                .error_for_status()
+                .unwrap();
         }
         self.enrolled.lock().unwrap().push(account);
         Ok(())
     }
-    async fn send(&self, ting: &OutgoingTing) -> Result<present_service::tings::SendOutcome, SendFailure> {
+    async fn send(
+        &self,
+        ting: &OutgoingTing,
+    ) -> Result<present_service::tings::SendOutcome, SendFailure> {
         if self.fail_next.load(Ordering::SeqCst) > 0 {
             self.fail_next.fetch_sub(1, Ordering::SeqCst);
             return Err(SendFailure {
@@ -142,10 +152,18 @@ impl TingSender for FakeTing {
         }
         let transport = self.transport_url.lock().unwrap().clone();
         if let Some(url) = transport {
-            let response = reqwest::Client::new().post(format!("{url}/v1/tings"))
-                .bearer_auth("sap_test").json(&ting.body()).send().await.unwrap();
+            let response = reqwest::Client::new()
+                .post(format!("{url}/v1/tings"))
+                .bearer_auth("sap_test")
+                .json(&ting.body())
+                .send()
+                .await
+                .unwrap();
             if !response.status().is_success() {
-                return Err(SendFailure { retryable: false, message: response.text().await.unwrap() });
+                return Err(SendFailure {
+                    retryable: false,
+                    message: response.text().await.unwrap(),
+                });
             }
         }
         self.sent.lock().unwrap().push(ting.clone());
@@ -293,12 +311,23 @@ async fn serve_jwks(jwks: Value) -> String {
         let claims: Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(part).unwrap_or_default()).unwrap_or_default();
         axum::Json(json!({"active": claims["id"] != "c:revoked", "token_type": if claims["id"] == "c:wrongtype" { "refresh_token" } else { "access_token" }, "sub":claims["sub"], "client_id":claims["aud"]}))
     }));
-    let app=app.route("/v1/proofs/user-verification",axum::routing::post(|axum::Json(body):axum::Json<Value>| async move {
-        assert_eq!(body["receiving_app"],"silicon-contacts");
-        let token=body["subject_token"].as_str().unwrap();
-        let scope=if body["scopes"].as_array().unwrap().contains(&json!("contacts.write")) {"write"} else {"read"};
-        axum::Json(json!({"proof_token":format!("test-{scope}-{token}")}))
-    }));
+    let app = app.route(
+        "/v1/proofs/user-verification",
+        axum::routing::post(|axum::Json(body): axum::Json<Value>| async move {
+            assert_eq!(body["receiving_app"], "silicon-contacts");
+            let token = body["subject_token"].as_str().unwrap();
+            let scope = if body["scopes"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("contacts.write"))
+            {
+                "write"
+            } else {
+                "read"
+            };
+            axum::Json(json!({"proof_token":format!("test-{scope}-{token}")}))
+        }),
+    );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -333,7 +362,13 @@ impl Stack {
         Self::start_full_with_receiver(true, true, None, None, Some(url)).await
     }
 
-    async fn start_full_with_receiver(ting: bool, converter: bool, real_converter: Option<Arc<dyn Converter>>, receiver_url: Option<&str>, integrations: Option<&str>) -> Stack {
+    async fn start_full_with_receiver(
+        ting: bool,
+        converter: bool,
+        real_converter: Option<Arc<dyn Converter>>,
+        receiver_url: Option<&str>,
+        integrations: Option<&str>,
+    ) -> Stack {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
         let db_name = format!(
             "present_t_{}_{}_{}",
@@ -373,7 +408,10 @@ impl Stack {
         ]
         .into();
         let mut cfg = Config::from_lookup(|k| env.get(k).cloned()).unwrap();
-        if let Some(url)=integrations {cfg.contacts_url=url.parse().unwrap();cfg.organizations_url=url.parse().unwrap();}
+        if let Some(url) = integrations {
+            cfg.contacts_url = url.parse().unwrap();
+            cfg.organizations_url = url.parse().unwrap();
+        }
         cfg.ting_url = receiver_url.map(str::to_owned);
         let client = silicon_accounts_client::AccountsClient::builder()
             .base_url(accounts_url)
@@ -386,7 +424,10 @@ impl Stack {
         let converter_fake = Arc::new(FakeConverter::default());
         let deps = Deps {
             verifier: Arc::new(present_service::auth::AccountsTokenVerifier::new(
-                client, "present", Some(ISSUER), "sa_app_test",
+                client,
+                "present",
+                Some(ISSUER),
+                "sa_app_test",
             )),
             directory: directory.clone(),
             ting: if ting {
@@ -448,7 +489,14 @@ impl Stack {
     }
 
     /// Like [`Stack::token`], leaving out the named claims.
-    pub fn token_without(&self, uuid: Uuid, handle: &str, ttl: i64, aud: &str, missing: &[&str]) -> String {
+    pub fn token_without(
+        &self,
+        uuid: Uuid,
+        handle: &str,
+        ttl: i64,
+        aud: &str,
+        missing: &[&str],
+    ) -> String {
         let now = time::OffsetDateTime::now_utc().unix_timestamp();
         let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::EdDSA);
         header.kid = Some("test-key".into());
@@ -570,7 +618,9 @@ impl Stack {
     pub async fn another_copy(&self) -> Copy {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
-        let pool = present_service::connect(&database(&self.db_name), 5).await.unwrap();
+        let pool = present_service::connect(&database(&self.db_name), 5)
+            .await
+            .unwrap();
         let deps = Deps {
             verifier: self.state.verifier.clone(),
             directory: self.directory.clone(),
@@ -580,7 +630,8 @@ impl Stack {
         let state = AppState::new(self.state.cfg.clone(), pool, deps);
         present_service::spawn_workers(&state);
         let st = state.clone();
-        let server = tokio::spawn(async move { present_service::serve(listener, st).await.unwrap() });
+        let server =
+            tokio::spawn(async move { present_service::serve(listener, st).await.unwrap() });
         Copy { url, state, server }
     }
 
@@ -731,7 +782,9 @@ impl Sse {
                 }
             }
         };
-        tokio::time::timeout(Duration::from_secs(5), look).await.unwrap_or_else(|_| panic!("no matching `{event}` event within 5 s"))
+        tokio::time::timeout(Duration::from_secs(5), look)
+            .await
+            .unwrap_or_else(|_| panic!("no matching `{event}` event within 5 s"))
     }
 
     pub fn close(self) {

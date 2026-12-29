@@ -200,9 +200,10 @@ fn parse_op(v: &Value) -> Result<Op, DeckError> {
     }
     for k in ["all", "matchCase"] {
         if let Some(v) = present(k)
-            && !v.is_boolean() {
-                return Err(bad());
-            }
+            && !v.is_boolean()
+        {
+            return Err(bad());
+        }
     }
     let index = |v: &Value| -> Result<usize, DeckError> {
         let n = v.as_f64().ok_or_else(bad)?;
@@ -638,13 +639,14 @@ fn ensure_unused_element<T: ReadTxn>(txn: &T, r: &Roots, id: &str) -> Result<(),
     for (_, s) in r.slides.iter(txn) {
         if let Out::YMap(s) = s
             && let Some(Out::YMap(e)) = s.get(txn, "elements")
-                && e.contains_key(txn, id) {
-                    return Err(DeckError::new(
-                        "element_exists",
-                        format!("Element `{id}` already exists in this deck."),
-                        "Choose an unused id, or omit id.",
-                    ));
-                }
+            && e.contains_key(txn, id)
+        {
+            return Err(DeckError::new(
+                "element_exists",
+                format!("Element `{id}` already exists in this deck."),
+                "Choose an unused id, or omit id.",
+            ));
+        }
     }
     Ok(())
 }
@@ -685,9 +687,10 @@ pub(crate) fn update_element_fields(
     let kind = current["kind"].as_str().unwrap_or("");
     for k in ["id", "kind"] {
         if let Some(v) = set.get(k)
-            && v != &current[k] {
-                return Err(crate::validate::invalid_field(k));
-            }
+            && v != &current[k]
+        {
+            return Err(crate::validate::invalid_field(k));
+        }
     }
     let mut target = current.clone();
     let m = target
@@ -1216,13 +1219,14 @@ pub fn apply_ops_update_with_live(
                     for (eid, e) in es.iter(&txn) {
                         out.elements.insert((sid.into(), eid.into()));
                         if let Out::YMap(e) = e
-                            && let Some(Out::YMap(cs)) = e.get(&txn, "cells") {
-                                for (key, c) in cs.iter(&txn) {
-                                    if matches!(c, Out::YMap(_)) {
-                                        out.cells.insert((sid.into(), eid.into(), key.into()));
-                                    }
+                            && let Some(Out::YMap(cs)) = e.get(&txn, "cells")
+                        {
+                            for (key, c) in cs.iter(&txn) {
+                                if matches!(c, Out::YMap(_)) {
+                                    out.cells.insert((sid.into(), eid.into(), key.into()));
                                 }
                             }
+                        }
                     }
                 }
             }

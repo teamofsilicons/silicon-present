@@ -109,7 +109,11 @@ async fn request(
         if status.is_client_error() {
             // A 401 from Present ends the caller's Present session; Organizations refusing them must not.
             return Err(ApiError::new(
-                if status == StatusCode::UNAUTHORIZED { StatusCode::FORBIDDEN } else { status },
+                if status == StatusCode::UNAUTHORIZED {
+                    StatusCode::FORBIDDEN
+                } else {
+                    status
+                },
                 v["error"]["code"]
                     .as_str()
                     .unwrap_or("organization_access_denied"),

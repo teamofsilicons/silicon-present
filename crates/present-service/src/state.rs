@@ -70,15 +70,21 @@ impl Deref for AppState {
 impl AppState {
     pub fn new(cfg: Config, pool: PgPool, deps: Deps) -> Self {
         use hmac::{Hmac, Mac};
-        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(cfg.app_secret.as_bytes()).expect("any key length works");
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(cfg.app_secret.as_bytes())
+            .expect("any key length works");
         mac.update(b"silicon-present asset urls");
         let asset_key = mac.finalize().into_bytes().to_vec();
         AppState(Arc::new(Inner {
-            accounts_client: crate::accounts_client(&cfg).expect("validated Accounts configuration"),
+            accounts_client: crate::accounts_client(&cfg)
+                .expect("validated Accounts configuration"),
             storage: crate::storage::Storage::new(&cfg),
             cfg,
             pool,
-            http: reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(std::time::Duration::from_secs(120)).build().expect("http client"),
+            http: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(120))
+                .build()
+                .expect("http client"),
             verifier: deps.verifier,
             directory: deps.directory,
             ting: deps.ting,

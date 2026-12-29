@@ -408,9 +408,10 @@ pub fn doc_to_json(doc: &Doc) -> Value {
     if let (Some(sm), Some(order)) = (slides_map, order) {
         for id in read_id_list(&txn, &order) {
             if id != MASTER_KEY
-                && let Some(Out::YMap(m)) = sm.get(&txn, &id) {
-                    slides.push(read_slide(&txn, &id, &m, false));
-                }
+                && let Some(Out::YMap(m)) = sm.get(&txn, &id)
+            {
+                slides.push(read_slide(&txn, &id, &m, false));
+            }
         }
     }
     normalize_deck(
