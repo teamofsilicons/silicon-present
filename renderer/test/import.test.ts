@@ -186,7 +186,8 @@ test("key: opens through Keynote (or LibreOffice) with its text, shapes and tabl
   assert.equal(r.status, 200, JSON.stringify(r.error));
   const d = r.deck;
   assert.equal(d.slides.length, 8);
-  assert.equal(d.slides[6]!.skipped, true);
+  // LibreOffice doesn't read from a .key that a slide is skipped.
+  if (HAVE.keynote()) assert.equal(d.slides[6]!.skipped, true);
   const text = deckText(d);
   for (const t of ["Rich fixture deck", "Lists and boxes", "First bullet", "Region", "South", "Hidden slide", "After the group"]) assert.ok(text.includes(t), `${t} is there`);
   const fills = d.slides[2]!.elements.map((e) => e.style.fill);
