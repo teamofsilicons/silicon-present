@@ -1,8 +1,8 @@
 # Silicon Present production
 
-> **Present has moved.** Since 2026-12-25 it runs on a server that it shares with other apps. This guide, `stack.json`
-> and `install.py` describe its earlier dedicated server. See [Present's part of the live server](live/README.md), and do
-> not run `install.py` there.
+> **Present has moved.** Since 2026-12-26 it runs in the cluster: see [Present's backend as a pod](pods/README.md). This
+> guide, `stack.json` and `install.py` describe its first server, and [live](live/README.md) the shared one after that.
+> They are records. Don't run `install.py`.
 
 The server runs the backend only, `backend.present.teamofsilicons.com`. The website, `present.teamofsilicons.com`, runs on
 Vercel (`web/README.md`, "Deploying"), and pages never pass through this server.

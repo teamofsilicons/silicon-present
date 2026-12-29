@@ -17,7 +17,7 @@ Vocabulary in every string a Carbon or Silicon reads (pages, errors, CLI output,
 | CLI | `crates/present-cli` (binary `present`) | Rust | Everything the web editor can do, built only on the package |
 | Deck model (TS) | `packages/deck` | TypeScript (yjs) | Yjs ⇄ JSON, typed helpers to read and change a deck in the browser |
 | Slide renderer | `packages/render` | TypeScript | One function that turns deck JSON into static slide HTML. Used by the web viewer, present mode, and the screenshot/PDF renderer, so a slide looks the same everywhere |
-| Converter | `renderer/` | TypeScript (Node, Playwright, LibreOffice, pptxgenjs) | Internal sidecar: slide → PNG/JPG, deck → PDF/PPTX/PPT/ODP/KEY/HTML, any file → deck JSON |
+| Converter | `renderer/` | TypeScript (Node, Playwright, LibreOffice, pptxgenjs) | Internal sidecar: slide → PNG/JPG, deck → PPTX/ODP/PDF/TXT/PNG/JPG/SVG, any file → deck JSON. The live image has no LibreOffice and no Keynote, so ODP, and opening .ppt, .odp and .key, answer 501 there |
 | Web | `web/` | Next.js 16 + React 19 + Silicon UI | `present.teamofsilicons.com`: decks, editor, comments, sharing, history, present mode. Light mode only, minimal |
 | End to end | `e2e/` | shell + Playwright | The whole stack against a local Silicon Accounts stack and a Ting stand-in |
 

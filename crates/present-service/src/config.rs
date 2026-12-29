@@ -388,4 +388,31 @@ mod tests {
             );
         }
     }
+
+    /// The names the cluster sets (apps/present/production in silicon-infrastructure). A new version must start with them.
+    #[test]
+    fn it_starts_with_the_settings_of_the_cluster() {
+        let c = Config::from_lookup(|k| {
+            Some(
+                match k {
+                    "PRESENT_DATABASE_URL" => "postgres://x",
+                    "PRESENT_APP_SECRET" | "CONVERTER_SECRET" | "PRESENT_POSTMARK_TOKEN" => "s",
+                    "PRESENT_ACCOUNTS_WEBHOOK_SECRET" => "whsec_x",
+                    "PRESENT_FILES_BUCKET" => "files",
+                    "PRESENT_CONVERTER_URL" => "http://present-converter:8080",
+                    "PRESENT_MAIL_FROM" => "present@example.com",
+                    "PRESENT_BIND" => "0.0.0.0:8080",
+                    "SILICON_TING_BACKEND_URL" => "https://backend.ting.teamofsilicons.com",
+                    _ => return None,
+                }
+                .into(),
+            )
+        })
+        .unwrap();
+        assert_eq!(
+            c.converter_url.as_deref(),
+            Some("http://present-converter:8080")
+        );
+        assert!(c.ting_url.is_some() && c.postmark_token.is_some() && c.files_bucket.is_some());
+    }
 }

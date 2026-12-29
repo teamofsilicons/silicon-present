@@ -1,6 +1,7 @@
-# Present's part of the live server
+# Present's part of the shared server
 
-Since 2026-12-25 Present runs on a server that it shares with other apps. Its own EC2 instance, described in
+Present runs in the cluster since 2026-12-26 ([pods](../pods/README.md)). For the day before, from 2026-12-25, it ran on a
+server that it shared with other apps. Its own EC2 instance, described in
 [the deployment guide](../README.md) and [stack.json](../stack.json), was terminated that day. The
 `silicon-present-production` stack still exists in AWS and still owns the release and backup bucket.
 

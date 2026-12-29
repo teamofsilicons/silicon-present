@@ -1,6 +1,6 @@
 # The converter (renderer/) as its own ARM image: Node, a headless Chromium, Poppler, ffmpeg and fonts. Build it from the root of
 # the repository: docker build -f deploy/converter/Dockerfile .
-# LibreOffice is missing on purpose until it can run in a box of its own here: bubblewrap, which today's server uses, is refused
+# LibreOffice is missing on purpose until it can run in a box of its own here: bubblewrap, which the server before used, is refused
 # in a normal container. Without it the converter answers 501 for .ppt, .odp and .key, and never opens them unprotected.
 FROM node:24-trixie-slim
 WORKDIR /app
