@@ -198,8 +198,8 @@ browser ──── cookie: same origin ──▶ this Next server ────
 | Path | What it does |
 | --- | --- |
 | `/auth/sign-in?return_to=/x` | A fresh `state` and PKCE verifier are sealed into a 10-minute cookie (`<app_id>_signin`, up to three at once, for three tabs) and the browser goes to the hosted sign-in's `/authorize?app_id&redirect_uri&response_type=code&scope&state&code_challenge&code_challenge_method=S256`. A request on another host than `SILICON_PRESENT_URL`'s goes there first, so the cookie lives where the callback lands. `prompt=login\|select_account` and `intent=signup` pass through. |
-| `/auth/callback` | The `state` must be one this browser started. The code is exchanged at `POST {Accounts backend}/oauth/token` with the verifier and the app's credentials; the tokens and the account go into the session cookie; a sign-in it replaces is revoked. Failures land on `/sign-in?error=<code>` with fixed words (never the address's `error_description`); `access_denied` gets a friendly page. |
-| `/auth/sign-out` (POST) | Revokes the refresh token (`POST /oauth/revoke`) and clears the cookie. A fetch gets 204; a form post goes to `/sign-in?signed_out=1`. |
+| `/auth/callback` | The `state` must be one this browser started. The code is exchanged at `POST {Accounts backend}/v1/oauth/token` with the verifier and the app's credentials; the tokens and the account go into the session cookie; a sign-in it replaces is revoked. Failures land on `/sign-in?error=<code>` with fixed words (never the address's `error_description`); `access_denied` gets a friendly page. |
+| `/auth/sign-out` (POST) | Revokes the refresh token (`POST /v1/oauth/revoke`) and clears the cookie. A fetch gets 204; a form post goes to `/sign-in?signed_out=1`. |
 | `/auth/session` | `{signed_in, account, expires_at}` from the cookie alone: no call to Accounts, never a token. |
 | `/auth/refresh` | POST: the browser's session keeper refreshes when under 5 minutes are left (and only then). GET `?return_to=`: for a Server Component that found the token expired. |
 | `/api/*` | The proxy to the backend (below). |
@@ -225,8 +225,8 @@ AES-256-GCM under a key derived (HKDF-SHA256) from `SESSION_SECRET`, the cookie'
 Several server instances share no memory: on Vercel and behind load balancers the keeper is what keeps concurrent
 refreshes from happening. A browser that sleeps through the refresh window refreshes on its first request back.
 
-**The API proxy** (`app/api/[...path]/route.ts`, `lib/server/forward.ts`): `/api/items?q=x` reaches
-`{backend}/items?q=x` with the method, the query and the body streamed as sent. Request headers passed on:
+**The API proxy** (`app/api/[...path]/route.ts`, `lib/server/forward.ts`): `/api/v1/items?q=x` reaches
+`{backend}/v1/items?q=x` with the method, the query and the body streamed as sent. Request headers passed on:
 `accept`, `accept-language`, `content-type`, `content-length`, `if-match`, `if-none-match`, `if-modified-since`,
 `if-unmodified-since`, `range`, `idempotency-key`, `x-request-id`, the client's address (`X-Forwarded-For`) and user
 agent, plus `appConfig.api.forwardHeaders`; never cookies or the browser's own `Authorization`. Answers come back
@@ -289,7 +289,7 @@ import { tryApiFetch } from "@/lib/server/rsc";
 export const metadata = { title: "Reminders" };
 
 export default async function RemindersPage() {
-  const { data, error } = await tryApiFetch<{ reminders: Reminder[] }>("/reminders");
+  const { data, error } = await tryApiFetch<{ reminders: Reminder[] }>("/v1/reminders");
   return (
     <>
       <PageBar title="Reminders" actions={<NewReminderButton />} />

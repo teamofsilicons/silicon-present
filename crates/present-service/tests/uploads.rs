@@ -8,7 +8,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 async fn put(s: &Stack, who: &Person, deck: &str, key: Option<&str>, body: impl Into<reqwest::Body>) -> (u16, Value, HeaderMap) {
-    let mut r = s.http.post(format!("{}/decks/{deck}/assets", s.url)).bearer_auth(&who.token).header("content-type", "image/png").header("x-filename", "Q4%20%F0%9F%93%8A.png");
+    let mut r = s.http.post(format!("{}/v1/decks/{deck}/assets", s.url)).bearer_auth(&who.token).header("content-type", "image/png").header("x-filename", "Q4%20%F0%9F%93%8A.png");
     if let Some(key) = key { r = r.header("idempotency-key", key); }
     let r = r.body(body).send().await.unwrap();
     let (status, headers) = (r.status().as_u16(), r.headers().clone());
@@ -43,7 +43,7 @@ async fn a_large_file_comes_back_as_it_was() {
     let id = asset["id"].as_str().unwrap();
     let (size, sha): (i64, String) = sqlx::query_as("select size, sha256 from assets where id = $1").bind(id).fetch_one(&s.pool).await.unwrap();
     assert_eq!((size, sha), (20_000_123, hex::encode(Sha256::digest(&bytes))));
-    let r = s.http.get(format!("{}/assets/{id}", s.url)).bearer_auth(&ada.token).send().await.unwrap();
+    let r = s.http.get(format!("{}/v1/assets/{id}", s.url)).bearer_auth(&ada.token).send().await.unwrap();
     let h = r.headers().clone();
     assert_eq!((h["content-length"].to_str().unwrap(), h["content-type"].to_str().unwrap()), ("20000123", "image/png"));
     assert_eq!(h["content-disposition"].to_str().unwrap(), "inline; filename*=UTF-8''Q4%20%F0%9F%93%8A.png");
@@ -52,9 +52,9 @@ async fn a_large_file_comes_back_as_it_was() {
     assert!(r.bytes().await.unwrap() == bytes);
     // Not for someone without access, and a file that is gone says so.
     let bo = s.person("c:bo");
-    assert_eq!(s.get(&format!("/assets/{id}"), Some(&bo)).await.0, 403);
+    assert_eq!(s.get(&format!("/v1/assets/{id}"), Some(&bo)).await.0, 403);
     std::fs::remove_file(s.state.cfg.data_dir.clone().unwrap().join("assets").join(id)).unwrap();
-    let (status, gone) = s.get(&format!("/assets/{id}"), Some(&ada)).await;
+    let (status, gone) = s.get(&format!("/v1/assets/{id}"), Some(&ada)).await;
     assert_eq!((status, gone["error"]["code"].as_str()), (404, Some("asset_missing")));
 }
 
@@ -91,7 +91,7 @@ async fn refused_uploads_leave_nothing_behind() {
         assert_eq!(status, 403);
         // The browser goes away in the middle.
         let half = futures::stream::iter([Ok(bytes::Bytes::from_static(b"half")), Err(std::io::Error::other("gone"))]);
-        let mut r = s.http.post(format!("{}/decks/{deck}/assets", s.url)).bearer_auth(&ada.token);
+        let mut r = s.http.post(format!("{}/v1/decks/{deck}/assets", s.url)).bearer_auth(&ada.token);
         if let Some(key) = key { r = r.header("idempotency-key", key); }
         assert!(r.body(reqwest::Body::wrap_stream(half)).send().await.is_err());
         kept(&s, 0).await;

@@ -111,7 +111,7 @@ test("trash, restore, and delete for good after typing the name", async () => {
   await page.goto("/decks");
   await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
 
-  await call(context, "DELETE", `/decks/${id}`);
+  await call(context, "DELETE", `/v1/decks/${id}`);
   await page.goto("/trash");
   await page.getByRole("button", { name: `Delete forever: ${title}` }).click();
   const confirm = page.getByRole("dialog", { name: `Delete “${title}” forever?` });
@@ -123,7 +123,7 @@ test("trash, restore, and delete for good after typing the name", async () => {
   await button.click();
   await expect(confirm).toBeHidden();
   await expect(page.getByRole("button", { name: `Restore ${title}` })).toHaveCount(0);
-  const gone = await call(context, "GET", `/decks/${id}`, undefined, [404, 410]);
+  const gone = await call(context, "GET", `/v1/decks/${id}`, undefined, [404, 410]);
   expect([404, 410]).toContain(gone.status);
 });
 

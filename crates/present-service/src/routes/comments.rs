@@ -446,7 +446,7 @@ async fn thread_for(st: &AppState, tid: &str, caller: Uuid, need: Need) -> ApiRe
         .bind(tid)
         .fetch_optional(&st.pool)
         .await?
-        .ok_or_else(|| ApiError::not_found("thread_not_found", format!("There is no comment thread `{tid}`."), "List a deck's threads with GET /decks/{id}/threads."))?;
+        .ok_or_else(|| ApiError::not_found("thread_not_found", format!("There is no comment thread `{tid}`."), "List a deck's threads with GET /v1/decks/{id}/threads."))?;
     let (deck, _) = access::deck_for(st, &t.deck, Some(caller), need).await?;
     Ok((t, deck))
 }
@@ -529,7 +529,7 @@ async fn comment_for(st: &AppState, cid: &str, caller: Uuid, need: Need) -> ApiR
         .bind(cid)
         .fetch_optional(&st.pool)
         .await?
-        .ok_or_else(|| ApiError::not_found("comment_not_found", format!("There is no comment `{cid}`."), "List a deck's threads with GET /decks/{id}/threads."))?;
+        .ok_or_else(|| ApiError::not_found("comment_not_found", format!("There is no comment `{cid}`."), "List a deck's threads with GET /v1/decks/{id}/threads."))?;
     let (t, deck) = thread_for(st, &c.thread, caller, need).await?;
     let role = access::deck_access(st, &deck, Some(caller)).await?.role;
     Ok((c, t, deck, role))

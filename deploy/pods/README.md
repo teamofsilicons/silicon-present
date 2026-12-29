@@ -70,7 +70,7 @@ again and then brings exactly the tested images live, as `DEPLOYS.md` in `silico
   that doesn't exist, and Present reports a broken storage instead of a missing file. Present never lists anything.
 - **Unfinished uploads.** If a copy is killed during a large upload, S3 keeps the parts that had arrived. Give the bucket a lifecycle rule that
   removes incomplete multipart uploads after a day.
-- **Opening a file as a deck needs much memory.** `POST /imports` hands the whole file to the converter in one JSON request, so a file of 512 MB
+- **Opening a file as a deck needs much memory.** `POST /v1/imports` hands the whole file to the converter in one JSON request, so a file of 512 MB
   needs about 2 GB for a moment. Uploading a file into a deck doesn't: it passes through in pieces of 8 MB.
 - **Emails from before this version are never sent.** The worker takes only emails that have a `next_attempt_at`, and older rows have none.
 - **An email can arrive twice** when a copy dies between sending it and writing that down. Postmark can't recognise a repeated request.

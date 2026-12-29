@@ -2,7 +2,7 @@ import { ConverterError } from "./errors";
 import { assetPermission, networkRequest } from "./network";
 
 // assetBase (from the service) says where the converter fetches "asset:<id>": a URL template with "{id}", or a prefix
-// the id is appended to. e.g. "http://127.0.0.1:4321/assets/{id}?sig=abc" or "http://127.0.0.1:4321/assets/".
+// the id is appended to. e.g. "http://127.0.0.1:4321/v1/assets/{id}?sig=abc" or "http://127.0.0.1:4321/v1/assets/".
 
 export function assetUrlFrom(assetBase: string | undefined): (id: string) => string {
   const base = assetBase ?? "";

@@ -2,7 +2,7 @@
 
 /**
  * Download a deck as PowerPoint, OpenDocument, PDF or plain text, or the current slide as JPEG, PNG or SVG.
- * Each item is a plain link to `/api/decks/{id}/export?format=…`; the proxy streams the
+ * Each item is a plain link to `/api/v1/decks/{id}/export?format=…`; the proxy streams the
  * file with the service's `Content-Disposition` (named after the deck), so the browser saves it as a normal download.
  *
  *   import { ExportMenu } from "@/components/export";

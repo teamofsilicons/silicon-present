@@ -177,7 +177,7 @@ test("new-slide tiles match thumbnail sizes and append after the last slide", as
 test("undo and redo, find and replace", async ({ browser }) => {
   const { context, page, errors } = await signedIn(browser, "carbon");
   const deck = await createDeck(context, "Tools");
-  const slide = (await call<{ slides: Array<{ id: string }> }>(context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+  const slide = (await call<{ slides: Array<{ id: string }> }>(context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
   await edit(context, deck, [
     { op: "update_slide", slide, set: { notes: "Mention the old plan twice: old plan." } },
     { op: "add_element", slide, element: { id: "e_findme", kind: "text", x: 100, y: 700, w: 1200, h: 120, text: { paragraphs: [{ runs: [{ text: "The " }, { text: "old plan", bold: true }, { text: " is here" }] }] } } },
@@ -239,7 +239,7 @@ test("snapping with guides, keyboard editing, grouping, locking, copy and paste 
   const { context, page, errors } = await signedIn(browser, "carbon");
   const deck = await createDeck(context, "Arrange");
   const other = await createDeck(context, "Paste here");
-  const slide = (await call<{ slides: Array<{ id: string }> }>(context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+  const slide = (await call<{ slides: Array<{ id: string }> }>(context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
   await edit(context, deck, [
     { op: "delete_element", slide, element: (await deckJson(context, deck)).slides[0]!.elements[0]!.id },
     { op: "delete_element", slide, element: (await deckJson(context, deck)).slides[0]!.elements[1]!.id },
@@ -362,7 +362,7 @@ test("the master: what is put there shows under every slide that shows it", asyn
 test("resizing keeps the ratio with shift, rotating snaps, zooming, and images dropped or pasted onto the slide", async ({ browser }) => {
   const { context, page, errors } = await signedIn(browser, "carbon");
   const deck = await createDeck(context, "Handles");
-  const slide = (await call<{ slides: Array<{ id: string }> }>(context, "GET", `/decks/${deck}/content?format=json`)).body.slides[0]!.id;
+  const slide = (await call<{ slides: Array<{ id: string }> }>(context, "GET", `/v1/decks/${deck}/content?format=json`)).body.slides[0]!.id;
   await edit(context, deck, [{ op: "add_element", slide, element: { id: "e_resize", kind: "shape", shape: "rect", x: 400, y: 300, w: 400, h: 200 } }]);
   await openDeck(page, deck);
   const c = await pagePoint(page, 600, 400);

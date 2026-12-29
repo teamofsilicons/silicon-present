@@ -13,23 +13,23 @@ export interface SavedTheme extends Theme {
 }
 
 export async function listThemes(signal?: AbortSignal): Promise<SavedTheme[]> {
-  const out = await api.get<{ themes?: SavedTheme[] }>("/themes", { signal });
+  const out = await api.get<{ themes?: SavedTheme[] }>("/v1/themes", { signal });
   return out?.themes ?? [];
 }
 
 /** Saves the deck's current theme to your themes (needs editor access to the deck). */
 export async function saveTheme(deck: string, name: string): Promise<SavedTheme> {
-  return api.post<SavedTheme>("/themes", { deck, name }, { idempotencyKey: true });
+  return api.post<SavedTheme>("/v1/themes", { deck, name }, { idempotencyKey: true });
 }
 
 /** The theme ready to set on `deck`, its uploaded fonts copied into the deck. */
 export async function themeForDeck(theme: string, deck: string): Promise<Theme> {
-  const out = await api.post<{ theme: Theme }>(`/themes/${seg(theme)}/use`, { deck });
+  const out = await api.post<{ theme: Theme }>(`/v1/themes/${seg(theme)}/use`, { deck });
   return out.theme;
 }
 
 export async function deleteTheme(theme: string): Promise<void> {
-  await api.delete(`/themes/${seg(theme)}`);
+  await api.delete(`/v1/themes/${seg(theme)}`);
 }
 
 /** Fonts, colours and custom font families: what makes two themes look the same, whatever they are called. */

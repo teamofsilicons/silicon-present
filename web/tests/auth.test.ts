@@ -82,7 +82,7 @@ test("your own Accounts needs only its backend's address: it names its sign-in p
 
 test("the callback exchanges the code with its verifier, seals the session, and revokes the sign-in it replaces", async () => {
   const { location, pending } = await startSignIn("/decks?folder=fd1&scope=shared");
-  const mock = mockFetch(url => (url.endsWith("/oauth/token") ? json(200, tokenBody(5)) : json(200, { revoked: true })));
+  const mock = mockFetch(url => (url.endsWith("/v1/oauth/token") ? json(200, tokenBody(5)) : json(200, { revoked: true })));
   restore = mock.restore;
   const state = location.searchParams.get("state")!;
   const response = await callback(new NextRequest(`http://127.0.0.1:4260/auth/callback?code=sac_good&state=${state}`, { headers: { cookie: `present_signin=${pending}; present_session=${sealSession(session({ rt: "sar_previous" }))}` } }));
@@ -91,7 +91,7 @@ test("the callback exchanges the code with its verifier, seals the session, and 
   const body = new URLSearchParams(String(mock.calls[0]!.init.body));
   assert.equal(body.get("code"), "sac_good");
   assert.equal(body.get("code_verifier")!.length, 43);
-  assert.equal(mock.calls[1]!.url, "http://127.0.0.1:9589/oauth/revoke");
+  assert.equal(mock.calls[1]!.url, "http://127.0.0.1:9589/v1/oauth/revoke");
   assert.equal(new URLSearchParams(String(mock.calls[1]!.init.body)).get("token"), "sar_previous");
   const cookies = response.headers.get("set-cookie") ?? "";
   assert.match(cookies, /present_session=v1\.[^;]+;.*HttpOnly/i);

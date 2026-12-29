@@ -58,7 +58,7 @@ fn content(elements: Value) -> Value {
 
 async fn serve_content(server: &MockServer, content: Value) {
     Mock::given(method("GET"))
-        .and(path(format!("/decks/{DECK}/content")))
+        .and(path(format!("/v1/decks/{DECK}/content")))
         .respond_with(ResponseTemplate::new(200).set_body_json(content))
         .mount(server)
         .await;
@@ -107,7 +107,7 @@ async fn multi_select_resolves_once_and_submits_one_versioned_transaction() {
     )
     .await;
     Mock::given(method("POST"))
-        .and(path(format!("/decks/{DECK}/edits")))
+        .and(path(format!("/v1/decks/{DECK}/edits")))
         .respond_with(|request: &Request| {
             assert_eq!(
                 request.headers.get("authorization").unwrap(),
@@ -159,7 +159,7 @@ async fn relative_destination_uses_group_boundary_and_never_moves_a_locked_sourc
     )
     .await;
     Mock::given(method("POST"))
-        .and(path(format!("/decks/{DECK}/edits")))
+        .and(path(format!("/v1/decks/{DECK}/edits")))
         .respond_with(|request: &Request| {
             let body: Value = serde_json::from_slice(&request.body).unwrap();
             assert_eq!(body["base"], 7);
@@ -240,7 +240,7 @@ async fn mutation_requires_sign_in_and_service_permission_is_not_bypassed() {
     )
     .await;
     Mock::given(method("POST"))
-        .and(path(format!("/decks/{DECK}/edits")))
+        .and(path(format!("/v1/decks/{DECK}/edits")))
         .respond_with(ResponseTemplate::new(403).set_body_json(
             json!({"error":{"code":"forbidden","message":"Editing requires editor access."}}),
         ))

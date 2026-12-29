@@ -28,7 +28,7 @@ const BUILT_IN: [&str; 7] = ["Paper", "Ivory", "Ink", "Slate", "Forest", "Coral"
 const MAX_THEMES: i64 = 200;
 
 fn not_found(id: &str) -> ApiError {
-    ApiError::not_found("theme_not_found", format!("You have no theme `{id}`."), "List your themes with GET /themes (`present theme --list`).")
+    ApiError::not_found("theme_not_found", format!("You have no theme `{id}`."), "List your themes with GET /v1/themes (`present theme --list`).")
 }
 
 #[derive(sqlx::FromRow)]

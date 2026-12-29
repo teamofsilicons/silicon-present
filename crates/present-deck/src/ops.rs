@@ -1,4 +1,4 @@
-//! Edit ops (`POST /decks/{id}/edits`): every op in `docs/architecture.md`, applied in one Yjs transaction.
+//! Edit ops (`POST /v1/decks/{id}/edits`): every op in `docs/architecture.md`, applied in one Yjs transaction.
 
 use serde_json::{Map, Value, json};
 use yrs::{

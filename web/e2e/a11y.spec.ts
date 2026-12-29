@@ -40,10 +40,10 @@ test.beforeAll(async ({ browser }) => {
   const page = await signedIn.newPage();
   await signIn(page, runAccounts().carbon.email, appConfig.home);
   // A deck with a slide, for the history page and present mode.
-  const made = await signedIn.request.post(`${BASE}/api/decks`, { headers: sameOrigin({ "Content-Type": "application/json" }), data: JSON.stringify({ title: "Accessibility check" }) });
+  const made = await signedIn.request.post(`${BASE}/api/v1/decks`, { headers: sameOrigin({ "Content-Type": "application/json" }), data: JSON.stringify({ title: "Accessibility check" }) });
   const body = (await made.json()) as { id?: string; deck?: { id: string } };
   deckId = body.id ?? body.deck?.id ?? "";
-  await signedIn.request.post(`${BASE}/api/decks/${deckId}/edits`, { headers: sameOrigin({ "Content-Type": "application/json" }), data: JSON.stringify({ ops: [{ op: "add_slide", after: null, slide: { id: "s_a11y01", layout: "blank", notes: "Notes", elements: [{ id: "e_a11y01", kind: "text", x: 100, y: 100, w: 1200, h: 200, rotation: 0, text: { paragraphs: [{ runs: [{ text: "Hello" }] }] } }] } }] }) });
+  await signedIn.request.post(`${BASE}/api/v1/decks/${deckId}/edits`, { headers: sameOrigin({ "Content-Type": "application/json" }), data: JSON.stringify({ ops: [{ op: "add_slide", after: null, slide: { id: "s_a11y01", layout: "blank", notes: "Notes", elements: [{ id: "e_a11y01", kind: "text", x: 100, y: 100, w: 1200, h: 200, rotation: 0, text: { paragraphs: [{ runs: [{ text: "Hello" }] }] } }] } }] }) });
   await page.close();
 });
 

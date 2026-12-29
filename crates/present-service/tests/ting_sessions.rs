@@ -37,7 +37,7 @@ impl Standin {
         let types: Vec<Value> = serde_json::from_str(include_str!("../../../deploy/ting-types.json")).unwrap();
         for kind in types {
             let response = reqwest::Client::new()
-                .post(format!("{url}/apps/present/types"))
+                .post(format!("{url}/v1/apps/present/types"))
                 .bearer_auth("sap_test")
                 .json(&kind)
                 .send()
@@ -55,8 +55,8 @@ async fn live_sessions_are_bound_isolated_and_replaced_after_disconnect() {
     let s = Stack::start_with_receiver(&ting.url).await;
     let ada = s.person("c:ada");
     let outsider = s.person("c:other");
-    assert_eq!(s.get("/library/events", None).await.0, 401);
-    let url = format!("{}/library/events", s.url);
+    assert_eq!(s.get("/v1/library/events", None).await.0, 401);
+    let url = format!("{}/v1/library/events", s.url);
     let mut first = Sse::connect(&url, Some(&ada.token)).await;
     let mut second = Sse::connect(&format!("{url}?session_id=someone-elses-session"), Some(&ada.token)).await;
     let mut other = Sse::connect(&url, Some(&outsider.token)).await;
@@ -116,7 +116,7 @@ async fn live_sessions_are_bound_isolated_and_replaced_after_disconnect() {
         .await
         .unwrap();
     assert_eq!(state, "failed");
-    s.req("PATCH", &format!("/decks/{deck}"), Some(&ada), Some(json!({"title":"Renamed"})))
+    s.req("PATCH", &format!("/v1/decks/{deck}"), Some(&ada), Some(json!({"title":"Renamed"})))
         .await;
     assert_eq!(reconnected.next("library").await.data, json!({}));
     drop((first, second, other, reconnected));
@@ -130,22 +130,22 @@ async fn library_audience_includes_old_folder_and_removed_members_and_limits_ses
     let ada = s.person("c:ada");
     let cam = s.person("c:cam");
     let other = s.person("c:other");
-    let (_, folder) = s.post("/folders", &ada, json!({"name":"Shared"})).await;
+    let (_, folder) = s.post("/v1/folders", &ada, json!({"name":"Shared"})).await;
     let folder = folder["id"].as_str().unwrap();
     s.share("folders", folder, &ada, "c:cam", "viewer").await;
-    let (_, deck) = s.post("/decks", &ada, json!({"title":"Moved", "folder":folder})).await;
+    let (_, deck) = s.post("/v1/decks", &ada, json!({"title":"Moved", "folder":folder})).await;
     let deck = deck["id"].as_str().unwrap();
-    let mut cam_events = Sse::connect(&format!("{}/library/events", s.url), Some(&cam.token)).await;
+    let mut cam_events = Sse::connect(&format!("{}/v1/library/events", s.url), Some(&cam.token)).await;
     let address = cam_events.next("ready").await.data["session_id"].as_str().unwrap().to_owned();
     assert_eq!(
-        s.req("PATCH", &format!("/decks/{deck}"), Some(&ada), Some(json!({"folder":"root"})))
+        s.req("PATCH", &format!("/v1/decks/{deck}"), Some(&ada), Some(json!({"folder":"root"})))
             .await
             .0,
         200
     );
     cam_events.next("library").await;
     assert_eq!(
-        s.req("DELETE", &format!("/folders/{folder}/access/{}", cam.uuid), Some(&ada), None)
+        s.req("DELETE", &format!("/v1/folders/{folder}/access/{}", cam.uuid), Some(&ada), None)
             .await
             .0,
         204
@@ -167,14 +167,14 @@ async fn library_audience_includes_old_folder_and_removed_members_and_limits_ses
             .await
             .unwrap();
     }
-    assert_eq!(s.get("/library/events", Some(&ada)).await.0, 503);
+    assert_eq!(s.get("/v1/library/events", Some(&ada)).await.0, 503);
     // Expired leases do not block fresh observers.
     sqlx::query("update ting_library_sessions set expires_at=now()-interval '1 second' where owner=$1")
         .bind(ada.uuid)
         .execute(&s.pool)
         .await
         .unwrap();
-    let mut restored = Sse::connect(&format!("{}/library/events", s.url), Some(&ada.token)).await;
+    let mut restored = Sse::connect(&format!("{}/v1/library/events", s.url), Some(&ada.token)).await;
     restored.next("ready").await;
     drop((cam_events, restored));
     s.stop().await;

@@ -14,12 +14,12 @@ import type { Deck } from "./types";
 export type DeckLoad = { deck: Deck; content: DeckJson; signedIn: boolean; error: null } | { deck: null; content: null; signedIn: boolean; error: ApiErrorInit };
 
 export async function loadDeckForViewing(id: string, returnTo: string): Promise<DeckLoad> {
-  const meta = await optionalApiFetch<unknown>(`/decks/${encodeURIComponent(id)}`);
+  const meta = await optionalApiFetch<unknown>(`/v1/decks/${encodeURIComponent(id)}`);
   if (meta.error) {
     if (meta.error.code !== "email_required" && !meta.signedIn && [401, 403, 404].includes(meta.error.status)) redirect(signInHref(returnTo));
     return { deck: null, content: null, signedIn: meta.signedIn, error: meta.error };
   }
-  const content = await optionalApiFetch<DeckJson>(`/decks/${encodeURIComponent(id)}/content`, { query: { format: "json" } });
+  const content = await optionalApiFetch<DeckJson>(`/v1/decks/${encodeURIComponent(id)}/content`, { query: { format: "json" } });
   if (content.error) return { deck: null, content: null, signedIn: content.signedIn, error: content.error };
   const deck = toDeck(meta.data);
   return { deck, content: { ...content.data, title: content.data.title ?? deck.title }, signedIn: meta.signedIn, error: null };

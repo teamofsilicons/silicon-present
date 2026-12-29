@@ -119,7 +119,7 @@ pub async fn list(State(st): State<AppState>, caller: Caller, Path(id): Path<Str
 /// Asset handlers validate their signed converter capability before applying the gate.
 pub async fn middleware(State(st): State<AppState>, req: Request, next: Next) -> Response {
     let matched = req.extensions().get::<MatchedPath>().map(|p| p.as_str().to_string()).unwrap_or_default();
-    if !matched.starts_with("/") || matched.starts_with("/signed/") { return next.run(req).await; }
+    if !matched.starts_with("/v1/") || matched.starts_with("/v1/signed/") { return next.run(req).await; }
     let (mut parts, body) = req.into_parts();
     let caller = match crate::auth::caller_from_parts(&parts, &st).await {
         Ok(caller) => caller,
@@ -141,12 +141,12 @@ pub async fn middleware(State(st): State<AppState>, req: Request, next: Next) ->
         let Path(params) = Path::<HashMap<String, String>>::from_request_parts(&mut parts, &st).await
             .map_err(|_| ApiError::bad_request("invalid_path", "The resource path is invalid.", "Check the URL."))?;
         let Some(id) = params.get("id") else { return Ok(None); };
-        if matched.starts_with("/decks/{id}") { return Ok(Some(id.clone())); }
-        let query = if matched.starts_with("/presentations/{id}") {
+        if matched.starts_with("/v1/decks/{id}") { return Ok(Some(id.clone())); }
+        let query = if matched.starts_with("/v1/presentations/{id}") {
             "select deck from presentations where id = $1"
-        } else if matched.starts_with("/threads/{id}") {
+        } else if matched.starts_with("/v1/threads/{id}") {
             "select deck from threads where id = $1"
-        } else if matched.starts_with("/comments/{id}") {
+        } else if matched.starts_with("/v1/comments/{id}") {
             "select t.deck from comments c join threads t on t.id = c.thread where c.id = $1"
         } else { return Ok(None); };
         Ok(sqlx::query_scalar(query).bind(id).fetch_optional(&st.pool).await?)
@@ -156,7 +156,7 @@ pub async fn middleware(State(st): State<AppState>, req: Request, next: Next) ->
         if let Err(error) = deck_for(&st, id, account, Need::View, &viewer).await { return error.into_response(); }
     }
     let count = parts.method == Method::GET && (matched.ends_with("/content") || matched.ends_with("/export")
-        || matched.ends_with("/render") || matched == "/presentations/{id}");
+        || matched.ends_with("/render") || matched == "/v1/presentations/{id}");
     let mut response = next.run(Request::from_parts(parts, body)).await;
     if response.status().is_success() && count {
         if let Some(deck) = &deck {

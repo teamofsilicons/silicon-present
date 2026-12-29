@@ -2,21 +2,21 @@
 // Silicon Ting stand-in for tests and end-to-end runs. It speaks Ting's current contract (0.4) closely enough for
 // Silicon Present to deliver to it, and records everything it receives so tests can read it back.
 //
-//   POST /subscriptions   Authorization: Bearer sap_… (User verification proof, scope subscriptions.register)
+//   POST /v1/subscriptions   Authorization: Bearer sap_… (User verification proof, scope subscriptions.register)
 //                            { "app_id": "present", "for": "<uuid>" } → 201 { id }  (200 with the same id if it exists)
-//   POST /tings           Authorization: Bearer sap_… (App verification proof, scope tings.send)
+//   POST /v1/tings           Authorization: Bearer sap_… (App verification proof, scope tings.send)
 //                            { type, for, key, data, metadata } → 201 { id }; the same key with the same content → 200
 //                            with the first id; the same key with different content → 409 idempotency_conflict.
 //                            Unknown fields → 400; over 256 KiB → 413.
 //
-// Proofs are checked with POST {SILICON_ACCOUNTS_BACKEND_URL}/proofs/verify using the `ting` app's credentials
+// Proofs are checked with POST {SILICON_ACCOUNTS_BACKEND_URL}/v1/proofs/verify using the `ting` app's credentials
 // (TING_APP_ID / TING_APP_SECRET). With TING_VERIFY=off proofs are accepted without checking (unit tests).
 //
 // For tests:
 //   GET    /_tings[?for=<uuid>&type=<type>]   every ting received, oldest first
 //   GET    /_subscriptions                    every subscription
 //   DELETE /_tings                            forget everything
-//   POST   /_fail { "count": N, "status": 503 } the next N calls to /tings fail with that status
+//   POST   /_fail { "count": N, "status": 503 } the next N calls to /v1/tings fail with that status
 //   GET    /health
 //
 // Env: TING_PORT (default 4323), TING_HOST (127.0.0.1), SILICON_ACCOUNTS_BACKEND_URL, TING_APP_ID (ting), TING_APP_SECRET,
@@ -75,7 +75,7 @@ async function verifyProof(req, scope) {
   if (!m) return { ok: false, code: "unauthorized", message: "The request has no `Authorization: Bearer sap_…` proof." };
   if (!VERIFY) return { ok: true, proof: { issuing_app: "present", scopes: [scope] } };
   try {
-    const r = await fetch(`${ACCOUNTS}/proofs/verify`, {
+    const r = await fetch(`${ACCOUNTS}/v1/proofs/verify`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -114,7 +114,7 @@ const server = http.createServer(async (req, res) => {
       for (const receiver of receivers.values()) receiver.ws.close();
       return send(res, 200, { ok: true });
     }
-    if (req.method === "POST" && path === "/apps/present/types") {
+    if (req.method === "POST" && path === "/v1/apps/present/types") {
       const proof = await verifyProof(req, "types.manage");
       if (!proof.ok) return error(res, 401, proof.code, proof.message, "Issue a types.manage proof.");
       const { json: type } = await readBody(req);
@@ -135,7 +135,7 @@ const server = http.createServer(async (req, res) => {
       failNext = { count: Number(json?.count ?? 1), status: Number(json?.status ?? 503) };
       return send(res, 200, failNext);
     }
-    if (req.method === "POST" && path === "/subscriptions") {
+    if (req.method === "POST" && path === "/v1/subscriptions") {
       const body = await readBody(req);
       if (body.invalid) return error(res, 400, "invalid_json", "The body isn't JSON.", "Send { app_id, for }.");
       const v = await verifyProof(req, "subscriptions.register");
@@ -148,7 +148,7 @@ const server = http.createServer(async (req, res) => {
       subscriptions.push(sub);
       return send(res, 201, sub);
     }
-    if (req.method === "POST" && path === "/tings") {
+    if (req.method === "POST" && path === "/v1/tings") {
       if (failNext.count > 0) {
         failNext.count -= 1;
         return error(res, failNext.status, "unavailable", "The stand-in was told to fail this call.", "Retry later.");
@@ -202,7 +202,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const websocket = new WebSocketServer({ server, path: "/ws", maxPayload: MAX_BODY });
+const websocket = new WebSocketServer({ server, path: "/v1/ws", maxPayload: MAX_BODY });
 websocket.on("connection", ws => {
   const id = crypto.randomUUID();
   const receiver = { ws, apps: [] };

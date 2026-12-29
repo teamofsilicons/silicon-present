@@ -1,5 +1,5 @@
 /**
- * GET /api/decks/{id}/preview: the deck's first slide, for its card. It is the ordinary content read (the proxy's
+ * GET /api/v1/decks/{id}/preview: the deck's first slide, for its card. It is the ordinary content read (the proxy's
  * sign-in, access and email checks all apply) cut down here, next to the service, so a page of cards does not send
  * every slide of every deck to the browser.
  */
