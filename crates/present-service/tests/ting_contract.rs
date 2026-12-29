@@ -43,12 +43,26 @@ async fn blocked_receipts_and_expired_idempotency_are_terminal_in_the_outbox() {
         },
     );
     let recipient = Uuid::new_v4();
-    tings::enqueue(&st, "present.deckShared", recipient, None, "blocked", json!({}))
-        .await
-        .unwrap();
-    tings::enqueue(&st, "present.deckShared", recipient, None, "too-old", json!({}))
-        .await
-        .unwrap();
+    tings::enqueue(
+        &st,
+        "present.deckShared",
+        recipient,
+        None,
+        "blocked",
+        json!({}),
+    )
+    .await
+    .unwrap();
+    tings::enqueue(
+        &st,
+        "present.deckShared",
+        recipient,
+        None,
+        "too-old",
+        json!({}),
+    )
+    .await
+    .unwrap();
     sqlx::query("update ting_outbox set created_at=now()-interval '14 days' where idempotency_key='too-old'")
         .execute(&s.pool)
         .await
@@ -101,7 +115,10 @@ async fn scoped_proofs_registration_attribution_receipts_and_retries() {
                     assert!(body["schema"].is_object());
                     registered.lock().unwrap().push(body);
                     // An existing type is not an error, but arbitrary 409s are.
-                    (StatusCode::CONFLICT, Json(json!({"error":{"code":"type_exists"}})))
+                    (
+                        StatusCode::CONFLICT,
+                        Json(json!({"error":{"code":"type_exists"}})),
+                    )
                 }
             }),
         )
@@ -112,13 +129,23 @@ async fn scoped_proofs_registration_attribution_receipts_and_retries() {
                 async move {
                     requests.lock().unwrap().push(body.clone());
                     let response = match body["key"].as_str().unwrap() {
-                        "blocked" => (StatusCode::ACCEPTED, json!({"id":"blocked-id","status":"blocked"})),
-                        "gone" => (StatusCode::CONFLICT, json!({"error":{"code":"session_gone"}})),
-                        "retry" if headers["authorization"] == "Bearer sap_tings.send_1" => {
-                            (StatusCode::UNAUTHORIZED, json!({"error":{"code":"proof_expired"}}))
-                        }
+                        "blocked" => (
+                            StatusCode::ACCEPTED,
+                            json!({"id":"blocked-id","status":"blocked"}),
+                        ),
+                        "gone" => (
+                            StatusCode::CONFLICT,
+                            json!({"error":{"code":"session_gone"}}),
+                        ),
+                        "retry" if headers["authorization"] == "Bearer sap_tings.send_1" => (
+                            StatusCode::UNAUTHORIZED,
+                            json!({"error":{"code":"proof_expired"}}),
+                        ),
                         "unknown" => (StatusCode::OK, json!({})),
-                        _ => (StatusCode::ACCEPTED, json!({"id":"accepted-id","status":"accepted"})),
+                        _ => (
+                            StatusCode::ACCEPTED,
+                            json!({"id":"accepted-id","status":"accepted"}),
+                        ),
                     };
                     (response.0, Json(response.1))
                 }
@@ -161,9 +188,13 @@ async fn scoped_proofs_registration_attribution_receipts_and_retries() {
     ting.key = "retry".into();
     assert!(sender.send(&ting).await.unwrap_err().retryable);
     assert_eq!(sender.send(&ting).await.unwrap(), SendOutcome::Accepted);
-    let requests = sends.lock().unwrap();
-    assert_eq!(requests[3], requests[4], "retry preserves every byte-bearing field and key");
-    drop(requests);
+    {
+        let requests = sends.lock().unwrap();
+        assert_eq!(
+            requests[3], requests[4],
+            "retry preserves every byte-bearing field and key"
+        );
+    }
     assert_eq!(issued.lock().unwrap().get("tings.send"), Some(&2));
     assert_eq!(issued.lock().unwrap().get("types.manage"), Some(&1));
     ting.kind = "present.libraryChanged".into();

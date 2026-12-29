@@ -9,7 +9,6 @@ import { GET as sessionRoute } from "../app/auth/session/route";
 import { GET as signIn } from "../app/auth/sign-in/route";
 import { POST as signOut } from "../app/auth/sign-out/route";
 import { readPending, sealSession, type StoredSession } from "../lib/server/session";
-import { forgetRefreshes } from "../lib/server/tokens";
 import { json, mockFetch, tokenBody, applyTestEnv, TEST_ENV } from "./env";
 
 const ACCOUNT = { uuid: "nln", kind: "carbon" as const, id: "c:ada", display_name: "Ada", pfp_url: null, custodian: null };
@@ -19,7 +18,6 @@ const cookieValue = (setCookie: string, name: string) => new RegExp(`${name}=([^
 let restore: () => void = () => undefined;
 beforeEach(() => {
   applyTestEnv();
-  forgetRefreshes();
 });
 afterEach(() => restore());
 

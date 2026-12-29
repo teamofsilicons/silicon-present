@@ -73,7 +73,63 @@ async function resolveAddresses(host: string, signal: AbortSignal): Promise<Arra
   });
 }
 
-export async function networkRequest(raw: string, options: NetworkOptions = {}): Promise<NetworkResponse> {
+const GOOGLE_FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+
+export function isGoogleFont(url: string): boolean {
+  return GOOGLE_FONTS.test(url);
+}
+
+/** Good answers, for a day, up to `max` bytes. What was used longest ago goes first. */
+export class AnswerStore {
+  private kept = new Map<string, { until: number; size: number; answer: Promise<NetworkResponse> }>();
+  size = 0;
+  constructor(private max: number, private maxAge = 24 * 3600_000) {}
+
+  /** Requests for the same thing at the same time share one download. */
+  get(key: string, load: () => Promise<NetworkResponse>): Promise<NetworkResponse> {
+    const found = this.kept.get(key);
+    if (found) {
+      this.forget(key);
+      if (found.until > Date.now()) return this.keep(key, found);
+    }
+    const entry = { until: Date.now() + this.maxAge, size: 0, answer: load() };
+    const mine = () => this.kept.get(key) === entry;
+    entry.answer.then((r) => {
+      if (!mine()) return;
+      this.forget(key);
+      if (r.status !== 200) return;
+      entry.size = r.data.length;
+      void this.keep(key, entry);
+    }, () => { if (mine()) this.forget(key); });
+    return this.keep(key, entry);
+  }
+
+  private keep(key: string, entry: { until: number; size: number; answer: Promise<NetworkResponse> }) {
+    this.kept.set(key, entry);
+    this.size += entry.size;
+    for (const old of this.kept.keys()) {
+      if (this.size <= this.max) break;
+      this.forget(old);
+    }
+    return entry.answer;
+  }
+
+  private forget(key: string) {
+    this.size -= this.kept.get(key)?.size ?? 0;
+    this.kept.delete(key);
+  }
+}
+
+const fonts = new AnswerStore(32 * 1024 * 1024);
+
+export function networkRequest(raw: string, options: NetworkOptions = {}): Promise<NetworkResponse> {
+  const headers = Object.fromEntries(Object.entries(options.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+  if (!isGoogleFont(raw) || (options.method ?? "GET") !== "GET" || headers.range) return download(raw, options);
+  // Google answers each browser with the font files it understands.
+  return fonts.get(`${headers["user-agent"] ?? ""} ${raw}`, () => download(raw, options));
+}
+
+async function download(raw: string, options: NetworkOptions): Promise<NetworkResponse> {
   const signal = AbortSignal.timeout(30_000);
   let url: URL;
   try { url = new URL(raw); } catch { throw blocked(); }

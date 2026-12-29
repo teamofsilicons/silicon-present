@@ -8,7 +8,6 @@ import { NextRequest } from "next/server";
 import { GET, POST } from "../app/api/[...path]/route";
 import { forwardRequestHeaders, publicReadPath, relayResponseHeaders, upstreamPath } from "../lib/server/forward";
 import { sealSession, type StoredSession } from "../lib/server/session";
-import { forgetRefreshes } from "../lib/server/tokens";
 import { json, mockFetch, tokenBody, applyTestEnv, TEST_ENV } from "./env";
 
 const ACCOUNT = { uuid: "nln", kind: "carbon" as const, id: "c:ada", display_name: "Ada", pfp_url: null, custodian: null };
@@ -18,7 +17,6 @@ const cookieFor = (value: StoredSession) => `present_session=${sealSession(value
 let restore: () => void = () => undefined;
 beforeEach(() => {
   applyTestEnv();
-  forgetRefreshes();
 });
 afterEach(() => restore());
 

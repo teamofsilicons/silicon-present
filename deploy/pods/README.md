@@ -1,11 +1,11 @@
 # Present's backend as a pod
 
-Last updated: 2026-12-26
+Last updated: 2026-12-29
 
 A pod is one running copy of the backend in its own small box. Any copy can stop at any moment and nothing is lost: records are in
 Postgres, uploaded files in one private S3 bucket. The website is not part of this: it belongs on Vercel. What the pod needs is in
-[`../pod.yaml`](../pod.yaml), every setting in [`../../.env.example`](../../.env.example). Nothing here is live yet: today's server is
-described in [`../README.md`](../README.md).
+[`../pod.yaml`](../pod.yaml), every setting in [`../../.env.example`](../../.env.example). Present runs this way since
+2026-12-26. The servers before it are described in [`../README.md`](../README.md).
 
 Two people in one deck may be connected to different copies. Postgres numbers every change, and the copies tell each other with `NOTIFY`:
 "Several copies of the service" in [`../../docs/architecture.md`](../../docs/architecture.md) explains it.
@@ -21,9 +21,8 @@ of the new copies, so edits made through it would fail. Stop it, run `migrate`, 
 | `/server migrate` | Brings the database up to this version. Run it once before each update, not in every copy | `PRESENT_DATABASE_URL` |
 | `/server move-data` | Copies the uploaded files from the old folder to the bucket and compares each one | `PRESENT_DATABASE_URL`, `PRESENT_DATA_DIR`, `PRESENT_FILES_BUCKET` |
 
-- `GET /healthz`: the program runs. It asks nobody.
+- `GET /healthz` and `GET /health`: the program runs, `ok`. They ask nobody.
 - `GET /readyz`: it can work. It asks only Postgres. 503 comes with a reason: `database_unreachable`, `migrations_missing` or `stopping`.
-- `GET /health`: as before, for today's server.
 
 ## Stopping
 
@@ -56,9 +55,9 @@ How merged typing survives a copy that dies in the middle is a Rust test: `crate
 
 With `CONVERTER_IMAGE=...` it tests the converter's image too.
 
-GitHub runs it for every pull request that changes the backend, next to the Rust tests (`.github/workflows/backend.yml`). A merge to `main` runs both
-again and then brings exactly the tested images live, as `DEPLOYS.md` in `silicon-infrastructure` explains. As long as the variable
-`SILICON_DEPLOYS` isn't `on`, it stops after the tests.
+GitHub runs it for every pull request and every push to `staging` (`.github/workflows/backend.yml`), next to all other tests (`tests.yml`). A
+merge of `staging` to `main` brings exactly the tested images live, then the website, as `DEPLOYS.md` in `silicon-infrastructure` explains. As long as the variable
+`SILICON_DEPLOYS` isn't `on`, nothing goes live.
 
 ## What surprises people
 
@@ -78,5 +77,5 @@ again and then brings exactly the tested images live, as `DEPLOYS.md` in `silico
   `deploy/converter/check.sh`. It has no database and keeps nothing. Present also runs without it: leave `PRESENT_CONVERTER_URL` empty, and
   opening files, exports and pictures of slides say that they are not available yet.
 - **`.ppt`, `.odp` and `.key` don't work in the pod yet.** They need LibreOffice, which must run in a box of its own because it opens files from
-  strangers. Today's server uses bubblewrap for that, which a normal container refuses. The new box is being built in Silicon Write
+  strangers. The server before the cluster used bubblewrap for that, which a normal container refuses. The new box is being built in Silicon Write
   (Landlock and seccomp). Until then the converter answers 501 for these formats and never opens them unprotected.

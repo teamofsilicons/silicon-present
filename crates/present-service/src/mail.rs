@@ -19,7 +19,13 @@ const LEASE_SECONDS: f64 = 120.0;
 const SEND_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_ATTEMPTS: i32 = 10;
 
-pub async fn queue_email(state: &AppState, key: &str, to: &str, subject: &str, body: &str) -> Result<(), sqlx::Error> {
+pub async fn queue_email(
+    state: &AppState,
+    key: &str,
+    to: &str,
+    subject: &str,
+    body: &str,
+) -> Result<(), sqlx::Error> {
     let configured = state.cfg.postmark_token.is_some();
     let inserted: Option<i64> = sqlx::query_scalar(
         "insert into email_outbox (idempotency_key, to_email, subject, body, state, next_attempt_at)
@@ -33,6 +39,9 @@ pub async fn queue_email(state: &AppState, key: &str, to: &str, subject: &str, b
     .bind(if configured { "pending" } else { "not_configured" })
     .fetch_optional(&state.pool)
     .await?;
+    if configured && inserted.is_some() {
+        state.mail_notify.notify_one();
+    }
     if let Some(id) = inserted.filter(|_| !configured) {
         tracing::info!("email {id} kept in email_outbox (no PRESENT_POSTMARK_TOKEN)");
     }
@@ -45,7 +54,13 @@ fn backoff(attempts: i32) -> f64 {
 }
 
 /// Whether trying again can help, and what went wrong. Never the address or the text.
-async fn send(state: &AppState, token: &str, to: &str, subject: &str, body: &str) -> Result<(), (bool, String)> {
+async fn send(
+    state: &AppState,
+    token: &str,
+    to: &str,
+    subject: &str,
+    body: &str,
+) -> Result<(), (bool, String)> {
     let answer = state
         .http
         .post(format!("{}/email", state.cfg.postmark_url))
@@ -60,12 +75,17 @@ async fn send(state: &AppState, token: &str, to: &str, subject: &str, body: &str
     if status.is_success() {
         return Ok(());
     }
-    Err((status.is_server_error() || matches!(status.as_u16(), 408 | 429), format!("Postmark answered {status}")))
+    Err((
+        status.is_server_error() || matches!(status.as_u16(), 408 | 429),
+        format!("Postmark answered {status}"),
+    ))
 }
 
 /// Sends every due email once. Returns how many were sent.
 pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
-    let Some(token) = &state.cfg.postmark_token else { return Ok(0) };
+    let Some(token) = &state.cfg.postmark_token else {
+        return Ok(0);
+    };
     // An invite that comes days late confuses more than it helps.
     sqlx::query("update email_outbox set state = 'failed', last_error = 'Not sent within 3 days'
         where state = 'pending' and next_attempt_at is not null and created_at < now() - interval '3 days'")
@@ -81,7 +101,9 @@ pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
         .bind(LEASE_SECONDS)
         .fetch_optional(&state.pool)
         .await?;
-        let Some((id, to, subject, body, attempts)) = due else { break };
+        let Some((id, to, subject, body, attempts)) = due else {
+            break;
+        };
         match send(state, token, &to, &subject, &body).await {
             Ok(()) => {
                 sqlx::query("update email_outbox set state = 'sent', last_error = null, sent_at = now() where id = $1").bind(id).execute(&state.pool).await?;
@@ -89,7 +111,10 @@ pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
             }
             Err((again, what)) => {
                 let give_up = !again || attempts >= MAX_ATTEMPTS;
-                tracing::warn!("email {id} was not sent (attempt {attempts}{}): {what}", if give_up { ", the last" } else { "" });
+                tracing::warn!(
+                    "email {id} was not sent (attempt {attempts}{}): {what}",
+                    if give_up { ", the last" } else { "" }
+                );
                 sqlx::query("update email_outbox set state = $2, last_error = $3, next_attempt_at = now() + make_interval(secs => $4) where id = $1")
                     .bind(id)
                     .bind(if give_up { "failed" } else { "pending" })
@@ -103,15 +128,20 @@ pub async fn deliver_due(state: &AppState) -> Result<usize, sqlx::Error> {
     Ok(sent)
 }
 
-/// The email worker: looks for due emails every two seconds, until this copy stops.
+/// The email worker: wakes on every queued email and when a failed one is due again, until this copy stops.
 pub async fn run_worker(state: AppState) {
+    if state.cfg.postmark_token.is_none() {
+        return;
+    }
     while !state.stopping.is_cancelled() {
         if let Err(e) = deliver_due(&state).await {
             tracing::warn!("email outbox: {e}");
         }
+        let pause = crate::tings::pause(&state, "select extract(epoch from min(next_attempt_at) - now())::float8 from email_outbox where state = 'pending' and next_attempt_at is not null").await;
         tokio::select! {
             () = state.stopping.cancelled() => {}
-            () = tokio::time::sleep(Duration::from_secs(2)) => {}
+            () = state.mail_notify.notified() => {}
+            () = tokio::time::sleep(pause) => {}
         }
     }
 }

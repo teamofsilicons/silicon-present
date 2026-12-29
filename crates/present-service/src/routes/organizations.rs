@@ -15,7 +15,13 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{future::Future, sync::Arc, time::Duration};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashMap,
+    future::Future,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 use tokio::sync::OnceCell;
 use uuid::Uuid;
 
@@ -43,17 +49,60 @@ pub struct Context {
 
 struct Authority {
     caller: Caller,
+    ask: Ask,
     context: OnceCell<Context>,
+}
+
+/// Whether Organizations is asked what a caller may see. Streams look every two seconds and cursors move many times a
+/// second, so they may use the last answer for a minute. Every other request asks.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Ask {
+    Now,
+    WithinAMinute,
+}
+
+const REMEMBER: Duration = Duration::from_secs(60);
+
+/// The last answer for each access token, by the token's hash.
+#[derive(Default)]
+pub struct Remembered(Mutex<HashMap<[u8; 32], (Instant, Context)>>);
+
+impl Remembered {
+    fn get(&self, c: &Caller) -> Option<Context> {
+        let known = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let (at, context) = known.get(&Self::key(c))?;
+        (at.elapsed() < REMEMBER).then(|| context.clone())
+    }
+
+    fn keep(&self, c: &Caller, context: &Context) {
+        let mut known = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if known.len() >= 1000 {
+            known.retain(|_, (at, _)| at.elapsed() < REMEMBER);
+        }
+        known.insert(Self::key(c), (Instant::now(), context.clone()));
+    }
+
+    fn forget(&self, c: &Caller) {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&Self::key(c));
+    }
+
+    fn key(c: &Caller) -> [u8; 32] {
+        Sha256::digest(c.token.expose().as_bytes()).into()
+    }
 }
 tokio::task_local! { static AUTHORITY: Arc<Authority>; }
 
-pub async fn scope<T>(caller: Option<Caller>, f: impl Future<Output = T>) -> T {
+pub async fn scope<T>(caller: Option<Caller>, ask: Ask, f: impl Future<Output = T>) -> T {
     match caller {
         Some(caller) => {
             AUTHORITY
                 .scope(
                     Arc::new(Authority {
                         caller,
+                        ask,
                         context: OnceCell::new(),
                     }),
                     f,
@@ -109,7 +158,11 @@ async fn request(
         if status.is_client_error() {
             // A 401 from Present ends the caller's Present session; Organizations refusing them must not.
             return Err(ApiError::new(
-                if status == StatusCode::UNAUTHORIZED { StatusCode::FORBIDDEN } else { status },
+                if status == StatusCode::UNAUTHORIZED {
+                    StatusCode::FORBIDDEN
+                } else {
+                    status
+                },
                 v["error"]["code"]
                     .as_str()
                     .unwrap_or("organization_access_denied"),
@@ -131,6 +184,13 @@ async fn context(st: &AppState, c: &Caller) -> ApiResult<Context> {
     let ctx = authority
         .context
         .get_or_try_init(|| async {
+            if authority.ask == Ask::WithinAMinute
+                && let Some(known) = st.organizations.get(c)
+            {
+                return Ok(known);
+            }
+            // What was true before counts no longer, also when this fails.
+            st.organizations.forget(c);
             let ctx: Context =
                 serde_json::from_value(request(st, c, Method::GET, &["me"], None, None).await?)
                     .map_err(|_| unavailable())?;
@@ -141,6 +201,7 @@ async fn context(st: &AppState, c: &Caller) -> ApiResult<Context> {
             {
                 return Err(unavailable());
             }
+            st.organizations.keep(c, &ctx);
             Ok(ctx)
         })
         .await?;

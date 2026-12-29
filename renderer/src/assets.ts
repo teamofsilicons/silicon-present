@@ -14,14 +14,10 @@ export interface Fetched {
   contentType: string;
 }
 
-const cache = new WeakMap<object, Map<string, Promise<Fetched>>>();
-
 /** Fetch an image/media source ("asset:<id>", http(s) URL or data: URL) as bytes, once per export. */
 export function makeFetcher(assetBase: string | undefined) {
   const url = assetUrlFrom(assetBase);
-  const key = {};
   const memo = new Map<string, Promise<Fetched>>();
-  cache.set(key, memo);
   return async function fetchSrc(src: string): Promise<Fetched> {
     if (!memo.has(src)) memo.set(src, load(src));
     return memo.get(src)!;

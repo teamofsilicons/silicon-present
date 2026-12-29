@@ -1,7 +1,7 @@
 import { THEMES, newElementId, newSlideId, normalizeDeck } from "@silicon-present/deck";
 import type { Animation, DeckJson, ElementInput, Paragraph, SlideInput } from "@silicon-present/deck";
 import { BODY_SIZE, TABLE_SIZE } from "@silicon-present/render";
-import { browser } from "../browser";
+import { browser, withLimit, withTurn } from "../browser";
 import { extForType, sniffType } from "../media";
 import { assetPermission, networkRequest } from "../network";
 import { measurePage, type PageItem, type PageLive, type PagePara, type PageResult } from "./html-page";
@@ -32,6 +32,10 @@ interface Loaded {
 
 /** Load the page in an isolated context, measure its slides. Throws when the page can't be loaded or measured in time. */
 async function measure(html: string): Promise<{ result: PageResult | null; title: string; cache: Map<string, Loaded> }> {
+  return withTurn(() => measureNow(html));
+}
+
+async function measureNow(html: string): ReturnType<typeof measure> {
   const b = await browser();
   // The same isolation as browser.ts withPage: every request is fulfilled by the pinned transport, anything else fails.
   const ctx = await b.newContext({ viewport: { width: DECK_W, height: 1080 }, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: false, proxy: { server: "http://127.0.0.1:0", bypass: "<-loopback>" } });
@@ -65,11 +69,6 @@ async function measure(html: string): Promise<{ result: PageResult | null; title
   } finally {
     await ctx.close().catch(() => {});
   }
-}
-
-function withLimit<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
-  let timer: NodeJS.Timeout;
-  return Promise.race([p, new Promise<T>((_, rej) => (timer = setTimeout(() => rej(new Error(`${what} took longer than ${ms / 1000} s`)), ms)))]).finally(() => clearTimeout(timer));
 }
 
 function fromDataUrl(src: string): Loaded | null {

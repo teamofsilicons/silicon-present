@@ -58,7 +58,9 @@ pub async fn events(
     let client = Client::new(url).map_err(|_| unavailable())?;
     let mut receiver = tokio::time::timeout(st.cfg.ting_timeout, async {
         let mut receiver = WebSocket::connect(&client).await?;
-        let reply = receiver.register(&[st.cfg.app_id.clone()], None).await?;
+        let reply = receiver
+            .register(std::slice::from_ref(&st.cfg.app_id), None)
+            .await?;
         if reply["session_id"] != receiver.session_id()
             || reply.get("for") != Some(&Value::Null)
             || reply["app_ids"] != json!([st.cfg.app_id])
@@ -84,10 +86,11 @@ pub async fn events(
     sqlx::query("delete from ting_library_sessions where expires_at<=now()")
         .execute(&mut *tx)
         .await?;
-    let count: i64 = sqlx::query_scalar("select count(*) from ting_library_sessions where owner=$1")
-        .bind(caller.uuid)
-        .fetch_one(&mut *tx)
-        .await?;
+    let count: i64 =
+        sqlx::query_scalar("select count(*) from ting_library_sessions where owner=$1")
+            .bind(caller.uuid)
+            .fetch_one(&mut *tx)
+            .await?;
     if count >= 8 {
         return Err(unavailable());
     }
@@ -143,7 +146,10 @@ pub async fn events(
 
 /// Queue a hint for each current observer of the affected accounts. The wire body
 /// contains neither an account nor any deck identifier, title, or comment.
-pub async fn enqueue_accounts(conn: &mut sqlx::PgConnection, accounts: &[Uuid]) -> Result<(), sqlx::Error> {
+pub async fn enqueue_accounts(
+    conn: &mut sqlx::PgConnection,
+    accounts: &[Uuid],
+) -> Result<(), sqlx::Error> {
     sqlx::query(
         "insert into ting_outbox(idempotency_key,type,recipient,payload,session_id)
         select $1 || ':' || md5(session_id),'present.libraryChanged',owner,'{}'::jsonb,session_id
@@ -169,11 +175,18 @@ pub async fn enqueue_event(
     if !(kind.starts_with("deck.")
         || kind.starts_with("folder.")
         || kind.starts_with("transfer.")
-        || matches!(kind, "shared" | "unshared" | "role_changed" | "public_changed"))
+        || matches!(
+            kind,
+            "shared" | "unshared" | "role_changed" | "public_changed"
+        ))
     {
         return Ok(());
     }
-    let old_folder = if kind.ends_with(".moved") { data["from"].as_str() } else { None };
+    let old_folder = if kind.ends_with(".moved") {
+        data["from"].as_str()
+    } else {
+        None
+    };
     let mut accounts = vec![actor];
     for key in if kind.starts_with("transfer.") {
         &["from", "to"][..]

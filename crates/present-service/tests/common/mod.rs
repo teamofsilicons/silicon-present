@@ -28,7 +28,8 @@ use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
 /// A database of the test server: the dev cluster on 5490, or the server in PRESENT_TEST_POSTGRES
 /// (`postgres://role@host:port`).
 pub fn database(name: &str) -> String {
-    let server = std::env::var("PRESENT_TEST_POSTGRES").unwrap_or_else(|_| "postgres://present@127.0.0.1:5490".into());
+    let server = std::env::var("PRESENT_TEST_POSTGRES")
+        .unwrap_or_else(|_| "postgres://present@127.0.0.1:5490".into());
     format!("{server}/{name}")
 }
 pub fn admin_url() -> String {
@@ -125,14 +126,23 @@ impl TingSender for FakeTing {
     async fn enrol(&self, account: Uuid, _token: &str) -> Result<(), SendFailure> {
         let transport = self.transport_url.lock().unwrap().clone();
         if let Some(url) = transport {
-            reqwest::Client::new().post(format!("{url}/v1/subscriptions"))
-                .bearer_auth("sap_test").json(&json!({"app_id":"present","for":account}))
-                .send().await.unwrap().error_for_status().unwrap();
+            reqwest::Client::new()
+                .post(format!("{url}/v1/subscriptions"))
+                .bearer_auth("sap_test")
+                .json(&json!({"app_id":"present","for":account}))
+                .send()
+                .await
+                .unwrap()
+                .error_for_status()
+                .unwrap();
         }
         self.enrolled.lock().unwrap().push(account);
         Ok(())
     }
-    async fn send(&self, ting: &OutgoingTing) -> Result<present_service::tings::SendOutcome, SendFailure> {
+    async fn send(
+        &self,
+        ting: &OutgoingTing,
+    ) -> Result<present_service::tings::SendOutcome, SendFailure> {
         if self.fail_next.load(Ordering::SeqCst) > 0 {
             self.fail_next.fetch_sub(1, Ordering::SeqCst);
             return Err(SendFailure {
@@ -142,10 +152,18 @@ impl TingSender for FakeTing {
         }
         let transport = self.transport_url.lock().unwrap().clone();
         if let Some(url) = transport {
-            let response = reqwest::Client::new().post(format!("{url}/v1/tings"))
-                .bearer_auth("sap_test").json(&ting.body()).send().await.unwrap();
+            let response = reqwest::Client::new()
+                .post(format!("{url}/v1/tings"))
+                .bearer_auth("sap_test")
+                .json(&ting.body())
+                .send()
+                .await
+                .unwrap();
             if !response.status().is_success() {
-                return Err(SendFailure { retryable: false, message: response.text().await.unwrap() });
+                return Err(SendFailure {
+                    retryable: false,
+                    message: response.text().await.unwrap(),
+                });
             }
         }
         self.sent.lock().unwrap().push(ting.clone());
@@ -156,6 +174,21 @@ impl TingSender for FakeTing {
 #[derive(Default)]
 pub struct FakeConverter {
     pub calls: Mutex<Vec<(String, Value)>>,
+    /// Pictures of slides are said to always look the same.
+    pub lasting: std::sync::atomic::AtomicBool,
+    /// A picture takes until this is notified.
+    pub slow: Mutex<Option<Arc<tokio::sync::Notify>>>,
+}
+
+impl FakeConverter {
+    pub fn renders(&self) -> usize {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(kind, _)| kind == "render")
+            .count()
+    }
 }
 
 pub const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 0];
@@ -164,10 +197,18 @@ pub const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 0];
 impl Converter for FakeConverter {
     async fn render(&self, body: Value) -> Result<ConvertedFile, ApiError> {
         self.calls.lock().unwrap().push(("render".into(), body));
+        let slow = self.slow.lock().unwrap().clone();
+        if let Some(slow) = slow {
+            slow.notified().await;
+        }
+        // Each picture is different, so a test sees which one it got.
+        let mut bytes = PNG.to_vec();
+        bytes.push(self.renders() as u8);
         Ok(ConvertedFile {
-            bytes: PNG.to_vec().into(),
+            bytes: bytes.into(),
             content_type: "image/png".into(),
             ext: None,
+            lasting: self.lasting.load(Ordering::SeqCst),
         })
     }
     async fn export(&self, body: Value) -> Result<ConvertedFile, ApiError> {
@@ -184,6 +225,7 @@ impl Converter for FakeConverter {
                     "image/jpeg".into()
                 },
                 ext: None,
+                lasting: false,
             });
         }
         let ct = match format.as_str() {
@@ -197,6 +239,7 @@ impl Converter for FakeConverter {
             bytes: format!("FILE:{format}").into_bytes().into(),
             content_type: ct.into(),
             ext: None,
+            lasting: false,
         })
     }
     async fn import(&self, body: Value) -> Result<Value, ApiError> {
@@ -249,6 +292,7 @@ pub struct Stack {
     pub directory: Arc<FakeDirectory>,
     pub ting: Arc<FakeTing>,
     pub converter: Arc<FakeConverter>,
+    pub accounts: Arc<FakeAccounts>,
     pub http: reqwest::Client,
     keys: Arc<Keys>,
     data_dir: std::path::PathBuf,
@@ -277,7 +321,65 @@ impl Drop for Copy {
     }
 }
 
-async fn serve_jwks(jwks: Value) -> String {
+/// What the stand-in for Silicon Accounts was asked, and what it says.
+#[derive(Default)]
+pub struct FakeAccounts {
+    /// How often somebody asked whether a token is live.
+    pub questions: AtomicUsize,
+    /// It answers no question about tokens.
+    pub down: std::sync::atomic::AtomicBool,
+    signed_out: Mutex<Vec<String>>,
+    feeds: Mutex<Vec<mpsc::UnboundedSender<String>>>,
+}
+
+impl FakeAccounts {
+    pub fn questions(&self) -> usize {
+        self.questions.load(Ordering::SeqCst)
+    }
+
+    pub fn listeners(&self) -> usize {
+        self.feeds.lock().unwrap().len()
+    }
+
+    /// Ends the sign-ins of an account and says so on the feed.
+    pub fn sign_out(&self, account: Uuid) {
+        let mut gone = self.signed_out.lock().unwrap();
+        gone.push(account.to_string());
+        let id = gone.len();
+        let frame =
+            format!("event: signed_out\ndata: {{\"account_uuid\":\"{account}\"}}\nid: {id}\n\n");
+        self.feeds
+            .lock()
+            .unwrap()
+            .retain(|feed| feed.send(frame.clone()).is_ok());
+    }
+
+    /// Ends them, and nobody hears of it.
+    pub fn sign_out_silently(&self, account: Uuid) {
+        self.signed_out.lock().unwrap().push(account.to_string());
+    }
+
+    fn feed(&self) -> axum::response::Response {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let latest = self.signed_out.lock().unwrap().len();
+        let _ = tx.send(format!(
+            "event: reset\ndata: {{}}\nid: {latest}\n\nevent: ready\ndata: {{}}\n\n"
+        ));
+        self.feeds.lock().unwrap().push(tx);
+        let frames = futures::stream::unfold(rx, |mut rx| async move {
+            rx.recv()
+                .await
+                .map(|f| (Ok::<_, std::convert::Infallible>(f), rx))
+        });
+        axum::response::IntoResponse::into_response((
+            [("content-type", "text/event-stream")],
+            axum::body::Body::from_stream(frames),
+        ))
+    }
+}
+
+async fn serve_jwks(jwks: Value) -> (String, Arc<FakeAccounts>) {
+    let accounts = Arc::new(FakeAccounts::default());
     let app = axum::Router::new().route(
         "/.well-known/jwks.json",
         axum::routing::get(move || {
@@ -288,23 +390,55 @@ async fn serve_jwks(jwks: Value) -> String {
     let app = app.route("/.well-known/openid-configuration", axum::routing::get(|| async {
         axum::Json(json!({"issuer":ISSUER,"authorization_endpoint":format!("{ISSUER}/authorize"),"token_endpoint":format!("{ISSUER}/v1/oauth/token"),"jwks_uri":format!("{ISSUER}/.well-known/jwks.json")}))
     }));
-    let app = app.route("/v1/oauth/introspect", axum::routing::post(|axum::Form(form): axum::Form<HashMap<String, String>>| async move {
-        let part = form.get("token").and_then(|token| token.split('.').nth(1)).unwrap_or("");
-        let claims: Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(part).unwrap_or_default()).unwrap_or_default();
-        axum::Json(json!({"active": claims["id"] != "c:revoked", "token_type": if claims["id"] == "c:wrongtype" { "refresh_token" } else { "access_token" }, "sub":claims["sub"], "client_id":claims["aud"]}))
+    let fake = accounts.clone();
+    let app = app.route("/v1/oauth/introspect", axum::routing::post(move |axum::Form(form): axum::Form<HashMap<String, String>>| {
+        let fake = fake.clone();
+        async move {
+            fake.questions.fetch_add(1, Ordering::SeqCst);
+            if fake.down.load(Ordering::SeqCst) {
+                return Err(axum::http::StatusCode::SERVICE_UNAVAILABLE);
+            }
+            let part = form.get("token").and_then(|token| token.split('.').nth(1)).unwrap_or("");
+            let claims: Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(part).unwrap_or_default()).unwrap_or_default();
+            let ended = fake.signed_out.lock().unwrap().iter().any(|a| claims["sub"] == a.as_str());
+            Ok(axum::Json(json!({"active": claims["id"] != "c:revoked" && !ended, "token_type": if claims["id"] == "c:wrongtype" { "refresh_token" } else { "access_token" }, "sub":claims["sub"], "client_id":claims["aud"], "exp":claims["exp"]})))
+        }
     }));
-    let app=app.route("/v1/proofs/user-verification",axum::routing::post(|axum::Json(body):axum::Json<Value>| async move {
-        assert_eq!(body["receiving_app"],"silicon-contacts");
-        let token=body["subject_token"].as_str().unwrap();
-        let scope=if body["scopes"].as_array().unwrap().contains(&json!("contacts.write")) {"write"} else {"read"};
-        axum::Json(json!({"proof_token":format!("test-{scope}-{token}")}))
-    }));
+    let fake = accounts.clone();
+    let app = app.route(
+        "/v1/events/stream",
+        axum::routing::get(move || {
+            let fake = fake.clone();
+            async move { fake.feed() }
+        }),
+    );
+    let app = app.route(
+        "/v1/events/ack",
+        axum::routing::post(|| async { axum::http::StatusCode::NO_CONTENT }),
+    );
+    let app = app.route(
+        "/v1/proofs/user-verification",
+        axum::routing::post(|axum::Json(body): axum::Json<Value>| async move {
+            assert_eq!(body["receiving_app"], "silicon-contacts");
+            let token = body["subject_token"].as_str().unwrap();
+            let scope = if body["scopes"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("contacts.write"))
+            {
+                "write"
+            } else {
+                "read"
+            };
+            axum::Json(json!({"proof_token":format!("test-{scope}-{token}")}))
+        }),
+    );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
         axum::serve(listener, app).await.unwrap();
     });
-    format!("http://{addr}")
+    (format!("http://{addr}"), accounts)
 }
 
 impl Stack {
@@ -333,7 +467,13 @@ impl Stack {
         Self::start_full_with_receiver(true, true, None, None, Some(url)).await
     }
 
-    async fn start_full_with_receiver(ting: bool, converter: bool, real_converter: Option<Arc<dyn Converter>>, receiver_url: Option<&str>, integrations: Option<&str>) -> Stack {
+    async fn start_full_with_receiver(
+        ting: bool,
+        converter: bool,
+        real_converter: Option<Arc<dyn Converter>>,
+        receiver_url: Option<&str>,
+        integrations: Option<&str>,
+    ) -> Stack {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
         let db_name = format!(
             "present_t_{}_{}_{}",
@@ -356,7 +496,7 @@ impl Stack {
         present_service::migrate(&database_url).await.unwrap();
         let pool = present_service::connect(&database_url, 5).await.unwrap();
         let keys = Arc::new(keys());
-        let accounts_url = serve_jwks(keys.jwks.clone()).await;
+        let (accounts_url, accounts) = serve_jwks(keys.jwks.clone()).await;
         let data_dir = std::env::temp_dir().join(format!("present-test-{db_name}"));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr: SocketAddr = listener.local_addr().unwrap();
@@ -373,7 +513,10 @@ impl Stack {
         ]
         .into();
         let mut cfg = Config::from_lookup(|k| env.get(k).cloned()).unwrap();
-        if let Some(url)=integrations {cfg.contacts_url=url.parse().unwrap();cfg.organizations_url=url.parse().unwrap();}
+        if let Some(url) = integrations {
+            cfg.contacts_url = url.parse().unwrap();
+            cfg.organizations_url = url.parse().unwrap();
+        }
         cfg.ting_url = receiver_url.map(str::to_owned);
         let client = silicon_accounts_client::AccountsClient::builder()
             .base_url(accounts_url)
@@ -386,7 +529,10 @@ impl Stack {
         let converter_fake = Arc::new(FakeConverter::default());
         let deps = Deps {
             verifier: Arc::new(present_service::auth::AccountsTokenVerifier::new(
-                client, "present", Some(ISSUER), "sa_app_test",
+                client,
+                "present",
+                Some(ISSUER),
+                "sa_app_test",
             )),
             directory: directory.clone(),
             ting: if ting {
@@ -414,6 +560,7 @@ impl Stack {
             directory,
             ting: ting_fake,
             converter: converter_fake,
+            accounts,
             http: reqwest::Client::new(),
             keys,
             data_dir,
@@ -448,7 +595,14 @@ impl Stack {
     }
 
     /// Like [`Stack::token`], leaving out the named claims.
-    pub fn token_without(&self, uuid: Uuid, handle: &str, ttl: i64, aud: &str, missing: &[&str]) -> String {
+    pub fn token_without(
+        &self,
+        uuid: Uuid,
+        handle: &str,
+        ttl: i64,
+        aud: &str,
+        missing: &[&str],
+    ) -> String {
         let now = time::OffsetDateTime::now_utc().unix_timestamp();
         let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::EdDSA);
         header.kid = Some("test-key".into());
@@ -570,7 +724,9 @@ impl Stack {
     pub async fn another_copy(&self) -> Copy {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
-        let pool = present_service::connect(&database(&self.db_name), 5).await.unwrap();
+        let pool = present_service::connect(&database(&self.db_name), 5)
+            .await
+            .unwrap();
         let deps = Deps {
             verifier: self.state.verifier.clone(),
             directory: self.directory.clone(),
@@ -580,7 +736,8 @@ impl Stack {
         let state = AppState::new(self.state.cfg.clone(), pool, deps);
         present_service::spawn_workers(&state);
         let st = state.clone();
-        let server = tokio::spawn(async move { present_service::serve(listener, st).await.unwrap() });
+        let server =
+            tokio::spawn(async move { present_service::serve(listener, st).await.unwrap() });
         Copy { url, state, server }
     }
 
@@ -731,7 +888,9 @@ impl Sse {
                 }
             }
         };
-        tokio::time::timeout(Duration::from_secs(5), look).await.unwrap_or_else(|_| panic!("no matching `{event}` event within 5 s"))
+        tokio::time::timeout(Duration::from_secs(5), look)
+            .await
+            .unwrap_or_else(|_| panic!("no matching `{event}` event within 5 s"))
     }
 
     pub fn close(self) {

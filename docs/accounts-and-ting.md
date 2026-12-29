@@ -24,6 +24,7 @@ silicon-accounts-client = "0.6"
 ```rust
 let client = AccountsClient::builder().base_url(api_url).timeout(t).user_agent("silicon-present/x").max_retries(1).build()?;
 let verify = VerifyOptions::for_app("present").with_issuer(issuer /* https://accounts.teamofsilicons.com, no trailing / */);
+// The service also asks once whether the sign-in still exists: TokenChecker, in auth.rs.
 let jwks = client.jwks().await?;                       // cache it
 match silicon_accounts_client::verify_access_token(&jwks, token, &verify) {
     Err(Error::Token(TokenError::UnknownKey { .. })) => { /* refetch JWKS (at most every 30 s), retry */ }

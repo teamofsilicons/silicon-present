@@ -4,7 +4,7 @@
 #   deploy/pods/test.sh IMAGE    without IMAGE it builds one first
 #
 # With CONVERTER_IMAGE it tests the converter's image too. GitHub always sets it, before a merge and before going live.
-# The Rust tests need the source code, not an image: they are a job of their own in .github/workflows/backend.yml.
+# The Rust tests need the source code, not an image: they are in .github/workflows/tests.yml.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 log=$(mktemp)

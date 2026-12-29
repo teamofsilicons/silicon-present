@@ -21,6 +21,7 @@ struct Data {
     profiles: HashMap<String, Value>,
     books: HashMap<(String, String), Value>,
     roles: HashMap<String, bool>,
+    asked: usize,
 }
 type Store = Arc<Mutex<Data>>;
 fn who(h: &HeaderMap, prefix: &str) -> String {
@@ -128,7 +129,11 @@ async fn authority() -> (String, Store) {
     }
     async fn org_me(State(db): State<Store>, h: HeaderMap) -> Json<Value> {
         let uuid = who(&h, "Bearer ");
-        let role = db.lock().unwrap().roles.get(&uuid).copied();
+        let role = {
+            let mut db = db.lock().unwrap();
+            db.asked += 1;
+            db.roles.get(&uuid).copied()
+        };
         let org = json!({"org_id":"acme","name":"Acme","capabilities":{"admin":role==Some(true)}});
         let target = json!({"type":"team","id":"acme/design","name":"Design","org_id":"acme"});
         Json(json!({
@@ -471,5 +476,56 @@ async fn organizations_refusing_the_caller_does_not_end_their_present_session() 
     let (status, body) = s
         .get("/v1/organizations", Some(&s.person("c:owner.acme")))
         .await;
-    assert_eq!((status, &body["error"]["code"]), (403, &json!("token_invalid")));
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (403, &json!("token_invalid"))
+    );
+}
+
+#[tokio::test]
+async fn cursors_and_idle_streams_of_a_work_account_do_not_ask_organizations_each_time() {
+    let (origin, authority) = authority().await;
+    let s = Stack::with_integrations(&origin).await;
+    let owner = s.person("c:owner.acme");
+    authority
+        .lock()
+        .unwrap()
+        .roles
+        .insert(owner.uuid.to_string(), true);
+    let id = s.deck(&owner, "Work").await;
+    let live = common::LiveClient::connect(&s, &id, &owner).await;
+    let before = authority.lock().unwrap().asked;
+    for x in 0..20 {
+        let body = json!({"session": "tab", "cursor": {"x": x, "y": 0}});
+        assert_eq!(
+            s.post(&format!("/v1/decks/{id}/presence"), &owner, body)
+                .await
+                .0,
+            200
+        );
+    }
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    assert_eq!(authority.lock().unwrap().asked, before);
+    // Everything else asks, so who lost the work account's access is out at once.
+    authority
+        .lock()
+        .unwrap()
+        .roles
+        .remove(&owner.uuid.to_string());
+    assert_eq!(
+        s.get(&format!("/v1/decks/{id}/content"), Some(&owner))
+            .await
+            .0,
+        403
+    );
+    // That answer is the last one now, also for cursors.
+    let body = json!({"session": "tab", "cursor": {"x": 1, "y": 0}});
+    assert_eq!(
+        s.post(&format!("/v1/decks/{id}/presence"), &owner, body)
+            .await
+            .0,
+        403
+    );
+    drop(live);
+    s.stop().await;
 }

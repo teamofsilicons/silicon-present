@@ -161,6 +161,7 @@ test("svg: a standalone vector of the selected slide, including when skipped", a
   assert.equal(r.ext, "svg");
   const svg = r.data.toString("utf8");
   assert.match(svg, /<svg\s/);
+  assert.match(svg, /<svg[^>]* width="1920" height="1080"/, "as large as the slide, with every version of the PDF tools");
   assert.match(svg, /<path\s/, "shapes and text remain vector paths");
   assert.ok(!svg.includes("127.0.0.1"), "no private asset URLs in the file");
   assert.ok(!svg.includes("<script"));

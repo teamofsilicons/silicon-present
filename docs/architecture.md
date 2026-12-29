@@ -17,7 +17,7 @@ Vocabulary in every string a Carbon or Silicon reads (pages, errors, CLI output,
 | CLI | `crates/present-cli` (binary `present`) | Rust | Everything the web editor can do, built only on the package |
 | Deck model (TS) | `packages/deck` | TypeScript (yjs) | Yjs ⇄ JSON, typed helpers to read and change a deck in the browser |
 | Slide renderer | `packages/render` | TypeScript | One function that turns deck JSON into static slide HTML. Used by the web viewer, present mode, and the screenshot/PDF renderer, so a slide looks the same everywhere |
-| Converter | `renderer/` | TypeScript (Node, Playwright, LibreOffice, pptxgenjs) | Internal sidecar: slide → PNG/JPG, deck → PDF/PPTX/PPT/ODP/KEY/HTML, any file → deck JSON |
+| Converter | `renderer/` | TypeScript (Node, Playwright, LibreOffice, pptxgenjs) | Internal sidecar: slide → PNG/JPG, deck → PPTX/ODP/PDF/TXT/PNG/JPG/SVG, any file → deck JSON. The live image has no LibreOffice and no Keynote, so ODP, and opening .ppt, .odp and .key, answer 501 there |
 | Web | `web/` | Next.js 16 + React 19 + Silicon UI | `present.teamofsilicons.com`: decks, editor, comments, sharing, history, present mode. Light mode only, minimal |
 | End to end | `e2e/` | shell + Playwright | The whole stack against a local Silicon Accounts stack and a Ting stand-in |
 
@@ -525,8 +525,12 @@ presence to 16 KiB, and asset/import uploads to 512 MiB.
 
 ### Accounts
 
-Every request carries a Silicon Accounts access token (`Authorization: Bearer`, EdDSA JWT, `aud` = `present`) introspected with Accounts for current access-token type, client and subject, and verified
-locally against `{Accounts backend}/.well-known/jwks.json` with the official `silicon-accounts-client` crate. Carbons and
+Every request carries a Silicon Accounts access token (`Authorization: Bearer`, EdDSA JWT, `aud` = `present`) verified
+locally against `{Accounts backend}/.well-known/jwks.json` with the official `silicon-accounts-client` crate. Accounts is
+asked once whether the token is live (its type, client and subject too), and its `TokenChecker` remembers the answer:
+Accounts tells the service at once when somebody signs out, and while that connection is broken an answer counts for 3
+minutes. Deleting something for good and accepting a transfer always ask. When Accounts can't be asked about a token,
+the answer is `503 accounts_unreachable`, never 401. Carbons and
 Silicons are stored by their Accounts uuid (`sub`) and shown by their current c:id / si:id, display name and pfp, which
 the service caches and refreshes from Accounts. Reading a public deck (and its assets, renders, exports and a
 presentation of it) works without a token.
@@ -590,7 +594,9 @@ doesn't take the lock and doesn't notice their changes, so its own edits would f
   restoring it. A signed-out stream of a public deck counts as `viewer`. A stream whose caller can no longer open the
   deck gets `{ "role": null }` and then ends. Pages apply a new role at once: an editor who became a viewer stops
   editing without waiting for a refused update.
-  Effective access is checked before each outgoing content event and every two seconds while idle; both deck and
+  Effective access is checked before each outgoing content event and every two seconds while idle. For
+  open streams and cursors, what Organizations says about a team or a work account counts for up to a minute; every other
+  request asks it. Both deck and
   presentation streams close after five minutes so the client reconnects with current credentials.
 - `POST /v1/decks/{id}/updates` `{ update: base64, session }` applies a client's Yjs update (editors only; others get
   403), appends it to the log with the caller as author, and broadcasts it. Clients batch for ~40 ms. An update that
@@ -670,7 +676,7 @@ Commenters and editors comment; viewers only read threads.
 
 `present.mentionReceived`, `present.commentCreated`, `present.commentReplied`, `present.threadResolved`,
 `present.deckShared`, each with a stable idempotency key, sent through the Ting adapter when `SILICON_TING_BACKEND_URL` is set
-(queued in `ting_outbox` and retried). Each carries the deck (id, title, link), the slide (id, number), what the
+(queued in `ting_outbox` and retried; the worker sleeps until something is queued or due, 30 s at most). Each carries the deck (id, title, link), the slide (id, number), what the
 comment is on (anchor + snapshot label + quoted text), and the comment, so a Silicon can act straight away. Never
 notify the person who caused the event. `from` is the verified actor UUID; these notifications remain account-wide.
 Types and payload schemas are registered from `deploy/ting-types.json` using `types.manage`.
@@ -683,7 +689,7 @@ seconds while visible. See `docs/accounts-and-ting.md` for lease, authorization 
 
 ### Sharing, folders, trash, transfers
 
-- `GET /v1/decks?scope=mine|shared|trash&folder=<id>`, `POST /v1/decks { title?, folder?, from? }`,
+- `GET /v1/decks?scope=mine|shared|trash&folder=<id>&limit=<1 to 200>&cursor=<next>`, `POST /v1/decks { title?, folder?, from? }`,
   `GET|PATCH /v1/decks/{id}` (title, folder), `DELETE /v1/decks/{id}` → trash, `POST /v1/decks/{id}/untrash`,
   `DELETE /v1/decks/{id}?permanent=true&confirm=<deck title>` (only from the trash, owner only).
 - The same for `/v1/folders` (`name`, `parent`). A deck or folder created inside someone else's folder is owned by that
@@ -730,7 +736,9 @@ visitors from before collection was enabled, and entered addresses are not verif
   `slide` the deck is trimmed to that slide and the converter gets `slide` too, so png/jpg is the image itself.
   Any other format (ppt, key, html included: they open, they don't export) is `400 invalid_format`.
 - `GET /v1/decks/{id}/slides/{slide}/render?format=png|jpg&width=1920&version=&at=<ms>` → one slide as an image, how a
-  Carbon would see it (HTML elements run for `at` ms first, default 1500).
+  Carbon would see it (HTML elements and videos run for `at` ms first, default 1500; other slides don't wait). Each copy
+  of the service keeps up to 64 MB of pictures in memory, found by everything that decides how they look
+  (`pictures.rs`), and asks for the caller's access first, every time. It keeps only what the converter calls lasting.
 - `POST /v1/decks/{id}/assets` (raw body, `Content-Type`, `X-Filename`) → `{ id, url, contentType, size }`;
   `GET /v1/assets/{id}` (anyone who can view the deck; `?deck=&exp=&sig=` for the converter). The converter gets
   `assetBase` = `{SILICON_PRESENT_BACKEND_URL}/v1/signed/{deck}/{exp}/{sig}/assets/` (valid one hour) and fetches
@@ -774,7 +782,8 @@ with the same key (same caller, method and path) gets the first answer back with
   all of the scope; `folder=<id>` lists that folder for anyone who can view it). `POST /v1/decks` also takes
   `{ deck: DeckJSON }` to start from deck JSON (e.g. `present push` of a new folder).
 - **Folder**: `{ id, name, owner, creator, parent, publicMode, role, trashedAt, createdAt, updatedAt, link }`;
-  `GET /v1/folders?scope=mine|shared|trash&parent=<id>|root`. A folder's public mode applies to everything inside.
+  `GET /v1/folders?scope=mine|shared|trash&parent=<id>|root`. With `limit`, both lists answer one page and `next`, the
+  `cursor` of the page after it (null on the last one); without it they are whole. A folder's public mode applies to everything inside.
 - **Content**: `GET …/content` → deck JSON (`format=text` → the text view, with open comments unless
   `comments=false`). Versions other than the latest need edit rights.
 - **Edits**: `{ version, changed, summary, touched, slidesAdded, elementsAdded: [{ slide, element }], replacements }`.
@@ -810,7 +819,7 @@ with the same key (same caller, method and path) gets the first answer back with
   { id, state, link }, comment: { id, body, author, createdAt, link }, actor }`; `present.deckShared`: `{ resource:
   { kind, id, name, link }, deck | null, role, by }`. Keys: `present.<type>:<comment id>:<recipient>` (resolves:
   `:<thread>:<resolved at ms>`, shares: `:<kind>:<id>:<access row>`).
-- `GET /health` → `{ ok, service, version, database, converter, ting }`. `GET /healthz`: the program runs. `GET /readyz`:
+- `GET /health` and `GET /healthz` → `ok`: the program runs. `GET /readyz`:
   Postgres answers and has every migration, otherwise 503 with `reason` and `message`. `present-service --help` lists every
   environment variable, and `deploy/pods/README.md` describes running several copies.
 
@@ -822,12 +831,17 @@ Internal only (bound to 127.0.0.1, port `CONVERTER_PORT`, default 4322; every re
 `pdfinfo`, `pdftocairo`), pptxgenjs; ffmpeg (optional) and Keynote (optional, macOS). Each process has its own temp dir and
 LibreOffice profile, so several converters (one per lane) run side by side.
 
+Three pages are open in Chromium at once at most; what comes meanwhile waits its turn. Google's fonts are kept for a day,
+up to 32 MB.
+
 `assetBase` is where the converter fetches `asset:<id>`: a URL prefix the id is appended to
 (`https://svc/v1/signed/<deck>/<exp>/<sig>/assets/` + id), or a template containing `{id}`.
 
 - `POST /render { deck, slide, width?=1920, format?=png|jpg, at?, assetBase }` → the image (`image/png` or
   `image/jpeg`). Built with `packages/render`; the final state of every animation; HTML elements and videos run for
-  `at` ms first (default 1500 when the slide has any, otherwise none).
+  `at` ms first (default 1500 when the slide has any, otherwise none; at most 30 s). `X-Converter-Lasting: 1` says that
+  the slide always looks like this: nothing in it runs, it shows nothing from outside the deck except Google's fonts,
+  and everything arrived.
 - `POST /export { deck, format, assetBase, slide?, width?, at? }` → the file, with `X-Export-Extension` (`zip` for
   a whole deck as png/jpg) and, when something had to be approximated, `X-Converter-Warnings` (URI-encoded, ` | `
   between warnings).
