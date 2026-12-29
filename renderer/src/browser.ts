@@ -2,7 +2,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import type { DeckJson } from "@silicon-present/deck";
 import { renderDeckHtml, renderSlideDocument, type RenderOptions } from "@silicon-present/render";
 import { ConverterError } from "./errors";
-import { assetPermission, networkRequest } from "./network";
+import { assetPermission, isGoogleFont, networkRequest } from "./network";
 
 // One shared headless Chromium (Playwright's, from ~/Library/Caches/ms-playwright) for screenshots, PDF and image work.
 
@@ -12,7 +12,11 @@ export function browser(): Promise<Browser> {
   if (!browserP) {
     // Playwright would close Chromium at the very signal that tells the converter to stop, in the middle of a conversion.
     // server.ts closes it when everything is finished.
-    browserP = chromium.launch({ handleSIGTERM: false, handleSIGINT: false, handleSIGHUP: false, args: [...(process.platform === "linux" ? ["--disable-dev-shm-usage"] : []), "--autoplay-policy=no-user-gesture-required", "--font-render-hinting=none", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] }).catch((e) => {
+    const started: Promise<Browser> = browserP = chromium.launch({ handleSIGTERM: false, handleSIGINT: false, handleSIGHUP: false, args: [...(process.platform === "linux" ? ["--disable-dev-shm-usage"] : []), "--autoplay-policy=no-user-gesture-required", "--font-render-hinting=none", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] }).then((b) => {
+      // When Chromium crashes, the next request starts a new one.
+      b.once("disconnected", () => { if (browserP === started) browserP = null; });
+      return b;
+    }).catch((e) => {
       browserP = null;
       throw new ConverterError("chromium_unavailable", `Chromium could not start: ${e instanceof Error ? e.message : e}`, "Install Playwright's Chromium on the converter host (pnpm exec playwright install chromium).", 500);
     });
@@ -28,8 +32,44 @@ export async function closeBrowser(): Promise<void> {
   }
 }
 
-async function withPage<T>(opts: { width: number; height: number; scale?: number; assetUrl?: (id: string) => string }, fn: (page: Page) => Promise<T>): Promise<T> {
+/** Chromium uses the memory of every page at once, and more than a few pages aren't faster. */
+const MOST_PAGES = 3;
+let open = 0;
+const waiting: (() => void)[] = [];
+
+/** Runs `fn` when one of the few places for a page is free, in the order of asking. */
+export async function withTurn<T>(fn: () => Promise<T>): Promise<T> {
+  if (open >= MOST_PAGES) await new Promise<void>((go) => waiting.push(go));
+  else open++;
+  try {
+    return await fn();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else open--;
+  }
+}
+
+export function withLimit<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout;
+  return Promise.race([p, new Promise<T>((_, rej) => (timer = setTimeout(() => rej(new Error(`${what} took longer than ${ms / 1000} s`)), ms)))]).finally(() => clearTimeout(timer));
+}
+
+/** The service waits 5 minutes for an answer. A page that hangs longer must not keep its place. */
+const PAGE_MS = 280_000;
+
+/** What a page asked for. `lasting`: only deck assets and Google's fonts, and all of it arrived. */
+interface Requests { lasting: boolean; running: number }
+
+type PageOptions = { width: number; height: number; scale?: number; assetUrl?: (id: string) => string };
+
+function withPage<T>(opts: PageOptions, fn: (page: Page, requests: Requests) => Promise<T>): Promise<T> {
+  return withTurn(() => onePage(opts, fn));
+}
+
+async function onePage<T>(opts: PageOptions, fn: (page: Page, requests: Requests) => Promise<T>): Promise<T> {
   const b = await browser();
+  const requests: Requests = { lasting: true, running: 0 };
   const ctx = await b.newContext({ viewport: { width: Math.round(opts.width), height: Math.round(opts.height) }, deviceScaleFactor: opts.scale ?? 1, serviceWorkers: "block",
     // Any Chromium networking path not intercepted below fails closed. HTTP is fulfilled by Node.
     proxy: { server: "http://127.0.0.1:0", bypass: "<-loopback>" } });
@@ -38,22 +78,32 @@ async function withPage<T>(opts: { width: number; height: number; scale?: number
     // Fulfil from our pinned transport. Never hand an approved URL back to Chromium for another DNS lookup.
     await ctx.route("**/*", async (route) => {
       const request = route.request();
+      requests.running++;
       try {
         const response = await networkRequest(request.url(), { assetAllowed, method: request.method(), headers: request.headers(), body: request.postDataBuffer() });
+        if (response.status !== 200 || !(isGoogleFont(request.url()) || assetAllowed(new URL(request.url())))) requests.lasting = false;
         await route.fulfill({ status: response.status, headers: response.headers, body: response.data });
-      } catch { await route.abort("blockedbyclient").catch(() => {}); }
+      } catch {
+        requests.lasting = false;
+        await route.abort("blockedbyclient").catch(() => {});
+      } finally {
+        requests.running--;
+      }
     });
     await ctx.routeWebSocket("**/*", (socket) => socket.close());
     const page = await ctx.newPage();
-    return await fn(page);
+    return await withLimit(fn(page, requests), PAGE_MS, "the page");
   } finally {
-    await ctx.close();
+    await withLimit(ctx.close(), 10_000, "closing the page").catch(() => {});
   }
 }
 
+/** The longest HTML elements may run before a picture: nobody else gets the page's place meanwhile. */
+const MOST_AT_MS = 30_000;
+
 /** Wait for fonts, images and media posters, then `extraMs` (so HTML elements run and settle). */
 async function settle(page: Page, extraMs: number): Promise<void> {
-  await page.evaluate(async () => {
+  await withLimit(page.evaluate(async () => {
     await document.fonts.ready;
     const imgs = Array.from(document.images).filter((i) => !i.complete);
     const vids = Array.from(document.querySelectorAll("video")).filter((v) => v.readyState < 2 && (v.getAttribute("src") || "").length > 0);
@@ -64,8 +114,8 @@ async function settle(page: Page, extraMs: number): Promise<void> {
       ]),
       new Promise((r) => setTimeout(r, 8000)),
     ]);
-  });
-  if (extraMs > 0) await page.waitForTimeout(extraMs);
+  }), 60_000, "waiting for the slide's fonts and pictures");
+  if (extraMs > 0) await page.waitForTimeout(Math.min(extraMs, MOST_AT_MS));
 }
 
 function hasLive(deck: DeckJson, slideIds: string[]): boolean {
@@ -84,24 +134,36 @@ export interface ShotOptions {
   quality?: number;
 }
 
+export interface Shot {
+  image: Buffer;
+  /** The same slide always gives this picture: nothing in it runs, comes from outside the deck or was missing. */
+  lasting: boolean;
+}
+
 /** Screenshots of slides, each exactly as a Carbon would see it (final animation state). */
 export async function screenshotSlides(deck: DeckJson, slideIds: string[], o: ShotOptions): Promise<Buffer[]> {
+  return (await shots(deck, slideIds, o)).map((s) => s.image);
+}
+
+export async function shots(deck: DeckJson, slideIds: string[], o: ShotOptions): Promise<Shot[]> {
   const W = deck.size.width;
   const H = deck.size.height;
   const outW = Math.max(16, Math.min(7680, Math.round(o.width ?? W)));
-  return withPage({ width: W, height: H, scale: outW / W, assetUrl: o.assetUrl }, async (page) => {
-    const out: Buffer[] = [];
+  return withPage({ width: W, height: H, scale: outW / W, assetUrl: o.assetUrl }, async (page, requests) => {
+    const out: Shot[] = [];
     for (const id of slideIds) {
       const ropts: RenderOptions = { assetUrl: o.assetUrl, media: "static", step: "all" };
+      const live = hasLive(deck, [id]);
+      requests.lasting = true;
       await page.setContent(renderSlideDocument(deck, id, ropts), { waitUntil: "load", timeout: 60_000 });
-      await settle(page, o.at ?? (hasLive(deck, [id]) ? 1500 : 50));
-      out.push(
-        await page.screenshot({
-          type: o.format === "jpg" ? "jpeg" : "png",
-          quality: o.format === "jpg" ? (o.quality ?? 90) : undefined,
-          clip: { x: 0, y: 0, width: W, height: H },
-        }),
-      );
+      await settle(page, o.at ?? (live ? 1500 : 50));
+      const lasting = !live && requests.lasting && requests.running === 0;
+      const image = await page.screenshot({
+        type: o.format === "jpg" ? "jpeg" : "png",
+        quality: o.format === "jpg" ? (o.quality ?? 90) : undefined,
+        clip: { x: 0, y: 0, width: W, height: H },
+      });
+      out.push({ image, lasting });
     }
     return out;
   });
