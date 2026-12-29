@@ -38,7 +38,6 @@ hmac = "0.12.1"
 sha2 = "0.10.9"
 aws-lc-rs = { version = "1.18", default-features = false, features = ["alloc", "aws-lc-sys"] }
 hex = "0.4.3"
-bs58 = "0.5.1"
 bytes = "1.11.0"
 aws-config = { version = "1.15.0", default-features = false, features = ["default-https-client", "rt-tokio"] }
 aws-sdk-s3 = { version = "1.167.0", default-features = false, features = ["default-https-client", "rt-tokio", "sigv4a"] }
